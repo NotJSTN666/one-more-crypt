@@ -30,6 +30,9 @@ export const NEWS: NewsDay[] = [
       '⚔️ Past floor 30 in the Daily, the crypt fights back: foes grow much tougher with every floor, hit harder, and more and more of them are elites. A strong build can no longer just wait for a floor to clear itself.',
       '♾️ Endless is unchanged: Death still waits until floor 150 for anyone who wants the long haul.',
     ],
+    fixes: [
+      '✨ The relic screen after a cleared floor opens smoothly: its heading no longer stretches onto two lines and shoves the cards up and down as it appears.',
+    ],
     go: ['daily'],
   },
   {

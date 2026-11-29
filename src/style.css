@@ -4261,23 +4261,24 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 }
 
 #overlay.enter:not(.menu) > .panel {
-  animation: run-in 0.48s cubic-bezier(0.2, 1.25, 0.35, 1) both;
+  animation: run-in 0.42s cubic-bezier(0.2, 1, 0.35, 1) both;
 }
 
 @keyframes run-in {
-  0% { opacity: 0; transform: translateY(22px) scale(0.88); filter: blur(4px) brightness(1.8); }
-  60% { opacity: 1; filter: blur(0) brightness(1.15); }
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); filter: blur(3px) brightness(1.6); }
+  60% { opacity: 1; filter: blur(0) brightness(1.1); }
   100% { transform: none; filter: none; }
 }
 
-/* The heading spreads out of a glow. */
+/* The heading settles out of a glow. (By transform, not letter-spacing: spreading the letters
+   wrapped "Floor 1 cleared" onto two lines and back, which shoved the whole screen up and down.) */
 #overlay.enter:not(.menu) > .panel > h2 {
-  animation: heading-in 0.6s ease-out 0.08s both;
+  animation: heading-in 0.5s ease-out 0.06s both;
 }
 
 @keyframes heading-in {
-  0% { opacity: 0; letter-spacing: 0.35em; text-shadow: 0 0 24px color-mix(in srgb, var(--gold) 100%, transparent); }
-  100% { text-shadow: 0 0 0 transparent; }
+  0% { opacity: 0; transform: scale(1.12); text-shadow: 0 0 24px color-mix(in srgb, var(--gold) 100%, transparent); }
+  100% { transform: none; text-shadow: 0 0 0 transparent; }
 }
 
 /* Relic cards flip up together, each catching the light as it lands. */
