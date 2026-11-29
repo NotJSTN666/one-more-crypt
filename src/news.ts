@@ -23,15 +23,19 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-11-29',
+    title: 'A smoother relic screen',
+    notes: [
+      '✨ The relic screen after a cleared floor now opens smoothly: its heading settles into place instead of stretching onto two lines and shoving the cards up and down.',
+    ],
+  },
+  {
     date: '2026-11-28',
     title: 'The Daily turns into a hunt',
     notes: [
       '☠️ Death now comes for you from floor 60 in the Daily, not 150, and his countdown shrinks faster the deeper you go. A great run is a tense chase to the finish, over in about twenty minutes instead of an hour.',
       '⚔️ Past floor 30 in the Daily, the crypt fights back: foes grow much tougher with every floor, hit harder, and more and more of them are elites. A strong build can no longer just wait for a floor to clear itself.',
       '♾️ Endless is unchanged: Death still waits until floor 150 for anyone who wants the long haul.',
-    ],
-    fixes: [
-      '✨ The relic screen after a cleared floor opens smoothly: its heading no longer stretches onto two lines and shoves the cards up and down as it appears.',
     ],
     go: ['daily'],
   },
