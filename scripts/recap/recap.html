@@ -1,0 +1,290 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Silkscreen&family=Pixelify+Sans:wght@600&display=block" rel="stylesheet" />
+    <style>body { margin: 0; background: #000; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <div id="overlay" hidden></div>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script type="module">
+      // Yesterday's Daily, all at once: every run replayed together on floor 1, where everyone
+      // fell, the top five and the longest streaks, then the end card. A TikTok, drawn a frame at a
+      // time: window.frame(i) draws frame i (30 a second) of window.TOTAL. Data from window.DATA
+      // (see scripts/recap/make-recap.mjs).
+      import { Game } from '/src/game.ts';
+      import { Renderer } from '/src/render.ts';
+      import { hashSeed } from '/src/rng.ts';
+      import { heroSprite } from '/src/hero.ts';
+      import { drawAura } from '/src/aura.ts';
+      import { DEPTHS } from '/src/depth.ts';
+      import { dailyHero } from '/src/content.ts';
+      await document.fonts.load('80px "Pirata One"');
+      await document.fonts.load('30px Silkscreen');
+      await document.fonts.load('600 30px "Pixelify Sans"');
+
+      const D = window.DATA;
+      const FPS = 30;
+      const W = 1080, H = 1920;
+      const c = document.getElementById('c');
+      const ctx = c.getContext('2d');
+      const hero = dailyHero(D.daily);
+      const seed = hashSeed('cryptfall-daily', D.daily);
+      const HEAD = D.deepLog.slice(0, D.deepLog.indexOf('|0|') + 3);
+      const sprite = (fit) => heroSprite(hero, {}, [], fit?.look ?? '', fit?.head ?? '').normal;
+
+      // ---------- scene timings (seconds) ----------
+      const S = { swarm: [0, 9], fall: [9, 17], top: [17, 25], streak: [25, 32], end: [32, 36] };
+      window.TOTAL = 36 * FPS;
+      const within = (t, [a, b]) => t >= a && t < b;
+
+      // ---------- the board: the deepest run's floor 1, with every other run's hero on it ----------
+      const B = 896, BX = (W - B) / 2, BY = 560;
+      const board = document.createElement('canvas');
+      const r = new Renderer(board, true);
+      r.resize(B);
+      const parse = (inputs) => Game.parseLog(HEAD + inputs, 'daily');
+      const base = (() => { const { config } = parse(''); return new Game('daily', seed, D.daily, config); })();
+      r.setGame(base);
+      const baseInputs = D.runs[0][4];
+      // Each run on floor 1: where its hero stood after each of its moves, until it took the stairs.
+      const paths = D.runs.slice(1).map(([name, floor, fit, , inputs]) => {
+        const { config } = parse('');
+        const g = new Game('daily', seed, D.daily, config);
+        const at = [{ x: g.player.x, y: g.player.y }];
+        for (const ch of inputs) {
+          g.applyInput(ch);
+          if (g.floor > 1 || g.phase === 'dead') break;
+          at.push({ x: g.player.x, y: g.player.y });
+        }
+        // a little spread so heroes on one tile don't hide each other
+        const jx = (Math.sin(name.length * 7.1 + floor) * 0.5) * 34, jy = (Math.cos(name.length * 3.3 + floor) * 0.5) * 22;
+        return { name, fit, at, jx, jy, img: sprite(fit) };
+      });
+      const STEP = 0.24; // seconds per move in the swarm
+      let baseDone = 0;
+      function swarmBoard(t) {
+        // the base game walks the deepest run's floor 1, stopping short of the stairs
+        const want = Math.min(Math.floor(t / STEP), baseInputs.length);
+        while (baseDone < want) {
+          const ch = baseInputs[baseDone];
+          const probe = Game.replay('daily', seed, D.daily, HEAD + baseInputs.slice(0, baseDone + 1));
+          if (probe.floor > 1) { baseDone = baseInputs.length; break; }
+          base.applyInput(ch);
+          r.consume(base.events.splice(0));
+          baseDone++;
+        }
+        r.frame(1 / FPS);
+        ctx.drawImage(board, BX, BY, B, B);
+        const T = B / 7;
+        const k = Math.min(1, ((t % STEP) / STEP) * 1.6);
+        const step = Math.floor(t / STEP);
+        let left = 0;
+        for (const p of paths) {
+          if (step >= p.at.length - 1 + 2) continue; // gone down the stairs
+          left++;
+          const a = p.at[Math.min(step, p.at.length - 1)], b = p.at[Math.min(step + 1, p.at.length - 1)];
+          const x = BX + (a.x + (b.x - a.x) * k) * T + T * 0.12 + p.jx;
+          const y = BY + (a.y + (b.y - a.y) * k) * T + T * 0.06 + p.jy;
+          ctx.globalAlpha = 0.62;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(p.img, Math.round(x), Math.round(y), T * 0.76, T * 0.76);
+          ctx.globalAlpha = 1;
+        }
+        return left + 1;
+      }
+
+      // ---------- the deepest run's last floors, for behind the cards ----------
+      const deep = D.deepLog.slice(HEAD.length);
+      const deepGame = (() => {
+        const { config } = parse('');
+        const g = new Game('daily', seed, D.daily, config);
+        // replay up to two floors from the end
+        const final = Game.replay('daily', seed, D.daily, D.deepLog).floor;
+        let i = 0;
+        for (; i < deep.length; i++) { if (g.floor >= final - 1) break; g.applyInput(deep[i]); }
+        g.events.length = 0;
+        return { g, i };
+      })();
+      const r2Canvas = document.createElement('canvas');
+      const r2 = new Renderer(r2Canvas, true);
+      r2.resize(B);
+      r2.setGame(deepGame.g);
+      let deepDone = deepGame.i;
+      function deepBoard(t0, t) {
+        const want = deepGame.i + Math.floor((t - t0) / 0.2);
+        while (deepDone < Math.min(want, deep.length) && deepGame.g.phase !== 'dead') {
+          deepGame.g.applyInput(deep[deepDone]);
+          r2.consume(deepGame.g.events.splice(0));
+          deepDone++;
+        }
+        r2.frame(1 / FPS);
+        ctx.drawImage(r2Canvas, BX, BY + 120, B, B);
+      }
+
+      // ---------- drawing helpers ----------
+      function bg() {
+        const g = ctx.createRadialGradient(W / 2, H * 0.45, 100, W / 2, H * 0.45, H * 0.8);
+        g.addColorStop(0, '#1d0f1c');
+        g.addColorStop(1, '#07040b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+      function box(lines, x = 60, y = 150) {
+        ctx.textAlign = 'left';
+        const widths = lines.map(([text, size]) => { ctx.font = `${size}px Silkscreen`; return ctx.measureText(text).width; });
+        const w = Math.max(...widths) + 56;
+        const h = lines.reduce((s, [, size]) => s + size * 1.25, 0) + 40;
+        ctx.fillStyle = 'rgba(7,4,11,0.92)';
+        ctx.fillRect(x, y, w, h);
+        let yy = y + 26;
+        for (const [text, size, color] of lines) {
+          ctx.font = `${size}px Silkscreen`;
+          ctx.fillStyle = color ?? '#ffffff';
+          ctx.fillText(text, x + 28, yy + size);
+          yy += size * 1.25;
+        }
+      }
+      function stamp() {
+        ctx.textAlign = 'right';
+        ctx.font = '30px Silkscreen';
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillText(`DAILY #${D.daily} · ${D.date.toUpperCase()}`, W - 60, H - 250);
+        ctx.fillText('ONEMORECRYPT.COM', W - 60, H - 205);
+      }
+      function cards(title, items, t) {
+        // a strip of five: hero, name, the number below
+        const cw = 184, gap = 12, x0 = (W - (cw * 5 + gap * 4)) / 2, y0 = 150;
+        ctx.fillStyle = 'rgba(7,4,11,0.92)';
+        ctx.fillRect(x0 - 18, y0 - 70, cw * 5 + gap * 4 + 36, 470);
+        ctx.textAlign = 'left';
+        ctx.font = '34px Silkscreen';
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillText(title, x0, y0 - 22);
+        items.forEach(([img, aura, name, rank, value], i) => {
+          const pop = Math.min(1, Math.max(0, (t - i * 0.12) / 0.3));
+          const x = x0 + i * (cw + gap), y = y0 + (1 - pop) * 40;
+          ctx.globalAlpha = pop;
+          ctx.fillStyle = ['#3a2a10', '#2a2a34', '#3a2216', '#1f1830', '#1f1830'][i];
+          ctx.fillRect(x, y, cw, 220);
+          ctx.strokeStyle = i === 0 ? '#f2c14e' : '#5a4466';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(x + 2, y + 2, cw - 4, 216);
+          if (aura) drawAura(ctx, aura, x + cw / 2, y + 205, 168, t, 'back');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, x + 8, y + 26, 168, 168);
+          if (aura) drawAura(ctx, aura, x + cw / 2, y + 205, 168, t, 'front');
+          ctx.globalAlpha = pop;
+          ctx.textAlign = 'center';
+          let size = 30;
+          ctx.font = `600 ${size}px "Pixelify Sans"`;
+          while (ctx.measureText(name).width > cw - 8 && size > 16) ctx.font = `600 ${--size}px "Pixelify Sans"`;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(name, x + cw / 2, y + 262);
+          ctx.font = '24px Silkscreen';
+          ctx.fillStyle = '#9a8fa8';
+          ctx.fillText(rank, x + cw / 2, y + 300);
+          ctx.font = '36px Silkscreen';
+          ctx.fillStyle = i === 0 ? '#f2c14e' : '#e8dcc4';
+          ctx.fillText(value, x + cw / 2, y + 346);
+          ctx.globalAlpha = 1;
+        });
+      }
+      function snow(t) {
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        for (let i = 0; i < 60; i++) {
+          const x = (i * 197.3 + Math.sin(t + i) * 30) % W;
+          const y = ((i * 311.7) + t * (60 + (i % 5) * 20)) % H;
+          ctx.fillRect(Math.round(x), Math.round(y), i % 4 ? 4 : 6, i % 4 ? 4 : 6);
+        }
+      }
+
+      // ---------- the fall: every run drops down the depth map to where it ended ----------
+      const maxF = Math.max(...D.runs.map((x) => x[1]));
+      const span = Math.max(120, Math.ceil(maxF / 10) * 10 + 10);
+      const COL = { x: 160, y: 470, w: 760, h: 1180 };
+      const fy = (f) => COL.y + (Math.min(f, span) / span) * COL.h;
+      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: (i % 13) * 0.12 + Math.floor(i / 13) * 0.25 }));
+      function fall(t) {
+        // the depths, as bands
+        for (const d of DEPTHS) {
+          if (d.from > span) break;
+          const y0 = fy(d.from - 1), y1 = fy(Math.min(d.to, span));
+          ctx.fillStyle = d.bands[0][0];
+          ctx.fillRect(COL.x, y0, COL.w, y1 - y0);
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          ctx.fillRect(COL.x, y0, COL.w, 3);
+          ctx.textAlign = 'left';
+          ctx.font = '26px Silkscreen';
+          ctx.fillStyle = 'rgba(255,255,255,0.7)';
+          ctx.fillText(d.name.toUpperCase(), COL.x + 16, y0 + 36);
+        }
+        // Death's line (the Hunt)
+        const dl = fy(60);
+        ctx.fillStyle = '#b07cff';
+        ctx.fillRect(COL.x, dl, COL.w, 4);
+        ctx.textAlign = 'right';
+        ctx.font = '26px Silkscreen';
+        ctx.fillText('FLOOR 60 · DEATH WALKS', COL.x + COL.w - 14, dl - 12);
+        // floor ticks
+        ctx.textAlign = 'right';
+        ctx.font = '24px Silkscreen';
+        ctx.fillStyle = '#9a8fa8';
+        for (let f = 0; f <= span; f += 20) ctx.fillText(String(f || 1), COL.x - 14, fy(f) + 8);
+        // the heroes
+        for (const p of fallers) {
+          const k = Math.min(1, Math.max(0, (t - p.delay) / 1.3));
+          const e = k * k;
+          const y = COL.y - 80 + (fy(p.floor) - COL.y + 80) * e;
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = 0.95;
+          ctx.drawImage(p.img, p.x, y - 64, 64, 64);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // ---------- the frame ----------
+      window.frame = (i) => {
+        const t = i / FPS;
+        bg();
+        if (within(t, S.swarm)) {
+          const left = swarmBoard(t - S.swarm[0]);
+          box([[`EVERY DAILY CRYPT RUN`, 46], [`FROM YESTERDAY`, 46], [`${D.runs.length} SOULS DESCENDED · ONE TRY EACH`, 26, '#f2c14e']]);
+          ctx.textAlign = 'center';
+          ctx.font = '34px Silkscreen';
+          ctx.fillStyle = '#e8dcc4';
+          ctx.fillText(`${left} STILL ON FLOOR 1`, W / 2, BY + B + 70);
+        } else if (within(t, S.fall)) {
+          fall(t - S.fall[0]);
+          box([[`WHERE EVERYONE FELL`, 46], [`DEEPEST: FLOOR ${maxF}`, 28, '#f2c14e']]);
+        } else if (within(t, S.top)) {
+          deepBoard(S.top[0], t);
+          const top = D.runs.slice(0, 5).map(([name, floor, fit], k) => [sprite(fit), fit?.aura, name, `#${k + 1}`, `F${floor}`]);
+          cards('TOP 5', top, t - S.top[0]);
+        } else if (within(t, S.streak)) {
+          deepBoard(S.top[0], t);
+          const st = D.streaks.slice(0, 5).map(([name, days, fit], k) => [sprite(fit), fit?.aura, name, `#${k + 1}`, `${days} DAYS`]);
+          cards('LONGEST STREAK', st, t - S.streak[0]);
+        } else {
+          // end card
+          const k = Math.min(1, (t - S.end[0]) / 0.6);
+          ctx.globalAlpha = k;
+          ctx.textAlign = 'center';
+          ctx.font = '150px "Pirata One"';
+          ctx.shadowColor = 'rgba(210,58,70,0.75)';
+          ctx.shadowBlur = 40;
+          ctx.fillStyle = '#d23a46';
+          ctx.fillText('One More', W / 2, 760);
+          ctx.fillText('Crypt', W / 2, 900);
+          ctx.shadowBlur = 0;
+          box([[`PLAY TODAY'S CRYPT AT`, 44], [`ONEMORECRYPT.COM`, 54, '#f2c14e'], [`PHONE OR PC · FREE`, 30]], 150, 1020);
+          ctx.globalAlpha = 1;
+        }
+        snow(t);
+        if (!within(t, S.end)) stamp();
+      };
+      window.recapReady = true;
+    </script>
+  </body>
+</html>
