@@ -40,7 +40,7 @@
       const within = (t, [a, b]) => t >= a && t < b;
 
       // ---------- the board: the deepest run's floor 1, with every other run's hero on it ----------
-      const B = 896, BX = (W - B) / 2, BY = 560;
+      const B = 1008, BX = (W - B) / 2, BY = 470;
       const board = document.createElement('canvas');
       const r = new Renderer(board, true);
       r.resize(B);
@@ -63,6 +63,8 @@
         return { name, fit, at, jx, jy, img: sprite(fit) };
       });
       const STEP = 0.1; // seconds per move in the swarm (fast)
+      // when each hero takes the stairs (seconds into the swarm)
+      const leaves = paths.map((p) => (p.at.length + 1) * STEP).sort((a, b) => a - b);
       let baseDone = 0;
       function swarmBoard(t) {
         // the base game walks the deepest run's floor 1, stopping short of the stairs
@@ -91,6 +93,22 @@
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(p.img, Math.round(x), Math.round(y), T * 0.76, T * 0.76);
           ctx.globalAlpha = 1;
+        }
+        // a burst of gold at the stairs for each hero who just went down
+        const st = base.stairs;
+        const sx = BX + (st.x + 0.5) * T, sy = BY + (st.y + 0.5) * T;
+        for (const lt of leaves) {
+          const a = t - lt;
+          if (a < 0 || a > 0.45) continue;
+          const k = a / 0.45;
+          for (let j = 0; j < 10; j++) {
+            const ang = j * 0.628 + lt * 7;
+            const d = 20 + k * 120;
+            ctx.fillStyle = `rgba(255,214,110,${1 - k})`;
+            ctx.fillRect(Math.round(sx + Math.cos(ang) * d) - 5, Math.round(sy + Math.sin(ang) * d) - 5, 10, 10);
+          }
+          ctx.fillStyle = `rgba(255,230,150,${0.35 * (1 - k)})`;
+          ctx.beginPath(); ctx.arc(sx, sy, 40 + k * 80, 0, Math.PI * 2); ctx.fill();
         }
         return left + 1;
       }
@@ -187,7 +205,15 @@
           ctx.fillText(rank, x + cw / 2, y + 300);
           ctx.font = '36px Silkscreen';
           ctx.fillStyle = i === 0 ? '#f2c14e' : '#e8dcc4';
-          ctx.fillText(value, x + cw / 2, y + 346);
+          // numbers count up as the card lands
+          const n = Number(value.replace(/\D/g, ''));
+          const shown = value.replace(/\d+/, String(Math.round(n * Math.min(1, Math.max(0, (t - i * 0.22) / 0.5)))));
+          ctx.fillText(shown, x + cw / 2, y + 346);
+          if (i === 0 && pop >= 1) {
+            ctx.strokeStyle = `rgba(242,193,78,${0.5 + 0.5 * Math.sin(t * 7)})`;
+            ctx.lineWidth = 6;
+            ctx.strokeRect(x - 3, y - 3, cw + 6, 226);
+          }
           ctx.globalAlpha = 1;
         });
       }
@@ -239,7 +265,7 @@
       const span = Math.max(120, Math.ceil(maxF / 10) * 10 + 10);
       const COL = { x: 160, y: 470, w: 760, h: 1180 };
       const fy = (f) => COL.y + (Math.min(f, span) / span) * COL.h;
-      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: (i % 13) * 0.05 + Math.floor(i / 13) * 0.12 }));
+      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: i === 0 ? 1.25 : (i % 13) * 0.05 + Math.floor(i / 13) * 0.12 }));
       function fall(t) {
         // the depths, as bands
         for (const d of DEPTHS) {
@@ -256,6 +282,8 @@
         }
         // Death's line (the Hunt)
         const dl = fy(60);
+        ctx.fillStyle = `rgba(176,124,255,${0.25 + 0.15 * Math.sin(t * 6)})`;
+        ctx.fillRect(COL.x, dl - 10, COL.w, 24);
         ctx.fillStyle = '#b07cff';
         ctx.fillRect(COL.x, dl, COL.w, 4);
         ctx.textAlign = 'right';
@@ -267,14 +295,31 @@
         ctx.fillStyle = '#9a8fa8';
         for (let f = 0; f <= span; f += 20) ctx.fillText(String(f || 1), COL.x - 14, fy(f) + 8);
         // the heroes
+        const deepest = fallers[0];
         for (const p of fallers) {
+          const at = (tt) => { const k = Math.min(1, Math.max(0, (tt - p.delay) / 0.75)); return COL.y - 80 + (fy(p.floor) - COL.y + 80) * k * k; };
           const k = Math.min(1, Math.max(0, (t - p.delay) / 0.75));
-          const e = k * k;
-          const y = COL.y - 80 + (fy(p.floor) - COL.y + 80) * e;
+          if (k <= 0) continue;
+          const y = at(t);
           ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = 0.95;
-          ctx.drawImage(p.img, p.x, y - 64, 64, 64);
+          // a streak behind it as it drops
+          if (k < 1) for (let j = 3; j >= 1; j--) { ctx.globalAlpha = 0.18 * (4 - j) / 3; ctx.drawImage(p.img, p.x, at(t - j * 0.03) - 64, 64, 64); }
+          // a puff of dust as it lands
+          const since = t - p.delay - 0.75;
+          if (since > 0 && since < 0.35) {
+            const q = since / 0.35;
+            ctx.globalAlpha = 0.6 * (1 - q);
+            ctx.fillStyle = '#e8dcc4';
+            for (let j = -2; j <= 2; j++) ctx.fillRect(p.x + 32 + j * (10 + q * 22) - 5, y - 6 - Math.abs(j) * q * 10, 10, 10);
+          }
+          if (p === deepest && k >= 1) {
+            ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 8);
+            const g = ctx.createRadialGradient(p.x + 32, y - 32, 0, p.x + 32, y - 32, 90);
+            g.addColorStop(0, 'rgba(242,193,78,0.9)'); g.addColorStop(1, 'rgba(242,193,78,0)');
+            ctx.fillStyle = g; ctx.fillRect(p.x - 60, y - 124, 184, 184);
+          }
           ctx.globalAlpha = 1;
+          ctx.drawImage(p.img, p.x, y - 64, 64, 64);
         }
       }
 
@@ -296,14 +341,21 @@
           ctx.restore(); ctx.save();
           box([[`EVERY RUN FROM YESTERDAY`, 44], [`ALL AT ONCE`, 44, '#f2c14e']]);
           ctx.textAlign = 'center';
-          ctx.font = '120px Silkscreen';
-          ctx.lineWidth = 14; ctx.strokeStyle = '#000';
-          ctx.strokeText(String(left), W / 2, BY + B + 150);
+          const since = Math.min(...leaves.map((lt) => { const a = t - S.swarm[0] - lt; return a >= 0 ? a : 9; }));
+          const bump = 1 + 0.25 * Math.max(0, 1 - since / 0.15);
+          ctx.save();
+          ctx.translate(W / 2, BY + B + 140);
+          ctx.scale(bump, bump);
+          ctx.font = '130px Silkscreen';
+          ctx.lineWidth = 16; ctx.strokeStyle = '#000';
+          ctx.strokeText(String(left), 0, 0);
           ctx.fillStyle = left > 1 ? '#ffffff' : '#f2c14e';
-          ctx.fillText(String(left), W / 2, BY + B + 150);
-          ctx.font = '34px Silkscreen';
+          ctx.fillText(String(left), 0, 0);
+          ctx.restore();
+          ctx.textAlign = 'center';
+          ctx.font = '36px Silkscreen';
           ctx.fillStyle = '#e8dcc4';
-          ctx.fillText('STILL ON FLOOR 1', W / 2, BY + B + 205);
+          ctx.fillText('STILL ON FLOOR 1', W / 2, BY + B + 200);
           flash(t, S.swarm[0]);
         } else if (within(t, S.fall)) {
           const tt = t - S.fall[0];
@@ -344,8 +396,23 @@
         }
         ctx.restore();
         snow(t);
+        const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.72);
+        v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+        ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
         if (within(t, S.fall) || within(t, S.top) || within(t, S.streak)) stamp();
       };
+      // What happens when, for the sound effects (scripts/recap/mix.py).
+      const ev = [];
+      ev.push([0, 'slam'], [0.45, 'slam'], [0.9, 'slam2']);
+      for (const k of ['swarm', 'fall', 'top', 'streak']) ev.push([S[k][0] - 0.12, 'whoosh']);
+      let lastTick = -1;
+      for (const lt of leaves) { const at = S.swarm[0] + lt; if (at - lastTick > 0.06 && at < S.swarm[1]) { ev.push([at, 'tick']); lastTick = at; } }
+      let lastThud = -1;
+      for (const p of [...fallers].sort((a, b) => a.delay - b.delay)) { const at = S.fall[0] + p.delay + 0.75; if (at - lastThud > 0.07) { ev.push([at, p === fallers[0] ? 'slam' : 'thud']); lastThud = at; } }
+      ev.push([S.fall[0] + 2.2, 'slam2']);
+      for (let i = 0; i < 5; i++) { ev.push([S.top[0] + i * 0.22 + 0.15, 'pop']); ev.push([S.streak[0] + i * 0.22 + 0.15, 'pop']); }
+      ev.push([S.end[0] - 1.1, 'riser'], [S.end[0], 'boom'], [S.end[0] + 0.3, 'slam'], [S.end[0] + 0.6, 'slam2'], [S.end[0] + 0.9, 'pop']);
+      window.EVENTS = ev.sort((a, b) => a[0] - b[0]);
       window.recapReady = true;
     </script>
   </body>
