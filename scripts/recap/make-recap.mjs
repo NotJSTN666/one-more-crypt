@@ -24,7 +24,7 @@ await p.addInitScript((d) => { window.DATA = d; }, data);
 await p.goto('http://localhost:5199/scripts/recap/recap.html');
 await p.waitForFunction(() => window.recapReady === true, null, { timeout: 120000 });
 const total = await p.evaluate(() => window.TOTAL);
-const only = process.env.SAMPLE ? [30, 150, 330, 420, 560, 700, 830, 1000] : null;
+const only = process.env.SAMPLE ? [20, 70, 130, 220, 290, 345, 400, 480, 600] : null;
 for (let i = 0; i < total; i++) {
   const url = await p.evaluate((i) => { window.frame(i); return document.getElementById('c').toDataURL('image/png'); }, i);
   if (only && !only.includes(i)) continue;
@@ -35,6 +35,6 @@ if (only) process.exit(0);
 const silent = `${dir}/recap-no-music.mp4`;
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', `${frames}/%05d.png`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', silent]);
 if (music) {
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-stream_loop', '-1', '-i', music, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-af', 'afade=t=out:st=33:d=3', `${dir}/recap.mp4`]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-stream_loop', '-1', '-i', music, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-af', 'afade=t=out:st=19:d=2', `${dir}/recap.mp4`]);
 }
 console.log(`wrote ${dir}/recap${music ? '' : '-no-music'}.mp4`);

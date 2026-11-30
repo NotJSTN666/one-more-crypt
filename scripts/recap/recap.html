@@ -35,8 +35,8 @@
       const sprite = (fit) => heroSprite(hero, {}, [], fit?.look ?? '', fit?.head ?? '').normal;
 
       // ---------- scene timings (seconds) ----------
-      const S = { swarm: [0, 9], fall: [9, 17], top: [17, 25], streak: [25, 32], end: [32, 36] };
-      window.TOTAL = 36 * FPS;
+      const S = { hook: [0, 1.7], swarm: [1.7, 6.2], fall: [6.2, 10.2], top: [10.2, 14.6], streak: [14.6, 18.2], end: [18.2, 21] };
+      window.TOTAL = 21 * FPS;
       const within = (t, [a, b]) => t >= a && t < b;
 
       // ---------- the board: the deepest run's floor 1, with every other run's hero on it ----------
@@ -62,7 +62,7 @@
         const jx = (Math.sin(name.length * 7.1 + floor) * 0.5) * 34, jy = (Math.cos(name.length * 3.3 + floor) * 0.5) * 22;
         return { name, fit, at, jx, jy, img: sprite(fit) };
       });
-      const STEP = 0.24; // seconds per move in the swarm
+      const STEP = 0.1; // seconds per move in the swarm (fast)
       let baseDone = 0;
       function swarmBoard(t) {
         // the base game walks the deepest run's floor 1, stopping short of the stairs
@@ -105,7 +105,7 @@
         let i = 0;
         for (; i < deep.length; i++) { if (g.floor >= final - 1) break; g.applyInput(deep[i]); }
         g.events.length = 0;
-        return { g, i };
+        return { g, i, pace: (S.streak[1] - S.top[0] - 1.2) / Math.max(1, deep.length - i) };
       })();
       const r2Canvas = document.createElement('canvas');
       const r2 = new Renderer(r2Canvas, true);
@@ -113,7 +113,7 @@
       r2.setGame(deepGame.g);
       let deepDone = deepGame.i;
       function deepBoard(t0, t) {
-        const want = deepGame.i + Math.floor((t - t0) / 0.2);
+        const want = deepGame.i + Math.floor((t - t0) / deepGame.pace);
         while (deepDone < Math.min(want, deep.length) && deepGame.g.phase !== 'dead') {
           deepGame.g.applyInput(deep[deepDone]);
           r2.consume(deepGame.g.events.splice(0));
@@ -163,8 +163,8 @@
         ctx.fillStyle = '#f2c14e';
         ctx.fillText(title, x0, y0 - 22);
         items.forEach(([img, aura, name, rank, value], i) => {
-          const pop = Math.min(1, Math.max(0, (t - i * 0.12) / 0.3));
-          const x = x0 + i * (cw + gap), y = y0 + (1 - pop) * 40;
+          const pop = Math.min(1, Math.max(0, (t - i * 0.22) / 0.18));
+          const x = x0 + i * (cw + gap), y = y0 + (1 - pop) * 90;
           ctx.globalAlpha = pop;
           ctx.fillStyle = ['#3a2a10', '#2a2a34', '#3a2216', '#1f1830', '#1f1830'][i];
           ctx.fillRect(x, y, cw, 220);
@@ -200,12 +200,46 @@
         }
       }
 
+      /** Big centred words that slam in from larger. */
+      function slam(text, y, size, t0, t, color = '#ffffff') {
+        const k = Math.min(1, Math.max(0, (t - t0) / 0.16));
+        if (k <= 0) return;
+        const sc = 1 + (1 - k) * 0.9;
+        ctx.save();
+        ctx.translate(W / 2, y);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = k;
+        ctx.textAlign = 'center';
+        ctx.font = `${size}px Silkscreen`;
+        ctx.lineWidth = size / 7;
+        ctx.strokeStyle = '#000';
+        ctx.strokeText(text, 0, 0);
+        ctx.fillStyle = color;
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+      }
+      /** A white flash at each cut. */
+      function flash(t, start) {
+        const k = 1 - Math.min(1, (t - start) / 0.18);
+        if (k <= 0) return;
+        ctx.fillStyle = `rgba(255,255,255,${0.55 * k})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      /** A punch-in zoom around the centre. */
+      function zoom(t, start, from = 1.12) {
+        const k = Math.min(1, (t - start) / 0.35);
+        const sc = from + (1 - from) * (1 - (1 - k) ** 3);
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(sc, sc);
+        ctx.translate(-W / 2, -H / 2);
+      }
+
       // ---------- the fall: every run drops down the depth map to where it ended ----------
       const maxF = Math.max(...D.runs.map((x) => x[1]));
       const span = Math.max(120, Math.ceil(maxF / 10) * 10 + 10);
       const COL = { x: 160, y: 470, w: 760, h: 1180 };
       const fy = (f) => COL.y + (Math.min(f, span) / span) * COL.h;
-      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: (i % 13) * 0.12 + Math.floor(i / 13) * 0.25 }));
+      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: (i % 13) * 0.05 + Math.floor(i / 13) * 0.12 }));
       function fall(t) {
         // the depths, as bands
         for (const d of DEPTHS) {
@@ -234,7 +268,7 @@
         for (let f = 0; f <= span; f += 20) ctx.fillText(String(f || 1), COL.x - 14, fy(f) + 8);
         // the heroes
         for (const p of fallers) {
-          const k = Math.min(1, Math.max(0, (t - p.delay) / 1.3));
+          const k = Math.min(1, Math.max(0, (t - p.delay) / 0.75));
           const e = k * k;
           const y = COL.y - 80 + (fy(p.floor) - COL.y + 80) * e;
           ctx.imageSmoothingEnabled = false;
@@ -248,41 +282,69 @@
       window.frame = (i) => {
         const t = i / FPS;
         bg();
-        if (within(t, S.swarm)) {
+        ctx.save();
+        if (within(t, S.hook)) {
+          swarmBoard(0);
+          ctx.fillStyle = 'rgba(7,4,11,0.55)';
+          ctx.fillRect(0, 0, W, H);
+          slam(`${D.runs.length} PLAYERS`, 720, 110, 0.0, t, '#ffffff');
+          slam('ONE CRYPT', 880, 110, 0.45, t, '#ffffff');
+          slam('ONE TRY', 1040, 130, 0.9, t, '#f2c14e');
+        } else if (within(t, S.swarm)) {
+          zoom(t, S.swarm[0]);
           const left = swarmBoard(t - S.swarm[0]);
-          box([[`EVERY DAILY CRYPT RUN`, 46], [`FROM YESTERDAY`, 46], [`${D.runs.length} SOULS DESCENDED · ONE TRY EACH`, 26, '#f2c14e']]);
+          ctx.restore(); ctx.save();
+          box([[`EVERY RUN FROM YESTERDAY`, 44], [`ALL AT ONCE`, 44, '#f2c14e']]);
           ctx.textAlign = 'center';
+          ctx.font = '120px Silkscreen';
+          ctx.lineWidth = 14; ctx.strokeStyle = '#000';
+          ctx.strokeText(String(left), W / 2, BY + B + 150);
+          ctx.fillStyle = left > 1 ? '#ffffff' : '#f2c14e';
+          ctx.fillText(String(left), W / 2, BY + B + 150);
           ctx.font = '34px Silkscreen';
           ctx.fillStyle = '#e8dcc4';
-          ctx.fillText(`${left} STILL ON FLOOR 1`, W / 2, BY + B + 70);
+          ctx.fillText('STILL ON FLOOR 1', W / 2, BY + B + 205);
+          flash(t, S.swarm[0]);
         } else if (within(t, S.fall)) {
-          fall(t - S.fall[0]);
-          box([[`WHERE EVERYONE FELL`, 46], [`DEEPEST: FLOOR ${maxF}`, 28, '#f2c14e']]);
+          const tt = t - S.fall[0];
+          // the ground shakes as the bodies land
+          const landing = fallers.some((p) => Math.abs(tt - p.delay - 0.75) < 0.05);
+          if (landing) ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+          fall(tt);
+          ctx.restore(); ctx.save();
+          box([[`WHERE EVERYONE FELL`, 46]]);
+          slam(`DEEPEST: FLOOR ${maxF}`, 1790, 64, S.fall[0] + 2.2, t, '#f2c14e');
+          flash(t, S.fall[0]);
         } else if (within(t, S.top)) {
           deepBoard(S.top[0], t);
           const top = D.runs.slice(0, 5).map(([name, floor, fit], k) => [sprite(fit), fit?.aura, name, `#${k + 1}`, `F${floor}`]);
           cards('TOP 5', top, t - S.top[0]);
+          flash(t, S.top[0]);
         } else if (within(t, S.streak)) {
           deepBoard(S.top[0], t);
           const st = D.streaks.slice(0, 5).map(([name, days, fit], k) => [sprite(fit), fit?.aura, name, `#${k + 1}`, `${days} DAYS`]);
           cards('LONGEST STREAK', st, t - S.streak[0]);
+          flash(t, S.streak[0]);
         } else {
-          // end card
-          const k = Math.min(1, (t - S.end[0]) / 0.6);
-          ctx.globalAlpha = k;
+          const tt = t - S.end[0];
+          zoom(t, S.end[0], 1.3);
           ctx.textAlign = 'center';
-          ctx.font = '150px "Pirata One"';
-          ctx.shadowColor = 'rgba(210,58,70,0.75)';
-          ctx.shadowBlur = 40;
+          ctx.font = '170px "Pirata One"';
+          ctx.shadowColor = 'rgba(210,58,70,0.8)';
+          ctx.shadowBlur = 50;
           ctx.fillStyle = '#d23a46';
           ctx.fillText('One More', W / 2, 760);
-          ctx.fillText('Crypt', W / 2, 900);
+          ctx.fillText('Crypt', W / 2, 920);
           ctx.shadowBlur = 0;
-          box([[`PLAY TODAY'S CRYPT AT`, 44], [`ONEMORECRYPT.COM`, 54, '#f2c14e'], [`PHONE OR PC · FREE`, 30]], 150, 1020);
-          ctx.globalAlpha = 1;
+          ctx.restore(); ctx.save();
+          slam("YOUR TURN.", 1110, 80, S.end[0] + 0.3, t, '#ffffff');
+          slam('ONEMORECRYPT.COM', 1240, 66, S.end[0] + 0.6, t, '#f2c14e');
+          slam('FREE · PHONE OR PC', 1330, 36, S.end[0] + 0.9, t, '#e8dcc4');
+          flash(t, S.end[0]);
         }
+        ctx.restore();
         snow(t);
-        if (!within(t, S.end)) stamp();
+        if (within(t, S.fall) || within(t, S.top) || within(t, S.streak)) stamp();
       };
       window.recapReady = true;
     </script>
