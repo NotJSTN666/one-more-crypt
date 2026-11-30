@@ -409,7 +409,7 @@
       for (const lt of leaves) { const at = S.swarm[0] + lt; if (at - lastTick > 0.06 && at < S.swarm[1]) { ev.push([at, 'tick']); lastTick = at; } }
       let lastThud = -1;
       for (const p of [...fallers].sort((a, b) => a.delay - b.delay)) { const at = S.fall[0] + p.delay + 0.75; if (at - lastThud > 0.07) { ev.push([at, p === fallers[0] ? 'slam' : 'thud']); lastThud = at; } }
-      ev.push([S.fall[0] + 2.2, 'slam2']);
+      ev.push([S.fall[0] + 0.1, 'toll'], [S.fall[0] + 2.2, 'slam2']);
       for (let i = 0; i < 5; i++) { ev.push([S.top[0] + i * 0.22 + 0.15, 'pop']); ev.push([S.streak[0] + i * 0.22 + 0.15, 'pop']); }
       ev.push([S.end[0] - 1.1, 'riser'], [S.end[0], 'boom'], [S.end[0] + 0.3, 'slam'], [S.end[0] + 0.6, 'slam2'], [S.end[0] + 0.9, 'pop']);
       window.EVENTS = ev.sort((a, b) => a[0] - b[0]);

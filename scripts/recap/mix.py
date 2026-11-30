@@ -1,6 +1,6 @@
 """Sound for the Daily recap: the game's music under synthesized hits, timed to what's on screen.
 
-    python3 scripts/recap/mix.py events.json music.wav out.wav [seconds]
+    python3 scripts/recap/mix.py events.json music.wav out.wav [seconds] [game sounds dir]
 
 events.json is a list of [seconds, kind] (kind: slam, slam2, boom, whoosh, tick, thud, pop, riser),
 which scripts/recap/recap.html works out. The music ducks under the big hits.
@@ -90,12 +90,30 @@ def main():
     seconds = float(sys.argv[4]) if len(sys.argv) > 4 else 21.0
     n = int(seconds * SR)
     reps = int(np.ceil(n / len(music)))
-    bed = np.tile(music, reps)[:n] * 0.6
+    bed = np.tile(music, reps)[:n]
+    bed = bed / (np.percentile(np.abs(bed), 99) or 1) * 0.55
     sfx = np.zeros(n, dtype=np.float32)
     duck = np.ones(n, dtype=np.float32)
     cache = {}
+    game = sys.argv[5] if len(sys.argv) > 5 else None
+    # the game's own sounds layered on the synthesized ones
+    layer = {'tick': ('stairs', 0.9), 'pop': ('relic', 0.8), 'thud': ('kill', 0.7), 'slam': ('crit', 0.8), 'slam2': ('crit', 0.6), 'boom': ('bossDown', 1.0), 'toll': ('toll', 1.0), 'death': ('death', 1.0)}
+
+    def sound(kind):
+        if kind in cache:
+            return cache[kind]
+        s = make(kind).astype(np.float32) if kind not in ('toll', 'death') else np.zeros(1, dtype=np.float32)
+        if game and kind in layer:
+            name, gain = layer[kind]
+            g = read_wav(f'{game}/{name}.wav')
+            g = g[: int(SR * 2.5)] * gain
+            m = max(len(s), len(g))
+            s = np.pad(s, (0, m - len(s))) + np.pad(g, (0, m - len(g)))
+        cache[kind] = s
+        return s
+
     for at, kind in events:
-        s = cache.setdefault(kind, make(kind)).astype(np.float32)
+        s = sound(kind)
         i = int(at * SR)
         if i >= n:
             continue
@@ -109,9 +127,9 @@ def main():
     # fade the music out over the last two seconds
     fade = int(2 * SR)
     bed[-fade:] *= np.linspace(1, 0, fade)
-    mix = bed * duck + sfx * 0.8
-    peak = np.max(np.abs(mix)) or 1
-    mix = np.tanh(mix / peak * 1.4) * 0.92
+    sfx = sfx / (np.max(np.abs(sfx)) or 1) * 0.85
+    mix = bed * duck + sfx
+    mix = np.tanh(mix * 1.2) * 0.95
     pcm = (mix * 32767).astype(np.int16)
     stereo = np.repeat(pcm[:, None], 2, axis=1)
     with wave.open(out, 'wb') as w:
