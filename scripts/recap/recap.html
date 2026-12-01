@@ -25,8 +25,16 @@
 
       const D = window.DATA;
       const FPS = 30;
-      const W = 1080, H = 1920;
+      // ?wide: a 16:9 cut (for X and Discord) of the same film
+      const WIDE = new URLSearchParams(location.search).has('wide');
+      const W = WIDE ? 1920 : 1080, H = WIDE ? 1080 : 1920;
       const c = document.getElementById('c');
+      c.width = W; c.height = H;
+      // Scenes laid out as a column (the candle, the five, the faithful, the end) are drawn on a
+      // 1080x1920 stage; the wide cut shows that stage scaled down in the middle of the frame.
+      const SK = 0.72;
+      function stage() { if (WIDE) { ctx.translate(W / 2, H / 2); ctx.scale(SK, SK); ctx.translate(-540, -880); } }
+      let MID = W / 2;
       const ctx = c.getContext('2d');
       const hero = dailyHero(D.daily);
       // A player's own look: the hero and outfit they dressed (data.json picks it), else the day's hero.
@@ -61,7 +69,7 @@
         ctx.fillText(text, x, y);
         ctx.restore();
       }
-      const small = (text, y, size, color, alpha, spacing = size * 0.35) => words(text, W / 2, y, size, { font: 'Silkscreen', color, alpha, spacing });
+      const small = (text, y, size, color, alpha, spacing = size * 0.35) => words(text, MID, y, size, { font: 'Silkscreen', color, alpha, spacing });
       /** A fade in from below over 0.45s starting at t0. */
       const rise = (t, t0, d = 0.45) => clamp((t - t0) / d);
 
@@ -175,7 +183,10 @@
 
       // ---------- the gate: every player walks up to the crypt and goes in ----------
       // A graveyard at night, painted at a quarter size so it stays chunky pixel art, then scaled up.
-      const LW = 270, LH = 480, PX = W / LW;
+      const LW = WIDE ? 640 : 270, LH = 480, PX = WIDE ? 3 : 4;
+      // the wide cut: the same scene, wider, from the roof down (rows OY..OY+360)
+      const XO = (LW - 270) / 2, OY = WIDE ? 70 : 0;
+      const MOON = WIDE ? [505, 104] : [214, 64];
       const DOOR = { x: 135, y: 282 }; // the foot of the doorway, in the small picture
       const gate = document.createElement('canvas');
       gate.width = LW; gate.height = LH;
@@ -189,14 +200,19 @@
         sky.addColorStop(0, '#07040f'); sky.addColorStop(1, '#1d1230');
         g.fillStyle = sky; g.fillRect(0, 0, LW, 270);
         for (let i = 0; i < 90; i++) px(rnd() * LW, rnd() * 220, 1, 1, `rgba(255,255,255,${0.2 + rnd() * 0.6})`);
-        for (let r = 30; r > 14; r -= 2) { g.fillStyle = `rgba(200,190,230,${0.025})`; g.beginPath(); g.arc(214, 64, r, 0, 7); g.fill(); }
-        g.fillStyle = '#e9e3d2'; g.beginPath(); g.arc(214, 64, 13, 0, 7); g.fill();
-        px(208, 58, 4, 3, '#cfc6b2'); px(217, 67, 3, 3, '#cfc6b2'); px(212, 70, 2, 2, '#cfc6b2');
+        for (let r = 30; r > 14; r -= 2) { g.fillStyle = `rgba(200,190,230,${0.025})`; g.beginPath(); g.arc(MOON[0], MOON[1], r, 0, 7); g.fill(); }
+        g.fillStyle = '#e9e3d2'; g.beginPath(); g.arc(MOON[0], MOON[1], 13, 0, 7); g.fill();
+        px(MOON[0] - 6, MOON[1] - 6, 4, 3, '#cfc6b2'); px(MOON[0] + 3, MOON[1] + 3, 3, 3, '#cfc6b2'); px(MOON[0] - 2, MOON[1] + 6, 2, 2, '#cfc6b2');
         // far hills
         g.fillStyle = '#140d1e';
         g.beginPath(); g.moveTo(0, 250);
         for (let x = 0; x <= LW; x += 6) g.lineTo(x, 236 + Math.sin(x * 0.03) * 9 + Math.sin(x * 0.11) * 3);
         g.lineTo(LW, 280); g.lineTo(0, 280); g.fill();
+        // the ground, with snow
+        px(0, 268, LW, LH - 268, '#17111d');
+        for (let i = 0; i < (WIDE ? 1250 : 700); i++) { const y = 268 + rnd() ** 0.7 * 212; px(rnd() * LW, y, 1 + (y > 380 ? 1 : 0), 1, rnd() < 0.5 ? '#c9d0dc' : '#8e94a6'); }
+        // everything else is placed around the door, in the middle
+        g.translate(XO, 0);
         // bare trees at the edges
         const branch = (x, y, a, len, w) => {
           if (len < 3) return;
@@ -208,9 +224,7 @@
         };
         branch(14, 300, -1.62, 46, 5);
         branch(258, 292, -1.52, 42, 4);
-        // the ground, with snow
-        px(0, 268, LW, LH - 268, '#17111d');
-        for (let i = 0; i < 700; i++) { const y = 268 + rnd() ** 0.7 * 212; px(rnd() * LW, y, 1 + (y > 380 ? 1 : 0), 1, rnd() < 0.5 ? '#c9d0dc' : '#8e94a6'); }
+        if (WIDE) { branch(-60, 312, -1.5, 52, 6); branch(-130, 300, -1.7, 44, 5); branch(-175, 330, -1.45, 56, 6); branch(330, 306, -1.45, 50, 6); branch(395, 296, -1.62, 40, 4); branch(440, 326, -1.55, 54, 6); }
         // the path up to the door, cobbled
         g.fillStyle = '#271f2e';
         g.beginPath(); g.moveTo(DOOR.x - 22, DOOR.y); g.lineTo(DOOR.x + 22, DOOR.y); g.lineTo(DOOR.x + 105, LH); g.lineTo(DOOR.x - 105, LH); g.fill();
@@ -246,6 +260,7 @@
         px(104, 272, 62, 4, '#4a4256'); px(98, 276, 74, 4, '#3e374a'); px(92, 280, 86, 3, '#342e3f');
         // headstones, nearer ones bigger
         const graves = [[28, 300, 1], [232, 296, 1], [16, 340, 1.4], [248, 352, 1.5], [40, 392, 1.9], [236, 410, 2.1], [10, 450, 2.6], [258, 462, 2.7], [205, 318, 1.1], [62, 322, 1.1]];
+        if (WIDE) graves.push([-30, 292, 0.9], [-80, 312, 1.1], [-130, 300, 1], [-60, 336, 1.3], [-170, 330, 1.3], [300, 290, 0.9], [350, 310, 1.1], [400, 298, 1], [320, 334, 1.3], [430, 326, 1.3], [-20, 320, 1.1], [290, 322, 1.2], [-100, 380, 1.7], [-160, 420, 2], [-40, 430, 2.1], [330, 384, 1.7], [400, 416, 2], [300, 440, 2.2], [-120, 452, 2.4], [420, 452, 2.4]);
         for (const [x, y, k] of graves) {
           px(x - 4 * k, y - 9 * k, 8 * k, 9 * k, '#3a3445'); px(x - 3 * k, y - 10 * k, 6 * k, k, '#3a3445');
           px(x - 4 * k, y - 9 * k, 2 * k, 9 * k, '#4e4760'); px(x - 0.5 * k, y - 8 * k, k, 4 * k, '#221d29'); px(x - 2 * k, y - 7 * k, 4 * k, k, '#221d29');
@@ -262,8 +277,12 @@
         return list;
       })();
       function gateScene(t) {
+        ctx.save();
+        ctx.translate(0, -OY * PX);
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(gate, 0, 0, W, H);
+        ctx.drawImage(gate, 0, 0, LW * PX, LH * PX);
+        glow(MOON[0] * PX, MOON[1] * PX, 420, 'rgba(170,160,230,A)', 0.12);
+        ctx.translate(XO * PX, 0);
         // torches either side of the door, flickering, lighting the stone
         for (const [tx, ty] of [[100, 204], [170, 204]]) {
           const X = tx * PX, Y = ty * PX, f = Math.sin(t * 13 + tx) * 0.5 + Math.sin(t * 5.1 + tx) * 0.5;
@@ -272,8 +291,7 @@
           ctx.fillStyle = '#ffe08a'; ctx.fillRect(X - 5, Y - 18 - f * 4, 10, 18 + f * 4);
           glow(X, Y - 10, 190, 'rgba(255,140,60,A)', 0.3 + 0.05 * f);
         }
-        // the moon's cold light, and fog drifting over the ground
-        glow(214 * PX, 64 * PX, 420, 'rgba(170,160,230,A)', 0.12);
+        // fog drifting over the ground
         ctx.save();
         for (let j = 0; j < 4; j++) {
           const y = (300 + j * 40) * PX, x = ((t * (18 + j * 7) + j * 300) % (W + 800)) - 600;
@@ -292,9 +310,10 @@
         }).sort((a, b) => a.p - b.p).reverse();
         let entered = walkers.filter((w) => t - w.start >= w.dur).length;
         for (const { w, u, p } of now) {
-          const yl = LH - 6 - (LH - 6 - DOOR.y) * p;
-          const xl = DOOR.x + w.lane * (96 * (1 - p) + 8 * p);
-          const size = 170 * (1 - 0.78 * p);
+          const Y0 = WIDE ? OY + 360 + 10 : LH - 6;
+          const yl = Y0 - (Y0 - DOOR.y) * p;
+          const xl = DOOR.x + w.lane * ((WIDE ? 90 : 96) * (1 - p) + 8 * p);
+          const size = (WIDE ? 150 : 170) * (1 - 0.78 * p);
           const bob = Math.abs(Math.sin((t - w.start) * 9)) * size * 0.05;
           const x = xl * PX - size / 2, y = yl * PX - size - bob;
           // into the dark: fading as they cross the threshold
@@ -315,6 +334,7 @@
         }
         // the torches' warmth on whoever is close to the door
         glow(DOOR.x * PX, (DOOR.y - 8) * PX, 220, 'rgba(255,90,60,A)', 0.1);
+        ctx.restore();
         return entered;
       }
 
@@ -331,7 +351,7 @@
       };
       // a grave for every run but the deepest (which the camera follows down), in rows of four
       // either side of the middle lane
-      const COLS = [150, 320, 760, 930];
+      const COLS = WIDE ? [360, 560, 760, 1160, 1360, 1560] : [150, 320, 760, 930];
       const graves = [];
       {
         let rowY = -1e9, col = 0;
@@ -437,11 +457,11 @@
         ctx.drawImage(tint(deepImg, '#0a0610'), hx, hy, 150, 150);
         // the floor counter
         const fNow = clamp(Math.round(cam / K), 1, maxF);
-        small('FLOOR', 230, 28, '#9a8fa8', 1);
-        words(String(fNow), W / 2, 340, 110, { font: 'Silkscreen', color: fNow >= 60 ? '#d8c0ff' : '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+        words('FLOOR', WIDE ? 190 : W / 2, WIDE ? 120 : 230, 28, { font: 'Silkscreen', color: '#9a8fa8', spacing: 10 });
+        words(String(fNow), WIDE ? 190 : W / 2, WIDE ? 215 : 340, WIDE ? 90 : 110, { font: 'Silkscreen', color: fNow >= 60 ? '#d8c0ff' : '#ffffff', glow: 'rgba(0,0,0,0.9)' });
         if (landed) {
           const a = rise(tt, FALL_IN + FALL_D + 0.15);
-          words(`Only one reached floor ${maxF}.`, W / 2, 1480 + (1 - a) * 30, 84, { color: '#ffd27a', alpha: a, glow: 'rgba(0,0,0,0.9)', max: 960 });
+          words(`Only one reached floor ${maxF}.`, W / 2, (WIDE ? H - 130 : 1480) + (1 - a) * 30, 84, { color: '#ffd27a', alpha: a, glow: 'rgba(0,0,0,0.9)', max: 960 });
         }
         return sy(wy(60));
       }
@@ -458,24 +478,24 @@
         g.addColorStop(0, gold ? 'rgba(255,210,120,0.32)' : 'rgba(255,190,130,0.2)');
         g.addColorStop(1, 'rgba(255,190,130,0)');
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.moveTo(W / 2 - 90, 150); ctx.lineTo(W / 2 + 90, 150); ctx.lineTo(W / 2 + 420, 1250); ctx.lineTo(W / 2 - 420, 1250); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(MID - 90, 150); ctx.lineTo(MID + 90, 150); ctx.lineTo(MID + 420, 1250); ctx.lineTo(MID - 420, 1250); ctx.fill();
         ctx.restore();
-        words(ROMAN[p.rank - 1], W / 2, 1180, 760, { color: gold ? 'rgba(242,193,78,0.16)' : 'rgba(170,30,45,0.2)' });
+        words(ROMAN[p.rank - 1], MID, 1180, 760, { color: gold ? 'rgba(242,193,78,0.16)' : 'rgba(170,30,45,0.2)' });
         if (gold) {
           ctx.save();
-          ctx.translate(W / 2, 820);
+          ctx.translate(MID, 820);
           ctx.rotate(t * 0.25);
           ctx.fillStyle = 'rgba(255,210,120,0.07)';
           for (let j = 0; j < 12; j++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-60, -1100); ctx.lineTo(60, -1100); ctx.fill(); }
           ctx.restore();
         }
-        glow(W / 2, 1010, 380, gold ? 'rgba(255,200,90,A)' : 'rgba(255,150,80,A)', gold ? 0.45 : 0.28);
+        glow(MID, 1010, 380, gold ? 'rgba(255,200,90,A)' : 'rgba(255,150,80,A)', gold ? 0.45 : 0.28);
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.beginPath(); ctx.ellipse(W / 2, 1012, 170, 26, 0, 0, Math.PI * 2); ctx.fill();
-        heroAt(p.fit, W / 2 - 190, 640, 380, t, { white: clamp(1 - tt / 0.22) });
+        ctx.beginPath(); ctx.ellipse(MID, 1012, 170, 26, 0, 0, Math.PI * 2); ctx.fill();
+        heroAt(p.fit, MID - 190, 640, 380, t, { white: clamp(1 - tt / 0.22) });
         const a = rise(tt, 0.08, 0.3);
         small(gold ? 'THE DEEPEST' : `#${p.rank}`, 330, 34, gold ? '#ffd27a' : '#9a8fa8', a);
-        words(p.name, W / 2, 1210 + (1 - a) * 24, 132, { color: gold ? '#ffd27a' : '#ffffff', alpha: a, glow: gold ? 'rgba(255,180,60,0.6)' : 'rgba(0,0,0,0.9)', max: 940 });
+        words(p.name, MID, 1210 + (1 - a) * 24, 132, { color: gold ? '#ffd27a' : '#ffffff', alpha: a, glow: gold ? 'rgba(255,180,60,0.6)' : 'rgba(0,0,0,0.9)', max: 940 });
         small(`FLOOR ${p.floor}`, 1310 + (1 - a) * 24, 56, gold ? '#ffffff' : '#f2c14e', rise(tt, 0.18, 0.3), 10);
       }
       function fiveScene(t) {
@@ -483,33 +503,33 @@
           const i = Math.floor((t - C.five[0]) / CARD);
           const tt = t - C.five[0] - i * CARD;
           ctx.save();
-          push(0, tt, 1, 1.05, W / 2, 900, CARD);
+          push(0, tt, 1, 1.05, MID, 900, CARD);
           card(five[4 - i], tt, t, false);
           ctx.restore();
           dip(tt, 0, 0.08);
         } else if (t < DROP) {
           const a = rise(t, ONE + 0.05, 0.25);
-          words('And the deepest…', W / 2, 980, 110, { alpha: a, color: '#e8dcc4' });
+          words('And the deepest…', MID, 980, 110, { alpha: a, color: '#e8dcc4' });
         } else {
           const tt = t - DROP;
           ctx.save();
-          push(0, tt, 1.08, 1.0, W / 2, 900, 1.2);
+          push(0, tt, 1.08, 1.0, MID, 900, 1.2);
           card(five[0], tt, t, true);
           ctx.restore();
           const f = clamp(1 - tt / 0.35);
-          if (f > 0) { ctx.fillStyle = `rgba(255,214,140,${0.6 * f})`; ctx.fillRect(0, 0, W, H); }
+          if (f > 0) { ctx.fillStyle = `rgba(255,214,140,${0.6 * f})`; ctx.fillRect(-W, -H, 4 * W, 4 * H); }
         }
       }
 
       // ---------- the faithful: the longest Daily streaks, a candle a day ----------
-      const faithful = D.streaks.slice(0, 5).map(([name, days, fit], i) => ({ name, days, fit, x: 108 + i * 216 }));
+      const faithful = D.streaks.slice(0, 5).map(([name, days, fit], i) => ({ name, days, fit, x: 540 + (i - 2) * (WIDE ? 340 : 216) }));
       const LIGHT = (i, j) => 0.45 + i * 0.4 + j * 0.06;
       function faithfulScene(tt, t) {
-        words('The Faithful', W / 2, 400, 140, { alpha: rise(tt, 0.05), color: '#ffffff', glow: 'rgba(255,150,60,0.35)' });
+        words('The Faithful', MID, 400, 140, { alpha: rise(tt, 0.05), color: '#ffffff', glow: 'rgba(255,150,60,0.35)' });
         small('LONGEST DAILY STREAKS', 480, 30, '#9a8fa8', rise(tt, 0.2));
         // the floor they stand on
         ctx.fillStyle = '#120c16';
-        ctx.fillRect(0, 1040, W, 6);
+        ctx.fillRect(-2000, 1040, 5000, 6);
         faithful.forEach((p, i) => {
           const lit = Array.from({ length: p.days }, (_, j) => tt >= LIGHT(i, j));
           const n = lit.filter(Boolean).length;
@@ -530,14 +550,14 @@
 
       // ---------- the end ----------
       function endScene(tt, t) {
-        candle(W / 2, 1560, 9, t, tt > 0.1, clamp((tt - 0.1) / 0.3));
+        candle(MID, 1560, 9, t, tt > 0.1, clamp((tt - 0.1) / 0.3));
         const a = rise(tt, 0.15, 0.8);
         ctx.save();
-        push(0, tt, 1.08, 1, W / 2, 800, 3.5);
-        words('One More', W / 2, 760, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
-        words('Crypt', W / 2, 930, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
+        push(0, tt, 1.08, 1, MID, 800, 3.5);
+        words('One More', MID, 760, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
+        words('Crypt', MID, 930, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
         ctx.restore();
-        words("Today's crypt is open.", W / 2, 1120, 84, { color: '#ffffff', alpha: rise(tt, 0.9) });
+        words("Today's crypt is open.", MID, 1120, 84, { color: '#ffffff', alpha: rise(tt, 0.9) });
         small('ONEMORECRYPT.COM', 1240, 56, '#f2c14e', rise(tt, 1.4), 8);
         small('FREE · PHONE OR PC', 1320, 30, '#e8dcc4', rise(tt, 1.7));
       }
@@ -548,21 +568,32 @@
         ctx.fillStyle = '#06040a';
         ctx.fillRect(0, 0, W, H);
         ctx.save();
+        const staged = !within(t, C.crypt) && !within(t, C.fall);
+        MID = staged ? 540 : W / 2;
+        if (staged) stage();
         if (within(t, C.open)) {
-          push(0, t, 1, 1.07, W / 2, 1000, 2.6);
-          candle(W / 2, 1400, 9, t, t > 0.15, clamp((t - 0.15) / 0.25));
+          push(0, t, 1, 1.07, MID, 1000, 2.6);
+          candle(MID, 1400, 9, t, t > 0.15, clamp((t - 0.15) / 0.25));
           small(`DAILY #${D.daily} · ${D.date.toUpperCase()}`, 620, 30, '#9a8fa8', rise(t, 0.2));
-          words('Yesterday,', W / 2, 840, 150, { alpha: rise(t, 0.35), color: '#e8dcc4' });
-          words(`${D.runs.length} went down.`, W / 2, 1010, 150, { alpha: rise(t, 0.9, 0.25), color: '#ffffff', glow: 'rgba(255,140,60,0.5)' });
+          words('Yesterday,', MID, 840, 150, { alpha: rise(t, 0.35), color: '#e8dcc4' });
+          words(`${D.runs.length} went down.`, MID, 1010, 150, { alpha: rise(t, 0.9, 0.25), color: '#ffffff', glow: 'rgba(255,140,60,0.5)' });
         } else if (within(t, C.crypt)) {
           const tt = t - C.crypt[0];
           ctx.save();
           // a slow push towards the door, faster at the end as the last one goes in
-          push(0, tt, 1.0, 1.0 + 0.1 * tt / 4 + 0.5 * clamp((tt - 3.3) / 0.7) ** 2, W / 2, DOOR.y * PX - 200, 1e-9);
+          push(0, tt, 1.0, 1.0 + 0.1 * tt / 4 + 0.5 * clamp((tt - 3.3) / 0.7) ** 2, W / 2, (DOOR.y - OY) * PX - 200, 1e-9);
           const entered = gateScene(tt);
           ctx.restore();
-          words('One crypt. One try.', W / 2, 330, 112, { alpha: rise(tt, 0.1) * clamp((3.6 - tt) / 0.3), color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
-          small(`${entered} OF ${D.runs.length} WENT IN`, 410, 30, entered === D.runs.length ? '#f2c14e' : '#e8dcc4', rise(tt, 0.3) * clamp((3.6 - tt) / 0.3));
+          const fadeOut = clamp((3.6 - tt) / 0.3);
+          if (WIDE) {
+            // beside the mausoleum, on the left
+            words('One crypt.', 110, 330, 120, { align: 'left', alpha: rise(tt, 0.1) * fadeOut, color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+            words('One try.', 110, 460, 120, { align: 'left', alpha: rise(tt, 0.25) * fadeOut, color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+            words(`${entered} OF ${D.runs.length} WENT IN`, 114, 540, 28, { font: 'Silkscreen', align: 'left', spacing: 9, color: entered === D.runs.length ? '#f2c14e' : '#e8dcc4', alpha: rise(tt, 0.3) * fadeOut });
+          } else {
+            words('One crypt. One try.', W / 2, 330, 112, { alpha: rise(tt, 0.1) * fadeOut, color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+            small(`${entered} OF ${D.runs.length} WENT IN`, 410, 30, entered === D.runs.length ? '#f2c14e' : '#e8dcc4', rise(tt, 0.3) * fadeOut);
+          }
         } else if (within(t, C.fall)) {
           fall(t - C.fall[0], t);
         } else if (within(t, C.five)) {
@@ -573,14 +604,16 @@
           endScene(t - C.end[0], t);
         }
         ctx.restore();
+        MID = W / 2;
         embers(t, 46, within(t, C.five) && t < DROP && t >= ONE ? 0.2 : 1);
         shade(W / 2, H / 2, H * 0.3, H * 0.75, 0.6);
         grain(i);
         for (const k of ['crypt', 'fall', 'five', 'faithful', 'end']) dip(t, C[k][0]);
         // the letterbox
         ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, W, 110);
-        ctx.fillRect(0, H - 110, W, 110);
+        const bar = WIDE ? 44 : 110;
+        ctx.fillRect(0, 0, W, bar);
+        ctx.fillRect(0, H - bar, W, bar);
       };
 
       // What happens when, for the score (scripts/recap/score.py).

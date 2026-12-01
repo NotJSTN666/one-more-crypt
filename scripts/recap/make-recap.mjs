@@ -7,7 +7,8 @@
 // data.json: { daily, date, deepLog, runs: [[name, floor, ranger outfit|null, ink, first inputs]...]
 // sorted deepest first, streaks: [[name, days, outfit]...] }. Writes <dir>/recap.mp4 (and
 // recap-no-music.mp4, which keeps no sound at all). Needs the dev server on port 5199, and numpy and scipy for
-// the music. SAMPLE=40,300 writes only those frames.
+// the music. SAMPLE=40,300 writes only those frames. WIDE=1 makes the 16:9 cut for X and Discord
+// (recap-wide.mp4, recap-wide-no-music.mp4, and recap-wide-discord.mp4: 720p, under Discord's 10 MB).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -16,14 +17,16 @@ const BROWSER = existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/op
 const dir = process.argv[2];
 const music = process.argv[3];
 const data = JSON.parse(readFileSync(`${dir}/data.json`, 'utf8'));
-const frames = `${dir}/frames`;
+const WIDE = Boolean(process.env.WIDE);
+const sfx = WIDE ? '-wide' : '';
+const frames = `${dir}/frames${sfx}`;
 rmSync(frames, { recursive: true, force: true });
 mkdirSync(frames, { recursive: true });
 const b = await chromium.launch(BROWSER);
-const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+const p = await b.newPage({ viewport: WIDE ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 } });
 p.on('pageerror', (e) => console.error('page error:', e.message));
 await p.addInitScript((d) => { window.DATA = d; }, data);
-await p.goto('http://localhost:5199/scripts/recap/recap.html');
+await p.goto(`http://localhost:5199/scripts/recap/recap.html${WIDE ? '?wide' : ''}`);
 await p.waitForFunction(() => window.recapReady === true, null, { timeout: 120000 });
 const total = await p.evaluate(() => window.TOTAL);
 writeFileSync(`${dir}/score.json`, JSON.stringify(await p.evaluate(() => window.SCORE)));
@@ -35,7 +38,7 @@ for (let i = 0; i < total; i++) {
 }
 await b.close();
 if (only) process.exit(0);
-const silent = `${dir}/recap-no-music.mp4`;
+const silent = `${dir}/recap${sfx}-no-music.mp4`;
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', `${frames}/%05d.png`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', silent]);
 if (music) {
   // The sound: a dark score written to the picture (scripts/recap/score.py), with the game's
@@ -67,8 +70,10 @@ if (music) {
   };
   await render({ name: 'toll', seconds: 4 }, `${snd}/toll.wav`);
   await b2.close();
-  const mixed = `${dir}/sound.wav`;
+  const mixed = `${dir}/sound${sfx}.wav`;
   execFileSync('python3', [new URL('./score.py', import.meta.url).pathname, `${dir}/score.json`, mixed, snd]);
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-i', mixed, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', `${dir}/recap.mp4`]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-i', mixed, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', `${dir}/recap${sfx}.mp4`]);
+  // Discord takes files up to 10 MB without Nitro: a 720p copy of the wide cut that fits.
+  if (WIDE) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${dir}/recap-wide.mp4`, '-vf', 'scale=1280:720:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-b:v', '2700k', '-maxrate', '3000k', '-bufsize', '6000k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', `${dir}/recap-wide-discord.mp4`]);
 }
-console.log(`wrote ${dir}/recap${music ? '' : '-no-music'}.mp4`);
+console.log(`wrote ${dir}/recap${sfx}${music ? '' : '-no-music'}.mp4`);
