@@ -9,14 +9,16 @@
     <div id="overlay" hidden></div>
     <canvas id="c" width="1080" height="1920"></canvas>
     <script type="module">
-      // Yesterday's Daily, all at once: every run replayed together on floor 1, where everyone
-      // fell, the top five and the longest streaks, then the end card. A TikTok, drawn a frame at a
-      // time: window.frame(i) draws frame i (30 a second) of window.TOTAL. Data from window.DATA
-      // (see scripts/recap/make-recap.mjs).
+      // Yesterday's Daily as a short dark film: a candle and the count, every run together on
+      // floor 1, the fall down the crypt past a grave for each player, the deepest five one by one,
+      // the longest streaks as candles, then the end card. Drawn a frame at a time:
+      // window.frame(i) draws frame i (30 a second) of window.TOTAL. Data from window.DATA, and
+      // window.SCORE says when things happen, for the music (scripts/recap/score.py).
       import { Game } from '/src/game.ts';
       import { Renderer } from '/src/render.ts';
       import { hashSeed } from '/src/rng.ts';
       import { heroSprite } from '/src/hero.ts';
+      import { sprites } from '/src/sprites.ts';
       import { drawAura } from '/src/aura.ts';
       import { DEPTHS } from '/src/depth.ts';
       import { dailyHero } from '/src/content.ts';
@@ -33,15 +35,151 @@
       const seed = hashSeed('cryptfall-daily', D.daily);
       const HEAD = D.deepLog.slice(0, D.deepLog.indexOf('|0|') + 3);
       // A player's own look: the hero and outfit they dressed (data.json picks it), else the day's hero.
-      const sprite = (fit) => heroSprite(fit?.hero ?? hero, {}, [], fit?.look ?? '', fit?.head ?? '').normal;
+      const look = (fit) => heroSprite(fit?.hero ?? hero, {}, [], fit?.look ?? '', fit?.head ?? '');
+      const sprite = (fit) => look(fit).normal;
+      const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+      const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
+      const out3 = (u) => 1 - (1 - u) ** 3;
+      const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+      const maxF = D.runs[0][1];
 
-      // ---------- scene timings (seconds) ----------
-      const S = { hook: [0, 1.7], swarm: [1.7, 6.2], fall: [6.2, 10.2], top: [10.2, 14.6], streak: [14.6, 18.2], end: [18.2, 21] };
-      window.TOTAL = 21 * FPS;
+      // ---------- chapters (seconds) ----------
+      const C = { open: [0, 2.6], crypt: [2.6, 6.6], fall: [6.6, 11.0], five: [11.0, 16.8], faithful: [16.8, 20.4], end: [20.4, 24] };
+      const TOTAL_S = 24;
+      window.TOTAL = TOTAL_S * FPS;
       const within = (t, [a, b]) => t >= a && t < b;
+      // the deepest five, counted down: #5 first, #1 last after a held breath
+      const CARD = 0.95, ONE = C.five[0] + CARD * 4, DROP = ONE + 0.55;
 
-      // ---------- the board: the deepest run's floor 1, with every other run's hero on it ----------
-      const B = 1008, BX = (W - B) / 2, BY = 470;
+      // ---------- text ----------
+      function words(text, x, y, size, { font = 'Pirata One', color = '#fff', alpha = 1, glow = '', spacing = 0, align = 'center', max = 0, weight = '' } = {}) {
+        if (alpha <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = clamp(alpha);
+        ctx.textAlign = align;
+        ctx.letterSpacing = `${spacing}px`;
+        const set = (s) => (ctx.font = `${weight ? weight + ' ' : ''}${s}px "${font}"`);
+        set(size);
+        while (max && ctx.measureText(text).width > max && size > 12) set(--size);
+        if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = size * 0.45; }
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      }
+      const small = (text, y, size, color, alpha, spacing = size * 0.35) => words(text, W / 2, y, size, { font: 'Silkscreen', color, alpha, spacing });
+      /** A fade in from below over 0.45s starting at t0. */
+      const rise = (t, t0, d = 0.45) => clamp((t - t0) / d);
+
+      // ---------- light, embers, grain ----------
+      function glow(x, y, r, color, a) {
+        if (a <= 0) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, color.replace('A', String(a)));
+        g.addColorStop(1, color.replace('A', '0'));
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        ctx.restore();
+      }
+      function shade(x, y, r0, r1, a = 0.92) {
+        const g = ctx.createRadialGradient(x, y, r0, x, y, r1);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, `rgba(0,0,0,${a})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+      function embers(t, n = 46, a = 1) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < n; i++) {
+          const sp = 50 + (i % 7) * 14;
+          const y = H + 60 - ((i * 251.9 + t * sp) % (H + 120));
+          const x = (i * 173.3 + Math.sin(t * 0.8 + i * 1.7) * 46 + 4000) % W;
+          const s = i % 5 === 0 ? 7 : i % 2 ? 4 : 5;
+          const f = 0.45 + 0.55 * Math.abs(Math.sin(t * 3 + i));
+          ctx.fillStyle = `rgba(255,${120 + (i % 4) * 25},50,${0.55 * f * a})`;
+          ctx.fillRect(Math.round(x), Math.round(y), s, s);
+        }
+        ctx.restore();
+      }
+      const grains = [0, 1, 2, 3].map(() => {
+        const g = document.createElement('canvas');
+        g.width = 270; g.height = 480;
+        const gx = g.getContext('2d');
+        const img = gx.createImageData(270, 480);
+        for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+        gx.putImageData(img, 0, 0);
+        return g;
+      });
+      function grain(i) {
+        ctx.save();
+        ctx.globalAlpha = 0.045;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(grains[i % 4], 0, 0, W, H);
+        ctx.restore();
+      }
+      /** A dip to black around time s. */
+      function dip(t, s, d = 0.2) {
+        const a = 1 - Math.abs(t - s) / d;
+        if (a <= 0) return;
+        ctx.fillStyle = `rgba(0,0,0,${a})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      function push(t0, t, from = 1, to = 1.06, cx = W / 2, cy = H / 2, d = 4) {
+        const sc = from + (to - from) * clamp((t - t0) / d);
+        ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+      }
+      /** A pixel candle standing at (x, y = its foot), lit or not. */
+      function candle(x, y, s, t, lit, k = 1) {
+        ctx.fillStyle = '#e8dcc4';
+        ctx.fillRect(x - s, y - s * 5, s * 2, s * 5);
+        ctx.fillStyle = '#b8a888';
+        ctx.fillRect(x + s * 0.4, y - s * 5, s * 0.6, s * 5);
+        ctx.fillStyle = '#2a2230';
+        ctx.fillRect(x - s * 0.2, y - s * 6, s * 0.4, s);
+        if (!lit) return;
+        const f = Math.sin(t * 17 + x) * 0.5 + Math.sin(t * 7.3 + x * 0.3) * 0.5;
+        const fh = s * (2.6 + f * 0.5) * k;
+        ctx.fillStyle = '#ff9a3c';
+        ctx.fillRect(Math.round(x - s * 0.7), Math.round(y - s * 6 - fh), Math.round(s * 1.4), Math.round(fh));
+        ctx.fillStyle = '#ffe9a0';
+        ctx.fillRect(Math.round(x - s * 0.35), Math.round(y - s * 6 - fh * 0.7), Math.round(s * 0.7), Math.round(fh * 0.7));
+        glow(x, y - s * 7, s * 22 * k, 'rgba(255,170,80,A)', 0.35 * k * (0.9 + 0.1 * f));
+      }
+      /** A sprite as a solid shape in one colour (for silhouettes and rim light). */
+      const tinted = new Map();
+      function tint(img, color) {
+        const key = img; let m = tinted.get(key);
+        if (!m) { m = new Map(); tinted.set(key, m); }
+        if (!m.has(color)) {
+          const t = document.createElement('canvas');
+          t.width = img.width; t.height = img.height;
+          const tx = t.getContext('2d');
+          tx.drawImage(img, 0, 0);
+          tx.globalCompositeOperation = 'source-in';
+          tx.fillStyle = color;
+          tx.fillRect(0, 0, t.width, t.height);
+          m.set(color, t);
+        }
+        return m.get(color);
+      }
+      function heroAt(fit, x, y, size, t, { alpha = 1, white = 0, rim = '' } = {}) {
+        const img = sprite(fit);
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = alpha;
+        if (fit?.aura) drawAura(ctx, fit.aura, x + size / 2, y + size, size, t, 'back');
+        ctx.globalAlpha = alpha;
+        if (rim) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]]) ctx.drawImage(tint(img, rim), x + dx * size / 24, y + dy * size / 24, size, size);
+        ctx.drawImage(img, x, y, size, size);
+        if (white > 0) { ctx.globalAlpha = alpha * white; ctx.drawImage(tint(img, '#ffffff'), x, y, size, size); }
+        ctx.globalAlpha = alpha;
+        if (fit?.aura) drawAura(ctx, fit.aura, x + size / 2, y + size, size, t, 'front');
+        ctx.globalAlpha = 1;
+      }
+
+      // ---------- the crypt: the deepest run's floor 1, with every other run's hero on it ----------
+      const B = 1008, BX = (W - B) / 2, BY = 520;
       const board = document.createElement('canvas');
       const r = new Renderer(board, true);
       r.resize(B);
@@ -59,22 +197,18 @@
           if (g.floor > 1 || g.phase === 'dead') break;
           at.push({ x: g.player.x, y: g.player.y });
         }
-        // a little spread so heroes on one tile don't hide each other
-        const jx = (Math.sin(name.length * 7.1 + floor) * 0.5) * 34, jy = (Math.cos(name.length * 3.3 + floor) * 0.5) * 22;
+        const jx = Math.sin(name.length * 7.1 + floor) * 17, jy = Math.cos(name.length * 3.3 + floor) * 11;
         return { name, fit, at, jx, jy, img: sprite(fit) };
       });
-      const STEP = 0.1; // seconds per move in the swarm (fast)
-      // when each hero takes the stairs (seconds into the swarm)
+      const STEP = 0.11;
       const leaves = paths.map((p) => (p.at.length + 1) * STEP).sort((a, b) => a - b);
       let baseDone = 0;
-      function swarmBoard(t) {
-        // the base game walks the deepest run's floor 1, stopping short of the stairs
+      function crypt(t) {
         const want = Math.min(Math.floor(t / STEP), baseInputs.length);
         while (baseDone < want) {
-          const ch = baseInputs[baseDone];
           const probe = Game.replay('daily', seed, D.daily, HEAD + baseInputs.slice(0, baseDone + 1));
           if (probe.floor > 1) { baseDone = baseInputs.length; break; }
-          base.applyInput(ch);
+          base.applyInput(baseInputs[baseDone]);
           r.consume(base.events.splice(0));
           baseDone++;
         }
@@ -83,346 +217,312 @@
         const T = B / 7;
         const k = Math.min(1, ((t % STEP) / STEP) * 1.6);
         const step = Math.floor(t / STEP);
-        let left = 0;
+        let left = 1, cx = 0, cy = 0;
+        const drawn = [];
         for (const p of paths) {
-          if (step >= p.at.length - 1 + 2) continue; // gone down the stairs
+          if (step >= p.at.length + 1) continue;
           left++;
           const a = p.at[Math.min(step, p.at.length - 1)], b = p.at[Math.min(step + 1, p.at.length - 1)];
           const x = BX + (a.x + (b.x - a.x) * k) * T + T * 0.12 + p.jx;
           const y = BY + (a.y + (b.y - a.y) * k) * T + T * 0.06 + p.jy;
-          // players who dressed their hero stand out: solid, in their aura
-          const dressed = Boolean(p.fit);
-          const sz = T * 0.76;
-          if (p.fit?.aura) { ctx.globalAlpha = 1; drawAura(ctx, p.fit.aura, x + sz / 2, y + sz, sz, t, 'back'); }
-          ctx.globalAlpha = dressed ? 0.95 : 0.55;
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(p.img, Math.round(x), Math.round(y), sz, sz);
-          if (p.fit?.aura) { ctx.globalAlpha = 1; drawAura(ctx, p.fit.aura, x + sz / 2, y + sz, sz, t, 'front'); }
-          ctx.globalAlpha = 1;
+          cx += x; cy += y;
+          drawn.push([p, x, y]);
         }
-        // a burst of gold at the stairs for each hero who just went down
+        // torchlight: the room is dark but for where the crowd is
+        const n = Math.max(1, drawn.length);
+        const lx = drawn.length ? cx / n + T * 0.4 : BX + B / 2, ly = drawn.length ? cy / n + T * 0.4 : BY + B / 2;
+        crypt.light = crypt.light ? { x: crypt.light.x + (lx - crypt.light.x) * 0.08, y: crypt.light.y + (ly - crypt.light.y) * 0.08 } : { x: lx, y: ly };
+        shade(crypt.light.x, crypt.light.y, 120, 720, 0.9);
+        const sz = T * 0.76;
+        for (const [p, x, y] of drawn) heroAt(p.fit, Math.round(x), Math.round(y), sz, t, { alpha: p.fit ? 1 : 0.8 });
+        glow(crypt.light.x, crypt.light.y, 520, 'rgba(255,150,70,A)', 0.16 + 0.03 * Math.sin(t * 9));
+        // a gold flare at the stairs for each hero who just went down
         const st = base.stairs;
         const sx = BX + (st.x + 0.5) * T, sy = BY + (st.y + 0.5) * T;
         for (const lt of leaves) {
           const a = t - lt;
-          if (a < 0 || a > 0.45) continue;
-          const k = a / 0.45;
-          for (let j = 0; j < 10; j++) {
-            const ang = j * 0.628 + lt * 7;
-            const d = 20 + k * 120;
-            ctx.fillStyle = `rgba(255,214,110,${1 - k})`;
-            ctx.fillRect(Math.round(sx + Math.cos(ang) * d) - 5, Math.round(sy + Math.sin(ang) * d) - 5, 10, 10);
-          }
-          ctx.fillStyle = `rgba(255,230,150,${0.35 * (1 - k)})`;
-          ctx.beginPath(); ctx.arc(sx, sy, 40 + k * 80, 0, Math.PI * 2); ctx.fill();
+          if (a < 0 || a > 0.6) continue;
+          glow(sx, sy, 50 + a * 150, 'rgba(255,190,100,A)', 0.16 * (1 - a / 0.6));
         }
-        return left + 1;
+        return left;
       }
 
-      // ---------- the deepest run's last floors, for behind the cards ----------
-      const deep = D.deepLog.slice(HEAD.length);
-      const deepGame = (() => {
-        const { config } = parse('');
-        const g = new Game('daily', seed, D.daily, config);
-        // replay up to two floors from the end
-        const final = Game.replay('daily', seed, D.daily, D.deepLog).floor;
-        let i = 0;
-        for (; i < deep.length; i++) { if (g.floor >= final - 1) break; g.applyInput(deep[i]); }
-        g.events.length = 0;
-        return { g, i, pace: (S.streak[1] - S.top[0] - 1.2) / Math.max(1, deep.length - i) };
-      })();
-      const r2Canvas = document.createElement('canvas');
-      const r2 = new Renderer(r2Canvas, true);
-      r2.resize(B);
-      r2.setGame(deepGame.g);
-      let deepDone = deepGame.i;
-      function deepBoard(t0, t) {
-        const want = deepGame.i + Math.floor((t - t0) / deepGame.pace);
-        while (deepDone < Math.min(want, deep.length) && deepGame.g.phase !== 'dead') {
-          deepGame.g.applyInput(deep[deepDone]);
-          r2.consume(deepGame.g.events.splice(0));
-          deepDone++;
+      // ---------- the fall: down the crypt, past where everyone fell ----------
+      const K = 46; // pixels per floor
+      const wy = (f) => f * K;
+      const FALL_IN = 0.25, FALL_D = 3.6; // when the camera starts and how long it takes
+      const camAt = (tt) => wy(-5) + (wy(maxF) - wy(-5)) * ease(clamp((tt - FALL_IN) / FALL_D));
+      const landAt = C.fall[0] + FALL_IN + FALL_D;
+      const bandColor = (f) => {
+        const d = DEPTHS.find((x) => f <= x.to) ?? DEPTHS[DEPTHS.length - 1];
+        const per = (Math.min(d.to, 400) - d.from + 1) / d.bands.length;
+        return d.bands[Math.min(d.bands.length - 1, Math.floor((f - d.from) / per))][1];
+      };
+      // a grave for every run but the deepest (which the camera follows down), in rows of four
+      // either side of the middle lane
+      const COLS = [150, 320, 760, 930];
+      const graves = [];
+      {
+        let rowY = -1e9, col = 0;
+        const rest = D.runs.slice(1).map(([name, floor, fit]) => ({ name, floor, fit })).sort((a, b) => a.floor - b.floor);
+        for (const g of rest) {
+          const y = wy(Math.max(1, g.floor)) + K;
+          if (y > rowY + 105) { rowY = y; col = 0; } else if (col >= COLS.length) { rowY += 105; col = 0; }
+          graves.push({ ...g, x: COLS[col] + Math.sin(g.name.length * 5.3) * 18, y: rowY });
+          col++;
         }
-        r2.frame(1 / FPS);
-        ctx.drawImage(r2Canvas, BX, BY + 120, B, B);
       }
-
-      // ---------- drawing helpers ----------
-      function bg() {
-        const g = ctx.createRadialGradient(W / 2, H * 0.45, 100, W / 2, H * 0.45, H * 0.8);
-        g.addColorStop(0, '#1d0f1c');
-        g.addColorStop(1, '#07040b');
-        ctx.fillStyle = g;
+      function stone(x, y, s, gold = false) {
+        // a pixel headstone, its foot at (x, y)
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(x - s * 7, y - s, s * 14, s * 2);
+        ctx.fillStyle = gold ? '#8a6a2a' : '#4b4553';
+        ctx.fillRect(x - s * 5, y - s * 10, s * 10, s * 10);
+        ctx.fillRect(x - s * 4, y - s * 11, s * 8, s);
+        ctx.fillRect(x - s * 3, y - s * 12, s * 6, s);
+        ctx.fillStyle = gold ? '#c9a24a' : '#6a6374';
+        ctx.fillRect(x - s * 5, y - s * 10, s * 2, s * 10);
+        ctx.fillStyle = gold ? '#4a3510' : '#2a2530';
+        ctx.fillRect(x - s * 0.5, y - s * 9, s, s * 5);
+        ctx.fillRect(x - s * 2, y - s * 7.5, s * 4, s);
+      }
+      const reaper = sprites().reaper.normal;
+      const deepFit = D.runs[0][2], deepName = D.runs[0][0];
+      const deepImg = sprite(deepFit);
+      function fall(tt, t) {
+        const cam = camAt(tt);
+        const sy = (y) => H / 2 + (y - cam);
+        const f0 = Math.floor((cam - H / 2) / K) - 1, f1 = Math.ceil((cam + H / 2) / K) + 1;
+        // the shaft: each floor in its depth's colour, darkened
+        for (let f = Math.max(1, f0); f <= f1; f++) {
+          ctx.fillStyle = bandColor(f);
+          ctx.fillRect(0, sy(wy(f - 1)), W, K + 1);
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
         ctx.fillRect(0, 0, W, H);
+        // brick walls either side, scrolling with the camera
+        for (const [x0, x1] of [[0, 96], [W - 96, W]]) {
+          ctx.fillStyle = '#0c0910';
+          ctx.fillRect(x0, 0, x1 - x0, H);
+          ctx.fillStyle = '#1a1420';
+          const row = 44, top = Math.floor((cam - H / 2) / row) - 1;
+          for (let j = top; j < top + H / row + 3; j++) {
+            const y = sy(j * row);
+            for (let x = x0 - (j % 2) * 24; x < x1; x += 48) ctx.fillRect(Math.max(x0, x + 3), y + 3, Math.min(42, x1 - x - 3), row - 6);
+          }
+        }
+        // the depths' names, as the camera passes them
+        for (const d of DEPTHS) {
+          if (d.from > maxF + 3) break;
+          const y = sy(wy(d.from - 1)) + 120;
+          if (y < -100 || y > H + 100) continue;
+          words(d.name, W / 2, y, 92, { color: '#e8dcc4', alpha: 0.9, glow: 'rgba(0,0,0,0.9)' });
+        }
+        // the Hunt: Death's line at floor 60
+        const dl = sy(wy(60));
+        if (dl > -300 && dl < H + 300) {
+          ctx.fillStyle = 'rgba(120,60,200,0.18)';
+          ctx.fillRect(0, dl, W, H);
+          glow(W / 2, dl, 600, 'rgba(160,90,255,A)', 0.35);
+          ctx.fillStyle = '#b07cff';
+          ctx.fillRect(0, dl - 3, W, 6);
+          small('FLOOR 60 · DEATH HUNTS BELOW', dl - 30, 30, '#d8c0ff', 1);
+          ctx.imageSmoothingEnabled = false;
+          const bob = Math.sin(t * 2.4) * 14;
+          glow(W - 250, dl + 170, 220, 'rgba(160,90,255,A)', 0.5);
+          ctx.drawImage(reaper, W - 360, dl + 60 + bob, 220, 220);
+        }
+        // the graves
+        for (const g of graves) {
+          const y = sy(g.y);
+          if (y < -120 || y > H + 120) continue;
+          stone(g.x, y, 5);
+          words(g.name, g.x, y - 74, 24, { font: 'Pixelify Sans', weight: '600', color: '#e8dcc4', alpha: 0.85, max: 150 });
+        }
+        // the deepest run, falling at the centre of the frame until it lands
+        const speed = Math.abs(camAt(tt + 0.03) - cam) / 0.03;
+        const landed = tt >= FALL_IN + FALL_D;
+        const hy = landed ? sy(wy(maxF) + K) - 150 : H / 2 - 150;
+        const hx = W / 2 - 75;
+        if (landed) {
+          stone(W / 2 + 140, sy(wy(maxF) + K), 7, true);
+          const a = clamp((tt - FALL_IN - FALL_D) / 0.4);
+          glow(W / 2, hy + 80, 420, 'rgba(255,200,90,A)', 0.55 * a);
+        }
+        if (speed > 300) {
+          ctx.fillStyle = 'rgba(255,255,255,0.18)';
+          for (let j = 0; j < 14; j++) {
+            const x = 140 + ((j * 211.7) % (W - 280));
+            const len = Math.min(900, speed * 0.25);
+            const y = ((j * 337 + tt * speed * 1.3) % (H + len)) - len;
+            ctx.fillRect(Math.round(x), Math.round(H - y), 4, Math.round(len));
+          }
+          for (let j = 1; j <= 3; j++) { ctx.globalAlpha = 0.25 / j; ctx.drawImage(tint(deepImg, '#000'), hx, hy - j * Math.min(60, speed * 0.02), 150, 150); }
+          ctx.globalAlpha = 1;
+        }
+        // seen as a shape against the dark until the count down reveals who it is
+        ctx.imageSmoothingEnabled = false;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]]) ctx.drawImage(tint(deepImg, '#ffd27a'), hx + dx * 6, hy + dy * 6, 150, 150);
+        ctx.drawImage(tint(deepImg, '#0a0610'), hx, hy, 150, 150);
+        // the floor counter
+        const fNow = clamp(Math.round(cam / K), 1, maxF);
+        small('FLOOR', 230, 28, '#9a8fa8', 1);
+        words(String(fNow), W / 2, 340, 110, { font: 'Silkscreen', color: fNow >= 60 ? '#d8c0ff' : '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+        if (landed) {
+          const a = rise(tt, FALL_IN + FALL_D + 0.15);
+          words(`Only one reached floor ${maxF}.`, W / 2, 1480 + (1 - a) * 30, 84, { color: '#ffd27a', alpha: a, glow: 'rgba(0,0,0,0.9)', max: 960 });
+        }
+        return sy(wy(60));
       }
-      function box(lines, x = 60, y = 150) {
-        ctx.textAlign = 'left';
-        const widths = lines.map(([text, size]) => { ctx.font = `${size}px Silkscreen`; return ctx.measureText(text).width; });
-        const w = Math.max(...widths) + 56;
-        const h = lines.reduce((s, [, size]) => s + size * 1.25, 0) + 40;
-        ctx.fillStyle = 'rgba(7,4,11,0.92)';
-        ctx.fillRect(x, y, w, h);
-        let yy = y + 26;
-        for (const [text, size, color] of lines) {
-          ctx.font = `${size}px Silkscreen`;
-          ctx.fillStyle = color ?? '#ffffff';
-          ctx.fillText(text, x + 28, yy + size);
-          yy += size * 1.25;
+      // when the camera crosses Death's line (for the bell)
+      let tollAt = C.fall[0] + 1;
+      for (let tt = 0; tt < 5; tt += 1 / 60) if (camAt(tt) >= wy(60)) { tollAt = C.fall[0] + tt; break; }
+
+      // ---------- the deepest five ----------
+      const five = D.runs.slice(0, 5).map(([name, floor, fit], i) => ({ name, floor, fit, rank: i + 1 }));
+      function card(p, tt, t, gold) {
+        // light falling from above onto the hero
+        ctx.save();
+        const g = ctx.createLinearGradient(0, 200, 0, 1250);
+        g.addColorStop(0, gold ? 'rgba(255,210,120,0.32)' : 'rgba(255,190,130,0.2)');
+        g.addColorStop(1, 'rgba(255,190,130,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(W / 2 - 90, 150); ctx.lineTo(W / 2 + 90, 150); ctx.lineTo(W / 2 + 420, 1250); ctx.lineTo(W / 2 - 420, 1250); ctx.fill();
+        ctx.restore();
+        words(ROMAN[p.rank - 1], W / 2, 1180, 760, { color: gold ? 'rgba(242,193,78,0.16)' : 'rgba(170,30,45,0.2)' });
+        if (gold) {
+          ctx.save();
+          ctx.translate(W / 2, 820);
+          ctx.rotate(t * 0.25);
+          ctx.fillStyle = 'rgba(255,210,120,0.07)';
+          for (let j = 0; j < 12; j++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-60, -1100); ctx.lineTo(60, -1100); ctx.fill(); }
+          ctx.restore();
+        }
+        glow(W / 2, 1010, 380, gold ? 'rgba(255,200,90,A)' : 'rgba(255,150,80,A)', gold ? 0.45 : 0.28);
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.beginPath(); ctx.ellipse(W / 2, 1012, 170, 26, 0, 0, Math.PI * 2); ctx.fill();
+        heroAt(p.fit, W / 2 - 190, 640, 380, t, { white: clamp(1 - tt / 0.22) });
+        const a = rise(tt, 0.08, 0.3);
+        small(gold ? 'THE DEEPEST' : `#${p.rank}`, 330, 34, gold ? '#ffd27a' : '#9a8fa8', a);
+        words(p.name, W / 2, 1210 + (1 - a) * 24, 132, { color: gold ? '#ffd27a' : '#ffffff', alpha: a, glow: gold ? 'rgba(255,180,60,0.6)' : 'rgba(0,0,0,0.9)', max: 940 });
+        small(`FLOOR ${p.floor}`, 1310 + (1 - a) * 24, 56, gold ? '#ffffff' : '#f2c14e', rise(tt, 0.18, 0.3), 10);
+      }
+      function fiveScene(t) {
+        if (t < ONE) {
+          const i = Math.floor((t - C.five[0]) / CARD);
+          const tt = t - C.five[0] - i * CARD;
+          ctx.save();
+          push(0, tt, 1, 1.05, W / 2, 900, CARD);
+          card(five[4 - i], tt, t, false);
+          ctx.restore();
+          dip(tt, 0, 0.08);
+        } else if (t < DROP) {
+          const a = rise(t, ONE + 0.05, 0.25);
+          words('And the deepest…', W / 2, 980, 110, { alpha: a, color: '#e8dcc4' });
+        } else {
+          const tt = t - DROP;
+          ctx.save();
+          push(0, tt, 1.08, 1.0, W / 2, 900, 1.2);
+          card(five[0], tt, t, true);
+          ctx.restore();
+          const f = clamp(1 - tt / 0.35);
+          if (f > 0) { ctx.fillStyle = `rgba(255,214,140,${0.6 * f})`; ctx.fillRect(0, 0, W, H); }
         }
       }
-      function stamp() {
-        ctx.textAlign = 'right';
-        ctx.font = '30px Silkscreen';
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.fillText(`DAILY #${D.daily} · ${D.date.toUpperCase()}`, W - 60, H - 250);
-        ctx.fillText('ONEMORECRYPT.COM', W - 60, H - 205);
-      }
-      function cards(title, items, t) {
-        // a strip of five: hero, name, the number below
-        const cw = 184, gap = 12, x0 = (W - (cw * 5 + gap * 4)) / 2, y0 = 150;
-        ctx.fillStyle = 'rgba(7,4,11,0.92)';
-        ctx.fillRect(x0 - 18, y0 - 70, cw * 5 + gap * 4 + 36, 470);
-        ctx.textAlign = 'left';
-        ctx.font = '34px Silkscreen';
-        ctx.fillStyle = '#f2c14e';
-        ctx.fillText(title, x0, y0 - 22);
-        items.forEach(([img, aura, name, rank, value], i) => {
-          const pop = Math.min(1, Math.max(0, (t - i * 0.22) / 0.18));
-          const x = x0 + i * (cw + gap), y = y0 + (1 - pop) * 90;
-          ctx.globalAlpha = pop;
-          ctx.fillStyle = ['#3a2a10', '#2a2a34', '#3a2216', '#1f1830', '#1f1830'][i];
-          ctx.fillRect(x, y, cw, 220);
-          ctx.strokeStyle = i === 0 ? '#f2c14e' : '#5a4466';
-          ctx.lineWidth = 4;
-          ctx.strokeRect(x + 2, y + 2, cw - 4, 216);
-          if (aura) drawAura(ctx, aura, x + cw / 2, y + 205, 168, t, 'back');
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(img, x + 8, y + 26, 168, 168);
-          if (aura) drawAura(ctx, aura, x + cw / 2, y + 205, 168, t, 'front');
-          ctx.globalAlpha = pop;
-          ctx.textAlign = 'center';
-          let size = 30;
-          ctx.font = `600 ${size}px "Pixelify Sans"`;
-          while (ctx.measureText(name).width > cw - 8 && size > 16) ctx.font = `600 ${--size}px "Pixelify Sans"`;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(name, x + cw / 2, y + 262);
-          ctx.font = '24px Silkscreen';
-          ctx.fillStyle = '#9a8fa8';
-          ctx.fillText(rank, x + cw / 2, y + 300);
-          ctx.font = '36px Silkscreen';
-          ctx.fillStyle = i === 0 ? '#f2c14e' : '#e8dcc4';
-          // numbers count up as the card lands
-          const n = Number(value.replace(/\D/g, ''));
-          const shown = value.replace(/\d+/, String(Math.round(n * Math.min(1, Math.max(0, (t - i * 0.22) / 0.5)))));
-          ctx.fillText(shown, x + cw / 2, y + 346);
-          if (i === 0 && pop >= 1) {
-            ctx.strokeStyle = `rgba(242,193,78,${0.5 + 0.5 * Math.sin(t * 7)})`;
-            ctx.lineWidth = 6;
-            ctx.strokeRect(x - 3, y - 3, cw + 6, 226);
+
+      // ---------- the faithful: the longest Daily streaks, a candle a day ----------
+      const faithful = D.streaks.slice(0, 5).map(([name, days, fit], i) => ({ name, days, fit, x: 108 + i * 216 }));
+      const LIGHT = (i, j) => 0.45 + i * 0.4 + j * 0.06;
+      function faithfulScene(tt, t) {
+        words('The Faithful', W / 2, 400, 140, { alpha: rise(tt, 0.05), color: '#ffffff', glow: 'rgba(255,150,60,0.35)' });
+        small('LONGEST DAILY STREAKS', 480, 30, '#9a8fa8', rise(tt, 0.2));
+        // the floor they stand on
+        ctx.fillStyle = '#120c16';
+        ctx.fillRect(0, 1040, W, 6);
+        faithful.forEach((p, i) => {
+          const lit = Array.from({ length: p.days }, (_, j) => tt >= LIGHT(i, j));
+          const n = lit.filter(Boolean).length;
+          const warm = n / Math.max(1, p.days);
+          glow(p.x, 960, 200, 'rgba(255,160,80,A)', 0.08 + 0.3 * warm);
+          heroAt(p.fit, p.x - 98, 836, 196, t, { alpha: 0.35 + 0.65 * Math.min(1, n / 2) });
+          // the candles, two rows
+          for (let j = 0; j < p.days; j++) {
+            const row = j < 4 ? 0 : 1, inRow = row ? p.days - 4 : Math.min(4, p.days), k = row ? j - 4 : j;
+            const cx = p.x - (inRow - 1) * 22 + k * 44, cy = 1300 + row * 104;
+            candle(cx, cy, 7, t, lit[j], clamp((tt - LIGHT(i, j)) / 0.15));
           }
-          ctx.globalAlpha = 1;
+          const a = rise(tt, LIGHT(i, 0));
+          words(p.name, p.x, 1110, 34, { font: 'Pixelify Sans', weight: '600', color: '#ffffff', alpha: a, max: 205 });
+          words(`${n} ${p.days === 1 ? 'DAY' : 'DAYS'}`, p.x, 1158, 26, { font: 'Silkscreen', color: '#f2c14e', alpha: a, spacing: 4 });
         });
       }
-      function snow(t) {
-        ctx.fillStyle = 'rgba(255,255,255,0.7)';
-        for (let i = 0; i < 60; i++) {
-          const x = (i * 197.3 + Math.sin(t + i) * 30) % W;
-          const y = ((i * 311.7) + t * (60 + (i % 5) * 20)) % H;
-          ctx.fillRect(Math.round(x), Math.round(y), i % 4 ? 4 : 6, i % 4 ? 4 : 6);
-        }
-      }
 
-      /** Big centred words that slam in from larger. */
-      function slam(text, y, size, t0, t, color = '#ffffff') {
-        const k = Math.min(1, Math.max(0, (t - t0) / 0.16));
-        if (k <= 0) return;
-        const sc = 1 + (1 - k) * 0.9;
+      // ---------- the end ----------
+      function endScene(tt, t) {
+        candle(W / 2, 1560, 9, t, tt > 0.1, clamp((tt - 0.1) / 0.3));
+        const a = rise(tt, 0.15, 0.8);
         ctx.save();
-        ctx.translate(W / 2, y);
-        ctx.scale(sc, sc);
-        ctx.globalAlpha = k;
-        ctx.textAlign = 'center';
-        ctx.font = `${size}px Silkscreen`;
-        ctx.lineWidth = size / 7;
-        ctx.strokeStyle = '#000';
-        ctx.strokeText(text, 0, 0);
-        ctx.fillStyle = color;
-        ctx.fillText(text, 0, 0);
+        push(0, tt, 1.08, 1, W / 2, 800, 3.5);
+        words('One More', W / 2, 760, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
+        words('Crypt', W / 2, 930, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
         ctx.restore();
-      }
-      /** A white flash at each cut. */
-      function flash(t, start) {
-        const k = 1 - Math.min(1, (t - start) / 0.18);
-        if (k <= 0) return;
-        ctx.fillStyle = `rgba(255,255,255,${0.55 * k})`;
-        ctx.fillRect(0, 0, W, H);
-      }
-      /** A punch-in zoom around the centre. */
-      function zoom(t, start, from = 1.12) {
-        const k = Math.min(1, (t - start) / 0.35);
-        const sc = from + (1 - from) * (1 - (1 - k) ** 3);
-        ctx.translate(W / 2, H / 2);
-        ctx.scale(sc, sc);
-        ctx.translate(-W / 2, -H / 2);
-      }
-
-      // ---------- the fall: every run drops down the depth map to where it ended ----------
-      const maxF = Math.max(...D.runs.map((x) => x[1]));
-      const span = Math.max(120, Math.ceil(maxF / 10) * 10 + 10);
-      const COL = { x: 160, y: 470, w: 760, h: 1180 };
-      const fy = (f) => COL.y + (Math.min(f, span) / span) * COL.h;
-      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, fit, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: i === 0 ? 1.25 : (i % 13) * 0.05 + Math.floor(i / 13) * 0.12 }));
-      function fall(t) {
-        // the depths, as bands
-        for (const d of DEPTHS) {
-          if (d.from > span) break;
-          const y0 = fy(d.from - 1), y1 = fy(Math.min(d.to, span));
-          ctx.fillStyle = d.bands[0][0];
-          ctx.fillRect(COL.x, y0, COL.w, y1 - y0);
-          ctx.fillStyle = 'rgba(0,0,0,0.25)';
-          ctx.fillRect(COL.x, y0, COL.w, 3);
-          ctx.textAlign = 'left';
-          ctx.font = '26px Silkscreen';
-          ctx.fillStyle = 'rgba(255,255,255,0.7)';
-          ctx.fillText(d.name.toUpperCase(), COL.x + 16, y0 + 36);
-        }
-        // Death's line (the Hunt)
-        const dl = fy(60);
-        ctx.fillStyle = `rgba(176,124,255,${0.25 + 0.15 * Math.sin(t * 6)})`;
-        ctx.fillRect(COL.x, dl - 10, COL.w, 24);
-        ctx.fillStyle = '#b07cff';
-        ctx.fillRect(COL.x, dl, COL.w, 4);
-        ctx.textAlign = 'right';
-        ctx.font = '26px Silkscreen';
-        ctx.fillText('FLOOR 60 · DEATH WALKS', COL.x + COL.w - 14, dl - 12);
-        // floor ticks
-        ctx.textAlign = 'right';
-        ctx.font = '24px Silkscreen';
-        ctx.fillStyle = '#9a8fa8';
-        for (let f = 0; f <= span; f += 20) ctx.fillText(String(f || 1), COL.x - 14, fy(f) + 8);
-        // the heroes
-        const deepest = fallers[0];
-        for (const p of fallers) {
-          const at = (tt) => { const k = Math.min(1, Math.max(0, (tt - p.delay) / 0.75)); return COL.y - 80 + (fy(p.floor) - COL.y + 80) * k * k; };
-          const k = Math.min(1, Math.max(0, (t - p.delay) / 0.75));
-          if (k <= 0) continue;
-          const y = at(t);
-          ctx.imageSmoothingEnabled = false;
-          // a streak behind it as it drops
-          if (k < 1) for (let j = 3; j >= 1; j--) { ctx.globalAlpha = 0.18 * (4 - j) / 3; ctx.drawImage(p.img, p.x, at(t - j * 0.03) - 64, 64, 64); }
-          // a puff of dust as it lands
-          const since = t - p.delay - 0.75;
-          if (since > 0 && since < 0.35) {
-            const q = since / 0.35;
-            ctx.globalAlpha = 0.6 * (1 - q);
-            ctx.fillStyle = '#e8dcc4';
-            for (let j = -2; j <= 2; j++) ctx.fillRect(p.x + 32 + j * (10 + q * 22) - 5, y - 6 - Math.abs(j) * q * 10, 10, 10);
-          }
-          if (p === deepest && k >= 1) {
-            ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 8);
-            const g = ctx.createRadialGradient(p.x + 32, y - 32, 0, p.x + 32, y - 32, 90);
-            g.addColorStop(0, 'rgba(242,193,78,0.9)'); g.addColorStop(1, 'rgba(242,193,78,0)');
-            ctx.fillStyle = g; ctx.fillRect(p.x - 60, y - 124, 184, 184);
-          }
-          ctx.globalAlpha = 1;
-          if (p.fit?.aura) drawAura(ctx, p.fit.aura, p.x + 32, y, 64, t, 'back');
-          ctx.globalAlpha = 1;
-          ctx.drawImage(p.img, p.x, y - 64, 64, 64);
-          if (p.fit?.aura) drawAura(ctx, p.fit.aura, p.x + 32, y, 64, t, 'front');
-          ctx.globalAlpha = 1;
-        }
+        words("Today's crypt is open.", W / 2, 1120, 84, { color: '#ffffff', alpha: rise(tt, 0.9) });
+        small('ONEMORECRYPT.COM', 1240, 56, '#f2c14e', rise(tt, 1.4), 8);
+        small('FREE · PHONE OR PC', 1320, 30, '#e8dcc4', rise(tt, 1.7));
       }
 
       // ---------- the frame ----------
       window.frame = (i) => {
         const t = i / FPS;
-        bg();
+        ctx.fillStyle = '#06040a';
+        ctx.fillRect(0, 0, W, H);
         ctx.save();
-        if (within(t, S.hook)) {
-          swarmBoard(0);
-          ctx.fillStyle = 'rgba(7,4,11,0.55)';
-          ctx.fillRect(0, 0, W, H);
-          slam(`${D.runs.length} PLAYERS`, 720, 110, 0.0, t, '#ffffff');
-          slam('ONE CRYPT', 880, 110, 0.45, t, '#ffffff');
-          slam('ONE TRY', 1040, 130, 0.9, t, '#f2c14e');
-        } else if (within(t, S.swarm)) {
-          zoom(t, S.swarm[0]);
-          const left = swarmBoard(t - S.swarm[0]);
-          ctx.restore(); ctx.save();
-          box([[`EVERY RUN FROM YESTERDAY`, 44], [`ALL AT ONCE`, 44, '#f2c14e']]);
-          ctx.textAlign = 'center';
-          const since = Math.min(...leaves.map((lt) => { const a = t - S.swarm[0] - lt; return a >= 0 ? a : 9; }));
-          const bump = 1 + 0.25 * Math.max(0, 1 - since / 0.15);
+        if (within(t, C.open)) {
+          push(0, t, 1, 1.07, W / 2, 1000, 2.6);
+          candle(W / 2, 1400, 9, t, t > 0.15, clamp((t - 0.15) / 0.25));
+          small(`DAILY #${D.daily} · ${D.date.toUpperCase()}`, 620, 30, '#9a8fa8', rise(t, 0.2));
+          words('Yesterday,', W / 2, 840, 150, { alpha: rise(t, 0.35), color: '#e8dcc4' });
+          words(`${D.runs.length} went down.`, W / 2, 1010, 150, { alpha: rise(t, 0.9, 0.25), color: '#ffffff', glow: 'rgba(255,140,60,0.5)' });
+        } else if (within(t, C.crypt)) {
+          const tt = t - C.crypt[0];
           ctx.save();
-          ctx.translate(W / 2, BY + B + 140);
-          ctx.scale(bump, bump);
-          ctx.font = '130px Silkscreen';
-          ctx.lineWidth = 16; ctx.strokeStyle = '#000';
-          ctx.strokeText(String(left), 0, 0);
-          ctx.fillStyle = left > 1 ? '#ffffff' : '#f2c14e';
-          ctx.fillText(String(left), 0, 0);
+          push(0, tt, 1.0, 1.12, W / 2, BY + B / 2, 4);
+          const left = crypt(tt);
           ctx.restore();
-          ctx.textAlign = 'center';
-          ctx.font = '36px Silkscreen';
-          ctx.fillStyle = '#e8dcc4';
-          ctx.fillText('STILL ON FLOOR 1', W / 2, BY + B + 200);
-          flash(t, S.swarm[0]);
-        } else if (within(t, S.fall)) {
-          const tt = t - S.fall[0];
-          // the ground shakes as the bodies land
-          const landing = fallers.some((p) => Math.abs(tt - p.delay - 0.75) < 0.05);
-          if (landing) ctx.translate((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
-          fall(tt);
-          ctx.restore(); ctx.save();
-          box([[`WHERE EVERYONE FELL`, 46]]);
-          slam(`DEEPEST: FLOOR ${maxF}`, 1790, 64, S.fall[0] + 2.2, t, '#f2c14e');
-          flash(t, S.fall[0]);
-        } else if (within(t, S.top)) {
-          deepBoard(S.top[0], t);
-          const top = D.runs.slice(0, 5).map(([name, floor, fit], k) => [sprite(fit), fit?.aura, name, `#${k + 1}`, `F${floor}`]);
-          cards('TOP 5', top, t - S.top[0]);
-          flash(t, S.top[0]);
-        } else if (within(t, S.streak)) {
-          deepBoard(S.top[0], t);
-          const st = D.streaks.slice(0, 5).map(([name, days, fit], k) => [sprite(fit), fit?.aura, name, `#${k + 1}`, `${days} DAYS`]);
-          cards('LONGEST STREAK', st, t - S.streak[0]);
-          flash(t, S.streak[0]);
+          words('One crypt. One try.', W / 2, 360, 112, { alpha: rise(tt, 0.1), color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+          small(left > 1 ? `${left} STILL ON FLOOR 1` : 'ALL GONE DEEPER', 1640, 34, left > 1 ? '#e8dcc4' : '#f2c14e', rise(tt, 0.3));
+        } else if (within(t, C.fall)) {
+          fall(t - C.fall[0], t);
+        } else if (within(t, C.five)) {
+          fiveScene(t);
+        } else if (within(t, C.faithful)) {
+          faithfulScene(t - C.faithful[0], t);
         } else {
-          const tt = t - S.end[0];
-          zoom(t, S.end[0], 1.3);
-          ctx.textAlign = 'center';
-          ctx.font = '170px "Pirata One"';
-          ctx.shadowColor = 'rgba(210,58,70,0.8)';
-          ctx.shadowBlur = 50;
-          ctx.fillStyle = '#d23a46';
-          ctx.fillText('One More', W / 2, 760);
-          ctx.fillText('Crypt', W / 2, 920);
-          ctx.shadowBlur = 0;
-          ctx.restore(); ctx.save();
-          slam("YOUR TURN.", 1110, 80, S.end[0] + 0.3, t, '#ffffff');
-          slam('ONEMORECRYPT.COM', 1240, 66, S.end[0] + 0.6, t, '#f2c14e');
-          slam('FREE · PHONE OR PC', 1330, 36, S.end[0] + 0.9, t, '#e8dcc4');
-          flash(t, S.end[0]);
+          endScene(t - C.end[0], t);
         }
         ctx.restore();
-        snow(t);
-        const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.72);
-        v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
-        ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-        if (within(t, S.fall) || within(t, S.top) || within(t, S.streak)) stamp();
+        embers(t, 46, within(t, C.five) && t < DROP && t >= ONE ? 0.2 : 1);
+        shade(W / 2, H / 2, H * 0.3, H * 0.75, 0.6);
+        grain(i);
+        for (const k of ['crypt', 'fall', 'five', 'faithful', 'end']) dip(t, C[k][0]);
+        // the letterbox
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, W, 110);
+        ctx.fillRect(0, H - 110, W, 110);
       };
-      // What happens when, for the sound effects (scripts/recap/mix.py).
-      const ev = [];
-      ev.push([0, 'slam'], [0.45, 'slam'], [0.9, 'slam2']);
-      for (const k of ['swarm', 'fall', 'top', 'streak']) ev.push([S[k][0] - 0.12, 'whoosh']);
-      let lastTick = -1;
-      for (const lt of leaves) { const at = S.swarm[0] + lt; if (at - lastTick > 0.06 && at < S.swarm[1]) { ev.push([at, 'tick']); lastTick = at; } }
-      let lastThud = -1;
-      for (const p of [...fallers].sort((a, b) => a.delay - b.delay)) { const at = S.fall[0] + p.delay + 0.75; if (at - lastThud > 0.07) { ev.push([at, p === fallers[0] ? 'slam' : 'thud']); lastThud = at; } }
-      ev.push([S.fall[0] + 0.1, 'toll'], [S.fall[0] + 2.2, 'slam2']);
-      for (let i = 0; i < 5; i++) { ev.push([S.top[0] + i * 0.22 + 0.15, 'pop']); ev.push([S.streak[0] + i * 0.22 + 0.15, 'pop']); }
-      ev.push([S.end[0] - 1.1, 'riser'], [S.end[0], 'boom'], [S.end[0] + 0.3, 'slam'], [S.end[0] + 0.6, 'slam2'], [S.end[0] + 0.9, 'pop']);
-      window.EVENTS = ev.sort((a, b) => a[0] - b[0]);
+
+      // What happens when, for the score (scripts/recap/score.py).
+      window.SCORE = {
+        total: TOTAL_S,
+        chapters: C,
+        cards: [0, 1, 2, 3].map((i) => C.five[0] + i * CARD),
+        one: ONE,
+        drop: DROP,
+        toll: tollAt,
+        land: landAt,
+        candles: faithful.map((p, i) => C.faithful[0] + LIGHT(i, 0)),
+        words: C.open[0] + 0.9,
+      };
       window.recapReady = true;
     </script>
   </body>

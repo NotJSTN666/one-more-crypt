@@ -1,11 +1,13 @@
-// Yesterday's Daily as a TikTok: every run together on floor 1, where everyone fell, the top five
-// and the longest streaks, then the end card (scripts/recap/recap.html draws it).
+// Yesterday's Daily as a short dark film for TikTok: the count, every run together on floor 1,
+// the fall past a grave for each player, the deepest five, the longest streaks, then the end card
+// (scripts/recap/recap.html draws it; scripts/recap/score.py writes the music).
 //
 //   node scripts/recap/make-recap.mjs <dir with data.json> [music]   (any second argument: with sound)
 //
 // data.json: { daily, date, deepLog, runs: [[name, floor, ranger outfit|null, ink, first inputs]...]
 // sorted deepest first, streaks: [[name, days, outfit]...] }. Writes <dir>/recap.mp4 (and
-// recap-no-music.mp4, which keeps no sound at all). Needs the dev server on port 5199. SAMPLE=1 writes a few stills only.
+// recap-no-music.mp4, which keeps no sound at all). Needs the dev server on port 5199, and numpy and scipy for
+// the music. SAMPLE=40,300 writes only those frames.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -24,8 +26,8 @@ await p.addInitScript((d) => { window.DATA = d; }, data);
 await p.goto('http://localhost:5199/scripts/recap/recap.html');
 await p.waitForFunction(() => window.recapReady === true, null, { timeout: 120000 });
 const total = await p.evaluate(() => window.TOTAL);
-writeFileSync(`${dir}/events.json`, JSON.stringify(await p.evaluate(() => window.EVENTS)));
-const only = process.env.SAMPLE ? [20, 70, 130, 220, 290, 345, 400, 480, 600] : null;
+writeFileSync(`${dir}/score.json`, JSON.stringify(await p.evaluate(() => window.SCORE)));
+const only = process.env.SAMPLE ? process.env.SAMPLE.split(',').map(Number).filter((n) => n > 1) : null;
 for (let i = 0; i < total; i++) {
   const url = await p.evaluate((i) => { window.frame(i); return document.getElementById('c').toDataURL('image/png'); }, i);
   if (only && !only.includes(i)) continue;
@@ -36,9 +38,8 @@ if (only) process.exit(0);
 const silent = `${dir}/recap-no-music.mp4`;
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', `${frames}/%05d.png`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', silent]);
 if (music) {
-  // The sound: the crypt's own score with its full drum kit (steady and in key, unlike the
-  // Night Shift's frantic boss music), and a few of the game's sounds on the big moments,
-  // rendered offline and mixed to the picture (scripts/recap/mix.py).
+  // The sound: a dark score written to the picture (scripts/recap/score.py), with the game's
+  // own bell toll, rendered offline here, laid over its two tolls.
   const snd = `${dir}/sounds`;
   mkdirSync(snd, { recursive: true });
   const b2 = await chromium.launch(BROWSER);
@@ -47,7 +48,7 @@ if (music) {
   const render = async (spec, file) => {
     const wav = await pg.evaluate(async (spec) => {
       const a = await import('/src/audio.ts');
-      const buf = spec.kind === 'music' ? await a.renderCrypt(spec.seconds, 3) : await a.renderSfx(spec.name, [], spec.seconds);
+      const buf = await a.renderSfx(spec.name, [], spec.seconds);
       const n = buf.length, ch = buf.numberOfChannels;
       const data = new DataView(new ArrayBuffer(44 + n * ch * 2));
       const str = (o, s) => [...s].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
@@ -64,11 +65,10 @@ if (music) {
     }, spec);
     writeFileSync(file, Buffer.from(wav, 'base64'));
   };
-  await render({ kind: 'music', seconds: total / 30 + 0.5 }, `${snd}/music.wav`);
-  for (const name of ['stairs', 'relic', 'crit', 'kill', 'toll', 'bossDown', 'death']) await render({ kind: 'sfx', name, seconds: 3 }, `${snd}/${name}.wav`);
+  await render({ name: 'toll', seconds: 4 }, `${snd}/toll.wav`);
   await b2.close();
   const mixed = `${dir}/sound.wav`;
-  execFileSync('python3', [new URL('./mix.py', import.meta.url).pathname, `${dir}/events.json`, `${snd}/music.wav`, mixed, String(total / 30), snd]);
+  execFileSync('python3', [new URL('./score.py', import.meta.url).pathname, `${dir}/score.json`, mixed, snd]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-i', mixed, '-shortest', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', `${dir}/recap.mp4`]);
 }
 console.log(`wrote ${dir}/recap${music ? '' : '-no-music'}.mp4`);
