@@ -408,7 +408,9 @@ export async function loadCloudRuns(userId: string): Promise<CloudRuns | null> {
 
 export async function saveRemoteMeta(userId: string, value: unknown): Promise<void> {
   const sb = await client();
-  await sb.from('profiles').update({ meta: value }).eq('id', userId);
+  const { error } = await sb.from('profiles').update({ meta: value }).eq('id', userId);
+  // Turned away (too big, say): say so, rather than letting the account quietly fall behind.
+  if (error) throw friendly(error, 'Could not save your progress to your account.');
 }
 
 export async function myRuns(userId: string): Promise<MyRun[]> {

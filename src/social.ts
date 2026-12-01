@@ -208,7 +208,7 @@ onMetaChange(() => {
   window.clearTimeout(metaTimer);
   metaTimer = window.setTimeout(() => {
     const acc = session.account;
-    if (acc) void saveRemoteMeta(acc.id, meta).catch(() => undefined);
+    if (acc) void saveRemoteMeta(acc.id, meta).catch((e: Error) => console.warn(e.message));
   }, 2500);
 });
 

@@ -29,9 +29,11 @@ create table if not exists public.runs (
 
 -- Progress that carries between runs (Souls, unlocks, achievements), synced across devices.
 alter table public.profiles add column if not exists meta jsonb not null default '{}'::jsonb;
-do $$ begin
-  alter table public.profiles add constraint profiles_meta_size check (pg_column_size(meta) < 32000);
-exception when duplicate_object then null; end $$;
+-- The cap is on the uncompressed size (a check sees the value before it's compressed for storage).
+-- It was 32,000 bytes until Dec 2026, when the busiest players' progress outgrew it and their
+-- saves were quietly turned away; 256,000 leaves years of room while still stopping junk.
+alter table public.profiles drop constraint if exists profiles_meta_size;
+alter table public.profiles add constraint profiles_meta_size check (pg_column_size(meta) < 256000);
 
 -- One official daily attempt per player.
 create unique index if not exists runs_one_daily_per_user on public.runs (user_id, daily_no) where mode = 'daily';
