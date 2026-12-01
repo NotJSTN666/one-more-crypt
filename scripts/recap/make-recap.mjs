@@ -36,8 +36,9 @@ if (only) process.exit(0);
 const silent = `${dir}/recap-no-music.mp4`;
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', `${frames}/%05d.png`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', silent]);
 if (music) {
-  // The sound: the Night Shift's score at full heat and the game's own sound effects, rendered
-  // offline, mixed with a few hits and whooshes timed to the picture (scripts/recap/mix.py).
+  // The sound: the crypt's own score with its full drum kit (steady and in key, unlike the
+  // Night Shift's frantic boss music), and a few of the game's sounds on the big moments,
+  // rendered offline and mixed to the picture (scripts/recap/mix.py).
   const snd = `${dir}/sounds`;
   mkdirSync(snd, { recursive: true });
   const b2 = await chromium.launch(BROWSER);
@@ -46,7 +47,7 @@ if (music) {
   const render = async (spec, file) => {
     const wav = await pg.evaluate(async (spec) => {
       const a = await import('/src/audio.ts');
-      const buf = spec.kind === 'night' ? await a.renderNight(spec.seconds, () => ({ heat: 3, boss: true })) : await a.renderSfx(spec.name, [], spec.seconds);
+      const buf = spec.kind === 'music' ? await a.renderCrypt(spec.seconds, 3) : await a.renderSfx(spec.name, [], spec.seconds);
       const n = buf.length, ch = buf.numberOfChannels;
       const data = new DataView(new ArrayBuffer(44 + n * ch * 2));
       const str = (o, s) => [...s].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
@@ -63,7 +64,7 @@ if (music) {
     }, spec);
     writeFileSync(file, Buffer.from(wav, 'base64'));
   };
-  await render({ kind: 'night', seconds: total / 30 + 0.5 }, `${snd}/music.wav`);
+  await render({ kind: 'music', seconds: total / 30 + 0.5 }, `${snd}/music.wav`);
   for (const name of ['stairs', 'relic', 'crit', 'kill', 'toll', 'bossDown', 'death']) await render({ kind: 'sfx', name, seconds: 3 }, `${snd}/${name}.wav`);
   await b2.close();
   const mixed = `${dir}/sound.wav`;

@@ -91,29 +91,36 @@ def main():
     n = int(seconds * SR)
     reps = int(np.ceil(n / len(music)))
     bed = np.tile(music, reps)[:n]
-    bed = bed / (np.percentile(np.abs(bed), 99) or 1) * 0.55
+    bed = bed / (np.max(np.abs(bed)) or 1) * 0.6
     sfx = np.zeros(n, dtype=np.float32)
     duck = np.ones(n, dtype=np.float32)
     cache = {}
     game = sys.argv[5] if len(sys.argv) > 5 else None
     # the game's own sounds layered on the synthesized ones
-    layer = {'tick': ('stairs', 0.9), 'pop': ('relic', 0.8), 'thud': ('kill', 0.7), 'slam': ('crit', 0.8), 'slam2': ('crit', 0.6), 'boom': ('bossDown', 1.0), 'toll': ('toll', 1.0), 'death': ('death', 1.0)}
+    layer = {'slam': ('crit', 0.5), 'boom': ('bossDown', 0.8), 'toll': ('toll', 0.9)}
+    # how loud each kind sits against the music: hits are felt, the small ones barely
+    gain = {'slam': 0.55, 'slam2': 0.4, 'boom': 0.7, 'whoosh': 0.35, 'tick': 0.25, 'thud': 0.25, 'pop': 0.3, 'riser': 0.35, 'toll': 0.6, 'death': 0.6}
 
     def sound(kind):
         if kind in cache:
             return cache[kind]
         s = make(kind).astype(np.float32) if kind not in ('toll', 'death') else np.zeros(1, dtype=np.float32)
         if game and kind in layer:
-            name, gain = layer[kind]
+            name, level = layer[kind]
             g = read_wav(f'{game}/{name}.wav')
-            g = g[: int(SR * 2.5)] * gain
+            g = g[: int(SR * 2.5)] * level
             m = max(len(s), len(g))
             s = np.pad(s, (0, m - len(s))) + np.pad(g, (0, m - len(g)))
         cache[kind] = s
         return s
 
+    last = {}
     for at, kind in events:
-        s = sound(kind)
+        # a burst of the same small sound within a quarter second plays once
+        if kind in ('tick', 'thud', 'pop') and at - last.get(kind, -1) < 0.25:
+            continue
+        last[kind] = at
+        s = sound(kind) / (np.max(np.abs(sound(kind))) or 1) * gain.get(kind, 0.4)
         i = int(at * SR)
         if i >= n:
             continue
@@ -123,13 +130,15 @@ def main():
             # the music dips under a big hit and comes back
             m = int(0.35 * SR)
             k = min(n, i + m)
-            duck[i:k] = np.minimum(duck[i:k], 0.45 + 0.55 * np.linspace(0, 1, k - i))
+            duck[i:k] = np.minimum(duck[i:k], 0.7 + 0.3 * np.linspace(0, 1, k - i))
     # fade the music out over the last two seconds
     fade = int(2 * SR)
     bed[-fade:] *= np.linspace(1, 0, fade)
-    sfx = sfx / (np.max(np.abs(sfx)) or 1) * 0.85
     mix = bed * duck + sfx
-    mix = np.tanh(mix * 1.2) * 0.95
+    # a gentle ceiling, not a squash: only the very top of a big hit is rounded off
+    mix = mix / max(1.0, np.max(np.abs(mix)) / 0.95)
+    over = np.abs(mix) > 0.8
+    mix[over] = np.sign(mix[over]) * (0.8 + 0.15 * np.tanh((np.abs(mix[over]) - 0.8) / 0.15))
     pcm = (mix * 32767).astype(np.int16)
     stereo = np.repeat(pcm[:, None], 2, axis=1)
     with wave.open(out, 'wb') as w:
