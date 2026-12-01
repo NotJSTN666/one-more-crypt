@@ -801,3 +801,34 @@ grant execute on function public.players_now() to anon, authenticated;
 
 -- Feedback the maker has dealt with: the Crypt Census moves it to an Archived tab (and can restore it).
 alter table public.feedback add column if not exists archived_at timestamptz;
+
+-- The Daily recap film (scripts/recap): one Daily's runs, deepest first, each with the player's
+-- name, floor, main hero and dressed outfits, plus the five longest streaks still going that day.
+-- Only what the leaderboards already show. The nightly GitHub workflow calls it with the
+-- publishable key: POST <project>/rest/v1/rpc/daily_recap {"n": 48}.
+create or replace function public.daily_recap(n int) returns json language sql stable security definer set search_path = public as $$
+  with o as (
+    select p.id, coalesce(p.name, 'Guest') as name, coalesce(p.meta->>'hero', 'knight') as hero,
+      coalesce((select jsonb_object_agg(k, v) from jsonb_each(case when jsonb_typeof(p.meta->'outfits') = 'object' then p.meta->'outfits' else '{}'::jsonb end) e(k, v)
+        where coalesce(v->>'look', '') <> '' or coalesce(v->>'head', '') <> '' or coalesce(v->>'aura', '') <> ''), '{}') as fits
+    from profiles p
+  ),
+  r as (
+    select o.name, r.floor, o.hero, o.fits, split_part(r.log, '|', 2) as played, r.created_at
+    from runs r left join o on o.id = r.user_id
+    where r.mode = 'daily' and r.daily_no = n
+  ),
+  d as (select distinct user_id, daily_no from runs where mode = 'daily' and daily_no <= n),
+  g as (select user_id, daily_no, daily_no - row_number() over (partition by user_id order by daily_no) as grp from d),
+  s as (select user_id, count(*) as days, max(daily_no) as last from g group by user_id, grp)
+  select json_build_object(
+    'daily', n,
+    'hero', (select played from r order by floor desc, created_at limit 1),
+    'runs', coalesce((select json_agg(json_build_array(coalesce(name, 'Guest'), floor, coalesce(hero, 'knight'), coalesce(fits, '{}'::jsonb)) order by floor desc, created_at) from r), '[]'),
+    'streaks', coalesce((select json_agg(x order by (x->>1)::int desc) from (
+      select json_build_array(o.name, s.days, o.hero, o.fits) as x from s join o on o.id = s.user_id
+      where s.last = n order by s.days desc limit 5) t), '[]')
+  )
+$$;
+revoke all on function public.daily_recap(int) from public;
+grant execute on function public.daily_recap(int) to anon, authenticated;

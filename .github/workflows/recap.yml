@@ -1,0 +1,84 @@
+name: Daily recap film
+
+# Just after midnight Central, when a new Daily opens: films yesterday's Daily (scripts/recap),
+# keeps the web copy as the `recap` artifact, and redeploys the site, which serves it from
+# recap/ behind the title's "Yesterday's results" button.
+
+on:
+  schedule:
+    # 00:10 Central: 06:10 UTC in winter (CST), 05:10 UTC in summer (CDT). Both fire; the check
+    # below lets only the one that lands just after midnight Central through.
+    - cron: '10 5 * * *'
+    - cron: '10 6 * * *'
+  workflow_dispatch:
+    inputs:
+      daily:
+        description: 'Daily number to film (empty: yesterday)'
+        required: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: recap
+  cancel-in-progress: false
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Only just after midnight Central
+        id: when
+        run: |
+          h=$(TZ=America/Chicago date +%H)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$h" = "00" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "It's ${h}h Central: the other schedule handles today."; fi
+      - uses: actions/checkout@v4
+        if: steps.when.outputs.go
+      - uses: actions/setup-node@v4
+        if: steps.when.outputs.go
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        if: steps.when.outputs.go
+        with:
+          python-version: '3.12'
+      - name: Install
+        if: steps.when.outputs.go
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          pip install numpy scipy
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Fetch yesterday's runs
+        if: steps.when.outputs.go
+        id: data
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          dir=$(node scripts/recap/fetch-data.mjs ${{ github.event.inputs.daily }})
+          node scripts/recap/build-data.mjs "$dir"
+          runs=$(node -e "console.log(require('./$dir/data.json').runs.length)")
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "runs=$runs" >> "$GITHUB_OUTPUT"
+      - name: Film it
+        if: steps.when.outputs.go && steps.data.outputs.runs >= 5
+        run: |
+          VITE_SUPABASE_URL=https://test.supabase.co VITE_SUPABASE_ANON_KEY=test npx vite --port 5199 > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5199/ && break; sleep 1; done
+          node scripts/recap/make-recap.mjs "${{ steps.data.outputs.dir }}" music
+          node scripts/recap/publish.mjs "${{ steps.data.outputs.dir }}"
+      - uses: actions/upload-artifact@v4
+        if: steps.when.outputs.go && steps.data.outputs.runs >= 5
+        with:
+          name: recap
+          path: ${{ steps.data.outputs.dir }}/site/
+          retention-days: 14
+      - name: Redeploy the site with it
+        if: steps.when.outputs.go && steps.data.outputs.runs >= 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref "${{ github.ref_name }}"

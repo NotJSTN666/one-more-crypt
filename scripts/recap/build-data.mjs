@@ -12,8 +12,8 @@ const R = raw.recap ?? raw;
 const day = new Date(Date.UTC(2026, 9, 14) + (R.daily - 1) * 86_400_000);
 const date = day.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '');
 
-// the day's hero, from the run log's header (#version|hero|relics|...)
-const played = R.deep.split('|')[1];
+// the day's hero: given by daily_recap, or read from the deepest run's log header (#version|hero|...)
+const played = R.hero ?? R.deep.split('|')[1];
 const score = (o) => (o.look ? 2 : 0) + (o.head ? 2 : 0) + (o.aura ? 1 : 0);
 /** The look to show: the hero they played (or their main) if dressed, else their best-dressed hero. */
 function pick(main, fits, hero = played) {
@@ -31,7 +31,7 @@ function pick(main, fits, hero = played) {
 const data = {
   daily: R.daily,
   date,
-  deepLog: R.deep,
+  deepLog: R.deep ?? '',
   runs: R.runs.map(([name, floor, main, fits, head]) => [name, floor, pick(main, fits), '', head ?? '']),
   streaks: (R.streaks ?? []).map(([name, days, main, fits]) => [name, days, pick(main, fits, main)]),
 };

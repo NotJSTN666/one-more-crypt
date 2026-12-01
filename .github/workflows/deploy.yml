@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -34,10 +35,13 @@ jobs:
           VITE_AUTH_X: ${{ vars.AUTH_X }}
           # The game's public address, used in the link-preview tags. A SITE_URL repo variable overrides it.
           SITE_URL: ${{ vars.SITE_URL || 'https://onemorecrypt.com/' }}
-      # Yesterday's Daily recap film (made each night by scripts/recap/publish.mjs) lives on the
-      # `recap` release, not in the repo: copy it in beside the site, if there is one yet.
+      # Yesterday's Daily recap film, made each night by the Daily recap film workflow (recap.yml),
+      # is kept as that run's `recap` artifact, not in the repo: copy the newest in beside the site.
       - name: Add the latest Daily recap
-        run: mkdir -p dist/recap && (gh release download recap --repo "$GITHUB_REPOSITORY" --dir dist/recap --clobber || echo "No recap yet")
+        run: |
+          mkdir -p dist/recap
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow recap.yml --status success --limit 10 --json databaseId --jq '.[].databaseId' | while read r; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts" --jq '.artifacts[] | select(.name=="recap" and (.expired|not)) | .workflow_run.id' ; done | head -1)
+          if [ -n "$id" ]; then gh run download "$id" --repo "$GITHUB_REPOSITORY" --name recap --dir dist/recap && ls -la dist/recap; else echo "No recap yet"; fi
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v5
