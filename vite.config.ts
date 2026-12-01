@@ -18,6 +18,8 @@ function siteUrl(): string {
 // Relative base so the build works at any path (/<repo>/ on GitHub Pages, or a domain root).
 export default defineConfig(({ mode }) => ({
   base: './',
+  // (videos and builds written under out/ come and go by the thousand: the dev server ignores them)
+  server: { watch: { ignored: ['**/out/**', '**/dist*/**'] } },
   // The CrazyGames build is flat (no folders), since their portal takes loose files only.
   build: { target: 'es2020', ...(mode === 'crazygames' ? { assetsDir: '' } : {}) },
   plugins: [

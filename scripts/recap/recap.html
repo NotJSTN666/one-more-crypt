@@ -32,7 +32,8 @@
       const hero = dailyHero(D.daily);
       const seed = hashSeed('cryptfall-daily', D.daily);
       const HEAD = D.deepLog.slice(0, D.deepLog.indexOf('|0|') + 3);
-      const sprite = (fit) => heroSprite(hero, {}, [], fit?.look ?? '', fit?.head ?? '').normal;
+      // A player's own look: the hero and outfit they dressed (data.json picks it), else the day's hero.
+      const sprite = (fit) => heroSprite(fit?.hero ?? hero, {}, [], fit?.look ?? '', fit?.head ?? '').normal;
 
       // ---------- scene timings (seconds) ----------
       const S = { hook: [0, 1.7], swarm: [1.7, 6.2], fall: [6.2, 10.2], top: [10.2, 14.6], streak: [14.6, 18.2], end: [18.2, 21] };
@@ -89,9 +90,14 @@
           const a = p.at[Math.min(step, p.at.length - 1)], b = p.at[Math.min(step + 1, p.at.length - 1)];
           const x = BX + (a.x + (b.x - a.x) * k) * T + T * 0.12 + p.jx;
           const y = BY + (a.y + (b.y - a.y) * k) * T + T * 0.06 + p.jy;
-          ctx.globalAlpha = 0.62;
+          // players who dressed their hero stand out: solid, in their aura
+          const dressed = Boolean(p.fit);
+          const sz = T * 0.76;
+          if (p.fit?.aura) { ctx.globalAlpha = 1; drawAura(ctx, p.fit.aura, x + sz / 2, y + sz, sz, t, 'back'); }
+          ctx.globalAlpha = dressed ? 0.95 : 0.55;
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(p.img, Math.round(x), Math.round(y), T * 0.76, T * 0.76);
+          ctx.drawImage(p.img, Math.round(x), Math.round(y), sz, sz);
+          if (p.fit?.aura) { ctx.globalAlpha = 1; drawAura(ctx, p.fit.aura, x + sz / 2, y + sz, sz, t, 'front'); }
           ctx.globalAlpha = 1;
         }
         // a burst of gold at the stairs for each hero who just went down
@@ -265,7 +271,7 @@
       const span = Math.max(120, Math.ceil(maxF / 10) * 10 + 10);
       const COL = { x: 160, y: 470, w: 760, h: 1180 };
       const fy = (f) => COL.y + (Math.min(f, span) / span) * COL.h;
-      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: i === 0 ? 1.25 : (i % 13) * 0.05 + Math.floor(i / 13) * 0.12 }));
+      const fallers = D.runs.map(([name, floor, fit], i) => ({ name, floor, fit, img: sprite(fit), x: COL.x + 70 + ((i * 137) % (COL.w - 160)), delay: i === 0 ? 1.25 : (i % 13) * 0.05 + Math.floor(i / 13) * 0.12 }));
       function fall(t) {
         // the depths, as bands
         for (const d of DEPTHS) {
@@ -319,7 +325,11 @@
             ctx.fillStyle = g; ctx.fillRect(p.x - 60, y - 124, 184, 184);
           }
           ctx.globalAlpha = 1;
+          if (p.fit?.aura) drawAura(ctx, p.fit.aura, p.x + 32, y, 64, t, 'back');
+          ctx.globalAlpha = 1;
           ctx.drawImage(p.img, p.x, y - 64, 64, 64);
+          if (p.fit?.aura) drawAura(ctx, p.fit.aura, p.x + 32, y, 64, t, 'front');
+          ctx.globalAlpha = 1;
         }
       }
 
