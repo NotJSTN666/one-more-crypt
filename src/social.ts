@@ -509,9 +509,9 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
     showOverlay('login', `
       <h2>Check your email</h2>
       <p class="sub">Sent to ${esc(email)}. Tap the sign-in link in the email.</p>
-      <p class="fine">If the email shows a 6-digit code, you can type it here instead. Handy when the link opens in a different browser.</p>
+      <p class="fine">If the email shows a code, you can type it here instead. Handy when the link opens in a different browser.</p>
       <form id="code-form" class="form">
-        <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="10" required />
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345678" maxlength="14" required />
         <button class="btn primary" type="submit">Sign in</button>
         <p class="form-status" role="status"></p>
       </form>
@@ -665,9 +665,9 @@ export function keepNameHtml(nag = true): string {
 /** Where the email's link opens in another browser: type its code here instead. */
 function linkCodeHtml(id: string): string {
   return `<form class="form link-code" id="${id}">
-      <small class="claim-sub">Link opened in a different browser? Type the 6-digit code from the email here instead.</small>
+      <small class="claim-sub">Link opened in a different browser? Type the code from the email here instead.</small>
       <div class="name-row">
-        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" aria-label="Code from the email" required />
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,14}" maxlength="14" placeholder="12345678" aria-label="Code from the email" required />
         <button class="btn" type="submit">Save</button>
       </div>
       <p class="form-status" role="status"></p>

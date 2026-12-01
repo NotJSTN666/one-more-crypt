@@ -172,9 +172,12 @@ export async function sendEmailLink(email: string): Promise<void> {
   if (error) throw friendly(error, 'Could not send the email.');
 }
 
+/** The code as typed or pasted: digits only (a pasted "1234 5678" or "123-456" still works). */
+const cleanCode = (code: string) => code.replace(/\D/g, '');
+
 export async function verifyEmailCode(email: string, code: string): Promise<Account> {
   const sb = await client();
-  const { data, error } = await sb.auth.verifyOtp({ email, token: code.trim(), type: 'email' });
+  const { data, error } = await sb.auth.verifyOtp({ email, token: cleanCode(code), type: 'email' });
   if (error || !data.user) throw friendly(error, 'That code did not work.');
   return toAccount(sb, data.user);
 }
@@ -193,12 +196,12 @@ export async function linkEmail(email: string): Promise<void> {
 }
 
 /**
- * The 6-digit code from the save-progress email, typed in by hand: for when the email's link
+ * The code from the save-progress email (6 to 10 digits, however long the project sends), typed in by hand: for when the email's link
  * opens in another browser (the Reddit, X or Mail app's), which knows nothing of this guest.
  */
 export async function verifyLinkCode(email: string, code: string): Promise<Account> {
   const sb = await client();
-  const { data, error } = await sb.auth.verifyOtp({ email, token: code.trim(), type: 'email_change' });
+  const { data, error } = await sb.auth.verifyOtp({ email, token: cleanCode(code), type: 'email_change' });
   if (error || !data.user) throw friendly(error, 'That code did not work. Check it, or use the newest email.');
   return toAccount(sb, data.user);
 }

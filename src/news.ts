@@ -23,6 +23,13 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-01',
+    title: 'Email codes fit',
+    notes: [
+      '🔒 The box for the code in your save-progress email now takes the whole code, however many digits it has. Thanks for the report!',
+    ],
+  },
+  {
     date: '2026-11-29',
     title: 'A smoother relic screen',
     notes: [
