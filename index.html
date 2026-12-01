@@ -85,10 +85,13 @@
         });
       })();
     </script>
-      <!-- Until the first screen is drawn and its fonts are in, the page stays dark: the in-run screen
-         underneath (health bar, empty board, arrows) never shows, and the title doesn't jump as
-         its fonts swap in. main.ts lifts this; the timer below is only a safety net. -->
-    <style>html.booting #app, html.booting #overlay { visibility: hidden; } html.booting #overlay { animation: none; }</style>
+      <!-- Until the first screen is drawn and its fonts are in, nothing on the page shows: not the
+         in-run screen underneath (health bar, empty board, arrows), not the scene behind the title,
+         not the sound hint, and the title doesn't jump as its fonts swap in. With nothing to paint
+         (the background gradient doesn't count), the browser keeps showing the page as it last was
+         until the finished title is ready, instead of a half-built one. main.ts lifts this; the
+         timer below is only a safety net. -->
+    <style>html.booting body > * { visibility: hidden !important; } html.booting #overlay { animation: none; }</style>
     <!-- Yesterday's recap film, asked for while the game itself loads, so its title button is
          there from the start rather than pushing the screen down a moment later (src/recap.ts). -->
     <script>setTimeout(function () { document.documentElement.classList.remove('booting'); }, 4000);</script>
