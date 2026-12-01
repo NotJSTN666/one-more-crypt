@@ -24,8 +24,9 @@ export interface NewsDay {
 export const NEWS: NewsDay[] = [
   {
     date: '2026-12-01',
-    title: 'Email codes fit',
+    title: "Yesterday's results, as a film",
     notes: [
+      "🎬 New near the top of the title: Yesterday's results. Watch the day before's Daily as a short film: everyone walking into the crypt in their own look, where each of you fell, the deepest five and the longest streaks. A new one every night when the crypt resets.",
       '🔒 The box for the code in your save-progress email now takes the whole code, however many digits it has. Thanks for the report!',
     ],
   },

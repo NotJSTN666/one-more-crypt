@@ -49,6 +49,7 @@ import { paintBoardNames, claimInlineHtml, wireClaimInline, keepNameHtml, wireKe
 import { loadSave, recordDaily, streakStats, WARD_EVERY, writeSave, type RunResult } from './storage';
 import { flameView, runStreakFlame } from './streak-flame';
 import { playScene } from './cutscenes';
+import { loadRecap, recapFresh, type Recap } from './recap';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
 import { showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
@@ -2087,6 +2088,7 @@ function showTitle() {
     <div class="title-scene-name" id="title-scene-name" aria-hidden="true"></div>
     <p class="tagline">One crypt. One try a day. How deep can you go?</p>
     <p class="title-live" id="title-live" aria-hidden="true"><i></i><span></span></p>
+    ${PORTAL || !ONLINE ? '' : '<div class="title-recap" id="title-recap" hidden></div>'}
     ${onlineCountHtml()}
     <div class="title-play">
     ${continueBlock}
@@ -2187,6 +2189,7 @@ function showTitle() {
   on('#theme-nudge', () => showSettings(showTitle, true));
   on('#leaderboard', () => showLeaderboard(showTitle));
   on('#daily', () => withTutorialOffer(() => startRun('daily')));
+  if (!PORTAL && ONLINE) void showRecapButton(today);
   on('#continue', () => resumable && resumeRun(resumable));
   on('#ossuary', () => showOssuary(showTitle));
   if (ONLINE) {
@@ -2375,6 +2378,41 @@ function showInstallHelp(back: () => void) {
     </ol>
     <button class="btn primary" id="back">Got it</button>`);
   on('#back', back);
+}
+
+/** Near the top of the title: yesterday's Daily as a short film, once it has been made. */
+async function showRecapButton(today: number) {
+  const r = await loadRecap();
+  const slot = overlay.querySelector<HTMLElement>('#title-recap');
+  if (!slot || !recapFresh(r, today)) return;
+  slot.innerHTML = `<button class="recap-btn" id="title-recap-btn">${pxi('candle')}<span><b>${r.daily === today - 1 ? "Yesterday's" : 'Daily'} results</b><small>Daily #${r.daily} · ${r.runs} went down · deepest floor ${r.deepest.floor}</small></span><i class="recap-play" aria-hidden="true">▶</i></button>`;
+  slot.hidden = false;
+  slot.querySelector('button')!.addEventListener('click', () => showRecap(r, showTitle));
+}
+
+/** The recap film, with the game's music paused while it plays. */
+function showRecap(r: Recap, back: () => void) {
+  const today = dailyNumber();
+  const played = Boolean(save.daily[today]);
+  showOverlay('recap', `
+    <h2>Daily #${r.daily}</h2>
+    <p class="sub">${esc(r.date)} · ${r.runs} went down · deepest: <b>${esc(r.deepest.name)}</b>, floor ${r.deepest.floor}${r.streak ? ` · longest streak: <b>${esc(r.streak.name)}</b>, ${r.streak.days} days` : ''}</p>
+    <video class="recap-video" src="${esc(r.video)}" poster="${esc(r.poster)}" controls playsinline preload="auto"></video>
+    <div class="row grid2">
+      ${played ? '' : `<button class="btn primary" id="recap-daily">${pxi('candle')} Play Daily #${today}</button>`}
+      <button class="btn" id="back">Back</button>
+    </div>`);
+  const video = overlay.querySelector<HTMLVideoElement>('.recap-video')!;
+  const wasMuted = isMuted();
+  setMuted(true);
+  void video.play().catch(() => {});
+  const leave = (then: () => void) => () => {
+    video.pause();
+    setMuted(wasMuted);
+    then();
+  };
+  on('#back', leave(back));
+  on('#recap-daily', leave(() => withTutorialOffer(() => startRun('daily'))));
 }
 
 /** The sound button from the title screen, for screens where people stay a while. */

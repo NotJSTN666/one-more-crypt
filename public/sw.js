@@ -9,6 +9,8 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // the recap film streams in pieces, which can't be cached; leave it to the browser
+  if (new URL(req.url).pathname.includes('/recap/')) return;
   e.respondWith(
     fetch(req)
       .then((res) => {
