@@ -10,9 +10,17 @@ export interface Recap {
   runs: number;
   deepest: { name: string; floor: number };
   streak?: { name: string; days: number };
-  /** Paths beside the page. */
+  /** Paths beside the page: the vertical cut (phones), and the wide one (computers) when made. */
   video: string;
   poster: string;
+  videoWide?: string;
+  posterWide?: string;
+}
+
+/** The wide cut on a computer-shaped screen, the vertical one on a phone. */
+export function recapCut(r: Recap): { src: string; poster: string; wide: boolean } {
+  const wide = Boolean(r.videoWide) && window.matchMedia('(min-width: 760px) and (min-aspect-ratio: 4/3)').matches;
+  return wide ? { src: r.videoWide!, poster: r.posterWide ?? r.poster, wide } : { src: r.video, poster: r.poster, wide };
 }
 
 let latest: Promise<Recap | null> | null = null;

@@ -49,7 +49,7 @@ import { paintBoardNames, claimInlineHtml, wireClaimInline, keepNameHtml, wireKe
 import { loadSave, recordDaily, streakStats, WARD_EVERY, writeSave, type RunResult } from './storage';
 import { flameView, runStreakFlame } from './streak-flame';
 import { playScene } from './cutscenes';
-import { loadRecap, recapFresh, type Recap } from './recap';
+import { loadRecap, recapCut, recapFresh, type Recap } from './recap';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
 import { showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
@@ -2394,10 +2394,11 @@ async function showRecapButton(today: number) {
 function showRecap(r: Recap, back: () => void) {
   const today = dailyNumber();
   const played = Boolean(save.daily[today]);
+  const cut = recapCut(r);
   showOverlay('recap', `
     <h2>Daily #${r.daily}</h2>
     <p class="sub">${esc(r.date)} · ${r.runs} went down · deepest: <b>${esc(r.deepest.name)}</b>, floor ${r.deepest.floor}${r.streak ? ` · longest streak: <b>${esc(r.streak.name)}</b>, ${r.streak.days} days` : ''}</p>
-    <video class="recap-video" src="${esc(r.video)}" poster="${esc(r.poster)}" controls playsinline preload="auto"></video>
+    <video class="recap-video${cut.wide ? ' wide' : ''}" src="${esc(cut.src)}" poster="${esc(cut.poster)}" controls playsinline preload="auto"></video>
     <div class="row grid2">
       ${played ? '' : `<button class="btn primary" id="recap-daily">${pxi('candle')} Play Daily #${today}</button>`}
       <button class="btn" id="back">Back</button>
