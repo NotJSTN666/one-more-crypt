@@ -820,14 +820,24 @@ create or replace function public.daily_recap(n int) returns json language sql s
   ),
   d as (select distinct user_id, daily_no from runs where mode = 'daily' and daily_no <= n),
   g as (select user_id, daily_no, daily_no - row_number() over (partition by user_id order by daily_no) as grp from d),
-  s as (select user_id, count(*) as days, max(daily_no) as last from g group by user_id, grp)
+  s as (select user_id, count(*) as days from g group by user_id, grp having max(daily_no) = n),
+  -- The streak candle the player sees is counted on their device and saved in their profile, so it
+  -- also counts days whose run never reached the leaderboard; but that copy can be stale. Take
+  -- whichever is longer. (A profile that has already played today's Daily counts one day less.)
+  m as (
+    select id as user_id, case when (meta->'streak'->>'last')::int = n then (meta->'streak'->>'count')::int
+      when (meta->'streak'->>'last')::int = n + 1 then (meta->'streak'->>'count')::int - 1 end as days
+    from profiles where jsonb_typeof(meta->'streak') = 'object' and meta->'streak'->>'last' ~ '^[0-9]+$' and meta->'streak'->>'count' ~ '^[0-9]+$'
+      and (meta->'streak'->>'last')::int in (n, n + 1)
+  ),
+  st as (select user_id, max(days) as days from (select * from s union all select * from m) b where days > 0 group by user_id)
   select json_build_object(
     'daily', n,
     'hero', (select played from r order by floor desc, created_at limit 1),
     'runs', coalesce((select json_agg(json_build_array(coalesce(name, 'Guest'), floor, coalesce(hero, 'knight'), coalesce(fits, '{}'::jsonb)) order by floor desc, created_at) from r), '[]'),
     'streaks', coalesce((select json_agg(x order by (x->>1)::int desc) from (
-      select json_build_array(o.name, s.days, o.hero, o.fits) as x from s join o on o.id = s.user_id
-      where s.last = n order by s.days desc limit 5) t), '[]')
+      select json_build_array(o.name, st.days, o.hero, o.fits) as x from st join o on o.id = st.user_id
+      order by st.days desc limit 5) t), '[]')
   )
 $$;
 revoke all on function public.daily_recap(int) from public;
