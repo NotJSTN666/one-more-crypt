@@ -26,7 +26,8 @@ concurrency:
 
 jobs:
   film:
-    runs-on: ubuntu-latest
+    # Playwright's Chromium needs a supported Ubuntu (ubuntu-latest is now 26.04, which it isn't).
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - name: Only just after midnight Central
