@@ -9,14 +9,11 @@
     <div id="overlay" hidden></div>
     <canvas id="c" width="1080" height="1920"></canvas>
     <script type="module">
-      // Yesterday's Daily as a short dark film: a candle and the count, every run together on
-      // floor 1, the fall down the crypt past a grave for each player, the deepest five one by one,
+      // Yesterday's Daily as a short dark film: a candle and the count, every player walking into
+      // the crypt, the fall down the crypt past a grave for each player, the deepest five one by one,
       // the longest streaks as candles, then the end card. Drawn a frame at a time:
       // window.frame(i) draws frame i (30 a second) of window.TOTAL. Data from window.DATA, and
       // window.SCORE says when things happen, for the music (scripts/recap/score.py).
-      import { Game } from '/src/game.ts';
-      import { Renderer } from '/src/render.ts';
-      import { hashSeed } from '/src/rng.ts';
       import { heroSprite } from '/src/hero.ts';
       import { sprites } from '/src/sprites.ts';
       import { drawAura } from '/src/aura.ts';
@@ -32,8 +29,6 @@
       const c = document.getElementById('c');
       const ctx = c.getContext('2d');
       const hero = dailyHero(D.daily);
-      const seed = hashSeed('cryptfall-daily', D.daily);
-      const HEAD = D.deepLog.slice(0, D.deepLog.indexOf('|0|') + 3);
       // A player's own look: the hero and outfit they dressed (data.json picks it), else the day's hero.
       const look = (fit) => heroSprite(fit?.hero ?? hero, {}, [], fit?.look ?? '', fit?.head ?? '');
       const sprite = (fit) => look(fit).normal;
@@ -178,73 +173,149 @@
         ctx.globalAlpha = 1;
       }
 
-      // ---------- the crypt: the deepest run's floor 1, with every other run's hero on it ----------
-      const B = 1008, BX = (W - B) / 2, BY = 520;
-      const board = document.createElement('canvas');
-      const r = new Renderer(board, true);
-      r.resize(B);
-      const parse = (inputs) => Game.parseLog(HEAD + inputs, 'daily');
-      const base = (() => { const { config } = parse(''); return new Game('daily', seed, D.daily, config); })();
-      r.setGame(base);
-      const baseInputs = D.runs[0][4];
-      // Each run on floor 1: where its hero stood after each of its moves, until it took the stairs.
-      const paths = D.runs.slice(1).map(([name, floor, fit, , inputs]) => {
-        const { config } = parse('');
-        const g = new Game('daily', seed, D.daily, config);
-        const at = [{ x: g.player.x, y: g.player.y }];
-        for (const ch of inputs) {
-          g.applyInput(ch);
-          if (g.floor > 1 || g.phase === 'dead') break;
-          at.push({ x: g.player.x, y: g.player.y });
+      // ---------- the gate: every player walks up to the crypt and goes in ----------
+      // A graveyard at night, painted at a quarter size so it stays chunky pixel art, then scaled up.
+      const LW = 270, LH = 480, PX = W / LW;
+      const DOOR = { x: 135, y: 282 }; // the foot of the doorway, in the small picture
+      const gate = document.createElement('canvas');
+      gate.width = LW; gate.height = LH;
+      {
+        const g = gate.getContext('2d');
+        let s = 48 * 9301 + D.daily;
+        const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+        const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+        // the sky, stars and the moon
+        const sky = g.createLinearGradient(0, 0, 0, 260);
+        sky.addColorStop(0, '#07040f'); sky.addColorStop(1, '#1d1230');
+        g.fillStyle = sky; g.fillRect(0, 0, LW, 270);
+        for (let i = 0; i < 90; i++) px(rnd() * LW, rnd() * 220, 1, 1, `rgba(255,255,255,${0.2 + rnd() * 0.6})`);
+        for (let r = 30; r > 14; r -= 2) { g.fillStyle = `rgba(200,190,230,${0.025})`; g.beginPath(); g.arc(214, 64, r, 0, 7); g.fill(); }
+        g.fillStyle = '#e9e3d2'; g.beginPath(); g.arc(214, 64, 13, 0, 7); g.fill();
+        px(208, 58, 4, 3, '#cfc6b2'); px(217, 67, 3, 3, '#cfc6b2'); px(212, 70, 2, 2, '#cfc6b2');
+        // far hills
+        g.fillStyle = '#140d1e';
+        g.beginPath(); g.moveTo(0, 250);
+        for (let x = 0; x <= LW; x += 6) g.lineTo(x, 236 + Math.sin(x * 0.03) * 9 + Math.sin(x * 0.11) * 3);
+        g.lineTo(LW, 280); g.lineTo(0, 280); g.fill();
+        // bare trees at the edges
+        const branch = (x, y, a, len, w) => {
+          if (len < 3) return;
+          g.strokeStyle = '#08050c'; g.lineWidth = w;
+          const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+          branch(x2, y2, a - 0.45 - rnd() * 0.2, len * 0.72, Math.max(1, w * 0.65));
+          branch(x2, y2, a + 0.4 + rnd() * 0.2, len * 0.68, Math.max(1, w * 0.65));
+        };
+        branch(14, 300, -1.62, 46, 5);
+        branch(258, 292, -1.52, 42, 4);
+        // the ground, with snow
+        px(0, 268, LW, LH - 268, '#17111d');
+        for (let i = 0; i < 700; i++) { const y = 268 + rnd() ** 0.7 * 212; px(rnd() * LW, y, 1 + (y > 380 ? 1 : 0), 1, rnd() < 0.5 ? '#c9d0dc' : '#8e94a6'); }
+        // the path up to the door, cobbled
+        g.fillStyle = '#271f2e';
+        g.beginPath(); g.moveTo(DOOR.x - 22, DOOR.y); g.lineTo(DOOR.x + 22, DOOR.y); g.lineTo(DOOR.x + 105, LH); g.lineTo(DOOR.x - 105, LH); g.fill();
+        for (let y = DOOR.y + 2; y < LH; y += 3 + (y - DOOR.y) / 18) {
+          const half = 22 + (y - DOOR.y) / (LH - DOOR.y) * 83;
+          const cw = 4 + (y - DOOR.y) / 12;
+          for (let x = DOOR.x - half + ((y | 0) % 2) * cw / 2; x < DOOR.x + half - 2; x += cw) px(x, y, Math.max(1, cw - 1.5), 1, '#342a3c');
         }
-        const jx = Math.sin(name.length * 7.1 + floor) * 17, jy = Math.cos(name.length * 3.3 + floor) * 11;
-        return { name, fit, at, jx, jy, img: sprite(fit) };
-      });
-      const STEP = 0.11;
-      const leaves = paths.map((p) => (p.at.length + 1) * STEP).sort((a, b) => a - b);
-      let baseDone = 0;
-      function crypt(t) {
-        const want = Math.min(Math.floor(t / STEP), baseInputs.length);
-        while (baseDone < want) {
-          const probe = Game.replay('daily', seed, D.daily, HEAD + baseInputs.slice(0, baseDone + 1));
-          if (probe.floor > 1) { baseDone = baseInputs.length; break; }
-          base.applyInput(baseInputs[baseDone]);
-          r.consume(base.events.splice(0));
-          baseDone++;
+        // the mausoleum
+        const stone = '#3b3446', dark = '#2b2533', light = '#57506a';
+        px(62, 150, 146, 122, stone);
+        for (let y = 154; y < 272; y += 6) { px(62, y, 146, 1, dark); for (let x = 62 + ((y / 6) % 2) * 6; x < 208; x += 12) px(x, y, 1, 6, dark); }
+        // roof: a pediment with snow on it
+        g.fillStyle = '#463e53';
+        g.beginPath(); g.moveTo(52, 152); g.lineTo(135, 104); g.lineTo(218, 152); g.fill();
+        px(52, 150, 166, 6, light);
+        g.fillStyle = '#e6ecf4';
+        g.beginPath(); g.moveTo(50, 151); g.lineTo(135, 101); g.lineTo(220, 151); g.lineTo(214, 151); g.lineTo(135, 106); g.lineTo(56, 151); g.fill();
+        px(50, 148, 170, 3, '#e6ecf4');
+        // a skull carved in the pediment
+        px(130, 124, 10, 8, '#6c6480'); px(132, 132, 6, 3, '#6c6480'); px(132, 127, 2, 2, '#1a1520'); px(136, 127, 2, 2, '#1a1520');
+        // columns
+        for (const cx of [70, 92, 170, 192]) { px(cx, 158, 9, 112, light); px(cx + 6, 158, 3, 112, stone); px(cx - 2, 156, 13, 4, '#6c6480'); px(cx - 2, 266, 13, 4, '#6c6480'); }
+        // the doorway: an arch into the dark, glowing faintly red deep inside
+        g.fillStyle = '#050208';
+        g.beginPath(); g.moveTo(110, 272); g.lineTo(110, 200); g.arc(135, 200, 25, Math.PI, 0); g.lineTo(160, 272); g.fill();
+        const deep = g.createRadialGradient(135, 262, 2, 135, 262, 40);
+        deep.addColorStop(0, 'rgba(190,40,40,0.55)'); deep.addColorStop(1, 'rgba(190,40,40,0)');
+        g.fillStyle = deep; g.fill();
+        g.strokeStyle = '#6c6480'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(108, 272); g.lineTo(108, 200); g.arc(135, 200, 27, Math.PI, 0); g.lineTo(162, 272); g.stroke();
+        // steps
+        px(104, 272, 62, 4, '#4a4256'); px(98, 276, 74, 4, '#3e374a'); px(92, 280, 86, 3, '#342e3f');
+        // headstones, nearer ones bigger
+        const graves = [[28, 300, 1], [232, 296, 1], [16, 340, 1.4], [248, 352, 1.5], [40, 392, 1.9], [236, 410, 2.1], [10, 450, 2.6], [258, 462, 2.7], [205, 318, 1.1], [62, 322, 1.1]];
+        for (const [x, y, k] of graves) {
+          px(x - 4 * k, y - 9 * k, 8 * k, 9 * k, '#3a3445'); px(x - 3 * k, y - 10 * k, 6 * k, k, '#3a3445');
+          px(x - 4 * k, y - 9 * k, 2 * k, 9 * k, '#4e4760'); px(x - 0.5 * k, y - 8 * k, k, 4 * k, '#221d29'); px(x - 2 * k, y - 7 * k, 4 * k, k, '#221d29');
+          px(x - 4 * k, y - 10 * k, 8 * k, k, '#dde3ec');
         }
-        r.frame(1 / FPS);
-        ctx.drawImage(board, BX, BY, B, B);
-        const T = B / 7;
-        const k = Math.min(1, ((t % STEP) / STEP) * 1.6);
-        const step = Math.floor(t / STEP);
-        let left = 1, cx = 0, cy = 0;
-        const drawn = [];
-        for (const p of paths) {
-          if (step >= p.at.length + 1) continue;
-          left++;
-          const a = p.at[Math.min(step, p.at.length - 1)], b = p.at[Math.min(step + 1, p.at.length - 1)];
-          const x = BX + (a.x + (b.x - a.x) * k) * T + T * 0.12 + p.jx;
-          const y = BY + (a.y + (b.y - a.y) * k) * T + T * 0.06 + p.jy;
-          cx += x; cy += y;
-          drawn.push([p, x, y]);
+      }
+      // the order they walk in: everyone else shuffled, the deepest last
+      const walkers = (() => {
+        const rest = D.runs.slice(1).map(([name, floor, fit], i) => ({ name, floor, fit, k: Math.sin(i * 12.9898 + name.length) * 43758.5453 % 1 }));
+        rest.sort((a, b) => a.k - b.k);
+        const n = rest.length;
+        const list = rest.map((w, i) => ({ ...w, img: sprite(w.fit), start: 0.05 + (i / Math.max(1, n - 1)) * 2.35, dur: 1.5, lane: ((i * 0.618) % 1) * 2 - 1 }));
+        list.push({ name: D.runs[0][0], fit: D.runs[0][2], img: sprite(D.runs[0][2]), start: 2.35, dur: 1.55, lane: 0, deepest: true });
+        return list;
+      })();
+      function gateScene(t) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(gate, 0, 0, W, H);
+        // torches either side of the door, flickering, lighting the stone
+        for (const [tx, ty] of [[100, 204], [170, 204]]) {
+          const X = tx * PX, Y = ty * PX, f = Math.sin(t * 13 + tx) * 0.5 + Math.sin(t * 5.1 + tx) * 0.5;
+          ctx.fillStyle = '#2a2230'; ctx.fillRect(X - 8, Y, 16, 34);
+          ctx.fillStyle = '#ff8a2c'; ctx.fillRect(X - 10, Y - 30 - f * 6, 20, 30 + f * 6);
+          ctx.fillStyle = '#ffe08a'; ctx.fillRect(X - 5, Y - 18 - f * 4, 10, 18 + f * 4);
+          glow(X, Y - 10, 190, 'rgba(255,140,60,A)', 0.3 + 0.05 * f);
         }
-        // torchlight: the room is dark but for where the crowd is
-        const n = Math.max(1, drawn.length);
-        const lx = drawn.length ? cx / n + T * 0.4 : BX + B / 2, ly = drawn.length ? cy / n + T * 0.4 : BY + B / 2;
-        crypt.light = crypt.light ? { x: crypt.light.x + (lx - crypt.light.x) * 0.08, y: crypt.light.y + (ly - crypt.light.y) * 0.08 } : { x: lx, y: ly };
-        shade(crypt.light.x, crypt.light.y, 120, 720, 0.9);
-        const sz = T * 0.76;
-        for (const [p, x, y] of drawn) heroAt(p.fit, Math.round(x), Math.round(y), sz, t, { alpha: p.fit ? 1 : 0.8 });
-        glow(crypt.light.x, crypt.light.y, 520, 'rgba(255,150,70,A)', 0.16 + 0.03 * Math.sin(t * 9));
-        // a gold flare at the stairs for each hero who just went down
-        const st = base.stairs;
-        const sx = BX + (st.x + 0.5) * T, sy = BY + (st.y + 0.5) * T;
-        for (const lt of leaves) {
-          const a = t - lt;
-          if (a < 0 || a > 0.6) continue;
-          glow(sx, sy, 50 + a * 150, 'rgba(255,190,100,A)', 0.16 * (1 - a / 0.6));
+        // the moon's cold light, and fog drifting over the ground
+        glow(214 * PX, 64 * PX, 420, 'rgba(170,160,230,A)', 0.12);
+        ctx.save();
+        for (let j = 0; j < 4; j++) {
+          const y = (300 + j * 40) * PX, x = ((t * (18 + j * 7) + j * 300) % (W + 800)) - 600;
+          const fg = ctx.createRadialGradient(x + 400, y, 10, x + 400, y, 420);
+          fg.addColorStop(0, 'rgba(160,150,190,0.10)'); fg.addColorStop(1, 'rgba(160,150,190,0)');
+          ctx.fillStyle = fg; ctx.fillRect(x, y - 420, 800, 840);
         }
-        return left;
+        ctx.restore();
+        // the walkers, far ones first
+        const now = walkers.map((w) => {
+          const u = (t - w.start) / w.dur;
+          return { w, u };
+        }).filter(({ u }) => u > 0 && u < 1.08).map(({ w, u }) => {
+          const p = Math.min(1, -0.12 + 1.12 * (1 - (1 - Math.min(1, u)) ** 1.6));
+          return { w, u, p };
+        }).sort((a, b) => a.p - b.p).reverse();
+        let entered = walkers.filter((w) => t - w.start >= w.dur).length;
+        for (const { w, u, p } of now) {
+          const yl = LH - 6 - (LH - 6 - DOOR.y) * p;
+          const xl = DOOR.x + w.lane * (96 * (1 - p) + 8 * p);
+          const size = 170 * (1 - 0.78 * p);
+          const bob = Math.abs(Math.sin((t - w.start) * 9)) * size * 0.05;
+          const x = xl * PX - size / 2, y = yl * PX - size - bob;
+          // into the dark: fading as they cross the threshold
+          const a = u < 0.9 ? 1 : clamp(1 - (u - 0.9) / 0.18);
+          // the doorway's darkness swallows them from the feet up, so they fade once at the door
+          ctx.fillStyle = `rgba(0,0,0,${0.35 * a})`;
+          ctx.beginPath(); ctx.ellipse(xl * PX, yl * PX, size * 0.34, size * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+          if (w.deepest) {
+            ctx.globalAlpha = a;
+            for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]]) ctx.drawImage(tint(w.img, '#ffd27a'), x + dx * size / 25, y + dy * size / 25, size, size);
+            ctx.drawImage(tint(w.img, '#0a0610'), x, y, size, size);
+            glow(x + size / 2, y + size / 2, size * 1.4, 'rgba(255,200,90,A)', 0.25 * a);
+            ctx.globalAlpha = 1;
+          } else {
+            heroAt(w.fit, x, y, size, t, { alpha: a * (w.fit ? 1 : 0.92) });
+            if (size > 115) words(w.name, xl * PX, y - 8, 24, { font: 'Pixelify Sans', weight: '600', color: '#ffffff', alpha: a * clamp((size - 115) / 25) * 0.9, max: 200 });
+          }
+        }
+        // the torches' warmth on whoever is close to the door
+        glow(DOOR.x * PX, (DOOR.y - 8) * PX, 220, 'rgba(255,90,60,A)', 0.1);
+        return entered;
       }
 
       // ---------- the fall: down the crypt, past where everyone fell ----------
@@ -486,11 +557,12 @@
         } else if (within(t, C.crypt)) {
           const tt = t - C.crypt[0];
           ctx.save();
-          push(0, tt, 1.0, 1.12, W / 2, BY + B / 2, 4);
-          const left = crypt(tt);
+          // a slow push towards the door, faster at the end as the last one goes in
+          push(0, tt, 1.0, 1.0 + 0.1 * tt / 4 + 0.5 * clamp((tt - 3.3) / 0.7) ** 2, W / 2, DOOR.y * PX - 200, 1e-9);
+          const entered = gateScene(tt);
           ctx.restore();
-          words('One crypt. One try.', W / 2, 360, 112, { alpha: rise(tt, 0.1), color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
-          small(left > 1 ? `${left} STILL ON FLOOR 1` : 'ALL GONE DEEPER', 1640, 34, left > 1 ? '#e8dcc4' : '#f2c14e', rise(tt, 0.3));
+          words('One crypt. One try.', W / 2, 330, 112, { alpha: rise(tt, 0.1) * clamp((3.6 - tt) / 0.3), color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+          small(`${entered} OF ${D.runs.length} WENT IN`, 410, 30, entered === D.runs.length ? '#f2c14e' : '#e8dcc4', rise(tt, 0.3) * clamp((3.6 - tt) / 0.3));
         } else if (within(t, C.fall)) {
           fall(t - C.fall[0], t);
         } else if (within(t, C.five)) {
