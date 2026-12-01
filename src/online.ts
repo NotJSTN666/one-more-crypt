@@ -77,8 +77,10 @@ export interface MyRun {
   killed_by: string;
 }
 
-/** Thrown with a message that is safe to show the player. */
-export class OnlineError extends Error {}
+/** Thrown with a message that is safe to show the player, and the server's error code if it gave one. */
+export class OnlineError extends Error {
+  code?: string;
+}
 
 let clientPromise: Promise<SupabaseClient> | null = null;
 
@@ -91,6 +93,12 @@ function client(): Promise<SupabaseClient> {
 }
 
 function friendly(err: { code?: string; message?: string } | null | undefined, fallback: string): OnlineError {
+  const e = describe(err, fallback);
+  if (err?.code) e.code = err.code;
+  return e;
+}
+
+function describe(err: { code?: string; message?: string } | null | undefined, fallback: string): OnlineError {
   if (!err) return new OnlineError(fallback);
   if (err.code === '23505') return new OnlineError('That name is already taken.');
   if (err.code === '23514') return new OnlineError('Names are 3–16 letters, numbers or _.');

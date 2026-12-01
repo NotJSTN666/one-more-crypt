@@ -264,6 +264,16 @@ export function syncNow(): Promise<void> {
 let flushing: Promise<void> | null = null;
 
 /** Upload queued runs one at a time; concurrent callers share the same pass. */
+// A run left waiting (offline, or a sign-in that needed refreshing) goes up as soon as the
+// connection is back or the game is opened again, not only after the next run.
+if (typeof window !== 'undefined') {
+  const retry = () => {
+    if (save?.pending.length && signedIn()) void flushPending();
+  };
+  window.addEventListener('online', retry);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && retry());
+}
+
 function flushPending(): Promise<void> {
   flushing ??= doFlush().finally(() => (flushing = null));
   return flushing;
@@ -272,11 +282,18 @@ function flushPending(): Promise<void> {
 async function doFlush() {
   while (save.pending.length && signedIn()) {
     const run = save.pending[0];
-    try {
-      await submitRun(run);
-    } catch (e) {
-      // Keep it for later if we're offline; drop runs the server refuses (e.g. an expired daily).
-      if (e instanceof OnlineError && e.message.startsWith('Could not reach')) return;
+    // The server takes a Daily until the day after; one older than that is let go.
+    const late = run.mode === 'daily' && (run.daily_no ?? 0) < dailyNumber() - 1;
+    if (!late) {
+      try {
+        await submitRun(run);
+      } catch (e) {
+        // Only a run the server refuses for itself (a value out of range, or an Endless run it
+        // won't take) is dropped. Anything else (offline, a sign-in that needs refreshing, a
+        // hiccup) keeps it queued for the next try, so a finished Daily isn't lost.
+        const code = e instanceof OnlineError ? e.code ?? '' : '';
+        if (!(code.startsWith('22') || code === '23514' || (code === '42501' && run.mode !== 'daily'))) return;
+      }
     }
     save.pending.shift();
     writeSave(save);

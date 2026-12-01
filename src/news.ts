@@ -31,6 +31,7 @@ export const NEWS: NewsDay[] = [
     ],
     fixes: [
       'Players with lots of progress had stopped saving it to their account, so another device (or a cleared browser) would have brought back an older save. It saves again: just open the game once and it catches up.',
+      "A finished Daily could miss the leaderboard if the upload hit a snag (a sign-in that needed refreshing, say). It now waits and tries again when you're back online or open the game, while that Daily can still be posted.",
     ],
   },
   {
