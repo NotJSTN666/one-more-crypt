@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="booting">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
@@ -85,7 +85,15 @@
         });
       })();
     </script>
-  </head>
+      <!-- Until the first screen is drawn and its fonts are in, the page stays dark: the in-run screen
+         underneath (health bar, empty board, arrows) never shows, and the title doesn't jump as
+         its fonts swap in. main.ts lifts this; the timer below is only a safety net. -->
+    <style>html.booting #app, html.booting #overlay { visibility: hidden; } html.booting #overlay { animation: none; }</style>
+    <!-- Yesterday's recap film, asked for while the game itself loads, so its title button is
+         there from the start rather than pushing the screen down a moment later (src/recap.ts). -->
+    <script>setTimeout(function () { document.documentElement.classList.remove('booting'); }, 4000);</script>
+    <script>window.__recap = fetch('./recap/latest.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });</script>
+</head>
   <body>
     <div id="ghosts" aria-hidden="true"></div>
     <div id="app">

@@ -2431,9 +2431,11 @@ function accountChip(lead = ''): string {
     + (PORTAL ? '' : `<button class="account-chip mute-chip kofi-chip ${calmMotion() ? 'still' : ''}" id="title-kofi" aria-label="Support One More Crypt"><span class="kofi-heart" aria-hidden="true">${pxi('heart')}</span></button>`)
     // Install, up top beside the sound, wherever the browser can add the game to the home screen.
     + (installMode() ? `<button class="account-chip install-chip" id="install" aria-label="Install the app">📲 Install</button>` : '');
-  if (ONLINE && !session.ready) return `<div class="account-row">${mute}</div>`;
   const name = playerName();
   const title = titleName(meta.title);
+  // While the account loads, an invisible copy of the name chip holds its place, so the row
+  // doesn't wrap onto a second line (and push the whole title down) a moment later.
+  if (ONLINE && !session.ready) return `<div class="account-row">${mute}${name ? `<span class="account-chip" style="visibility:hidden" aria-hidden="true">👤 ${esc(name)}${title ? ` <small>${esc(title)}</small>` : ''}</span>` : ''}</div>`;
   // A guest on the boards under a placeholder is nudged to pick a real name.
   if (unclaimed()) return `<div class="account-row">${mute}<button class="account-chip claim-chip" id="account">✍️ Claim your name</button></div>`;
   return `<div class="account-row">${mute}<button class="account-chip" id="account" aria-label="${name ? `${esc(name)}: your name, title and profile` : 'Sign in'}">👤 ${name ? styledName(name, myNameStyle()) : 'Sign in'}${name && title ? ` <small class="${titleFxClass(meta.title)}">${esc(title)}</small>` : ''}</button></div>`;
@@ -5874,6 +5876,11 @@ void initSocial(save, () => {
   }),
 ).catch(() => undefined);
 showTitle();
+// The title is up: show the page once its fonts are in (at most a moment's wait), so nothing
+// jumps as they swap in. index.html kept it all hidden until now.
+void Promise.race([document.fonts.ready, new Promise((r) => window.setTimeout(r, 1200))]).then(() =>
+  requestAnimationFrame(() => document.documentElement.classList.remove('booting')),
+);
 // On CrazyGames: their SDK, told the game has loaded, and their mute setting obeyed.
 void initPortal((on) => setMuted(on)).then(portalLoaded);
 const visiting = hallFromLink();

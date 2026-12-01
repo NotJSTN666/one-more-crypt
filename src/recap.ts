@@ -27,8 +27,9 @@ let latest: Promise<Recap | null> | null = null;
 
 /** The newest recap, fetched once per visit (null when there is none, or offline). */
 export function loadRecap(): Promise<Recap | null> {
-  latest ??= fetch('./recap/latest.json', { cache: 'no-store' })
-    .then((r) => (r.ok ? (r.json() as Promise<Recap>) : null))
+  // (index.html starts the request before the game loads)
+  const early = (window as unknown as { __recap?: Promise<Recap | null> }).__recap;
+  latest ??= (early ?? fetch('./recap/latest.json', { cache: 'no-store' }).then((r) => (r.ok ? (r.json() as Promise<Recap>) : null)))
     .then((r) => (r && r.daily && r.video ? r : null))
     .catch(() => null);
   return latest;
