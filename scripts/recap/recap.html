@@ -521,9 +521,14 @@
         }
       }
 
-      // ---------- the faithful: the longest Daily streaks, a candle a day ----------
-      const faithful = D.streaks.slice(0, 5).map(([name, days, fit], i) => ({ name, days, fit, x: 540 + (i - 2) * (WIDE ? 340 : 216) }));
-      const LIGHT = (i, j) => 0.45 + i * 0.4 + j * 0.06;
+      // ---------- the faithful: the longest Daily streaks, in candles ----------
+      // A tall candle for each full week, a small one for each day after it (46 days: six tall,
+      // four small), four to a row, so a long streak still fits under its hero.
+      const faithful = D.streaks.slice(0, 5).map(([name, days, fit], i) => {
+        const items = [...Array(Math.min(16, Math.floor(days / 7))).fill(7), ...Array(Math.min(6, days % 7)).fill(1)].slice(0, 20);
+        return { name, days, fit, items, x: 540 + (i - 2) * (WIDE ? 340 : 216) };
+      });
+      const LIGHT = (i, j) => 0.45 + i * 0.4 + j * 0.07;
       function faithfulScene(tt, t) {
         words('The Faithful', MID, 400, 140, { alpha: rise(tt, 0.05), color: '#ffffff', glow: 'rgba(255,150,60,0.35)' });
         small('LONGEST DAILY STREAKS', 480, 30, '#9a8fa8', rise(tt, 0.2));
@@ -531,21 +536,23 @@
         ctx.fillStyle = '#120c16';
         ctx.fillRect(-2000, 1040, 5000, 6);
         faithful.forEach((p, i) => {
-          const lit = Array.from({ length: p.days }, (_, j) => tt >= LIGHT(i, j));
-          const n = lit.filter(Boolean).length;
-          const warm = n / Math.max(1, p.days);
+          const lit = p.items.map((_, j) => tt >= LIGHT(i, j));
+          // the count climbs as the candles catch, landing on the full streak
+          const shown = lit.every(Boolean) ? p.days : p.items.reduce((sum, d, j) => sum + (lit[j] ? d : 0), 0);
+          const warm = lit.filter(Boolean).length / Math.max(1, p.items.length);
           glow(p.x, 960, 200, 'rgba(255,160,80,A)', 0.08 + 0.3 * warm);
-          heroAt(p.fit, p.x - 98, 836, 196, t, { alpha: 0.35 + 0.65 * Math.min(1, n / 2) });
-          // the candles, two rows
-          for (let j = 0; j < p.days; j++) {
-            const row = j < 4 ? 0 : 1, inRow = row ? p.days - 4 : Math.min(4, p.days), k = row ? j - 4 : j;
-            const cx = p.x - (inRow - 1) * 22 + k * 44, cy = 1300 + row * 104;
-            candle(cx, cy, 7, t, lit[j], clamp((tt - LIGHT(i, j)) / 0.15));
-          }
+          heroAt(p.fit, p.x - 98, 836, 196, t, { alpha: 0.35 + 0.65 * Math.min(1, lit.filter(Boolean).length / 2) });
+          p.items.forEach((d, j) => {
+            const row = Math.floor(j / 4), inRow = Math.min(4, p.items.length - row * 4), k = j % 4;
+            const cx = p.x - (inRow - 1) * 23 + k * 46, cy = 1290 + row * (d === 7 ? 118 : 100);
+            candle(cx, cy, d === 7 ? 8 : 5, t, lit[j], clamp((tt - LIGHT(i, j)) / 0.15));
+          });
           const a = rise(tt, LIGHT(i, 0));
           words(p.name, p.x, 1110, 34, { font: 'Pixelify Sans', weight: '600', color: '#ffffff', alpha: a, max: 205 });
-          words(`${n} ${p.days === 1 ? 'DAY' : 'DAYS'}`, p.x, 1158, 26, { font: 'Silkscreen', color: '#f2c14e', alpha: a, spacing: 4 });
+          words(`${shown} ${p.days === 1 ? 'DAY' : 'DAYS'}`, p.x, 1158, 26, { font: 'Silkscreen', color: '#f2c14e', alpha: a, spacing: 4 });
         });
+        // what the candles mean, once they're lit
+        small('TALL CANDLE: A WEEK · SMALL: A DAY', 1700, 22, '#6f6680', rise(tt, 1.6));
       }
 
       // ---------- the end ----------
