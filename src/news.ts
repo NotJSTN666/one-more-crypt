@@ -26,12 +26,13 @@ export const NEWS: NewsDay[] = [
     date: '2026-12-01',
     title: "Yesterday's results, as a film",
     notes: [
-      "🎬 New near the top of the title: Yesterday's results. Watch the day before's Daily as a short film: everyone walking into the crypt in their own look, where each of you fell, the deepest five and the longest streaks. A new one every night when the crypt resets.",
+      "🎬 New near the top of the title: Yesterday's results. Watch the day before's Daily as a short film: everyone walking into the crypt in their own look, where each of you fell, the deepest five and the longest streaks. A new one every night when the crypt resets, upright on a phone and widescreen on a computer.",
       '🔒 The box for the code in your save-progress email now takes the whole code, however many digits it has. Thanks for the report!',
     ],
     fixes: [
-      'Players with lots of progress had stopped saving it to their account, so another device (or a cleared browser) would have brought back an older save. It saves again: just open the game once and it catches up.',
-      "A finished Daily could miss the leaderboard if the upload hit a snag (a sign-in that needed refreshing, say). It now waits and tries again when you're back online or open the game, while that Daily can still be posted.",
+      '💾 Players with lots of progress had stopped saving it to their account, so another device (or a cleared browser) would have brought back an older save. It saves again: just open the game once and it catches up.',
+      "📤 A finished Daily could miss the leaderboard if the upload hit a snag (a sign-in that needed refreshing, say). It now waits and tries again when you're back online or open the game, while that Daily can still be posted.",
+      '✨ Opening the game no longer flashes the run screen or makes the title jump as it loads: it appears whole, in one go.',
     ],
   },
   {
