@@ -8,3 +8,4 @@ dist-cards
 dist-itch
 dist-crazygames
 public/recap/
+__pycache__/
