@@ -781,7 +781,7 @@ function act(dx: number, dy: number) {
 }
 
 // Development only: the running game, for browser checks (never in the built site).
-if (import.meta.env.DEV) (window as unknown as { __game?: () => Game }).__game = () => game;
+if (import.meta.env.DEV) Object.assign(window as unknown as object, { __game: () => game, __renderer: () => renderer });
 
 // ---------- walking to the stairs ----------
 // Once a floor is clear, tapping the open stairs (or pressing Enter) walks the hero there, a
@@ -900,7 +900,7 @@ function playSounds(events: GameEvent[]) {
   const has = (t: GameEvent['t']) => events.some((e) => e.t === t);
   if (has('death')) return sfx.death();
   if (events.some((e) => e.t === 'hit' && e.crit)) sfx.crit();
-  else if (has('kill')) sfx.kill();
+  else if (has('kill')) sfx.kill(renderer.chain);
   else if (has('hit')) sfx.hit();
   if (has('bolt')) sfx.zap();
   if (has('toll') || has('ring')) sfx.toll();

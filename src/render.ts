@@ -112,6 +112,9 @@ export class Renderer {
   /** How long each foe holds its attack pose. */
   private strikes = new Map<number, number>();
   private floaters: Floater[] = [];
+  /** Kills in a row: each within two turns of the one before. Read by the kill sound. */
+  chain = 0;
+  private chainTurn = -99;
   private particles: Particle[] = [];
   private slashes: Slash[] = [];
   private impacts: Impact[] = [];
@@ -210,6 +213,8 @@ export class Renderer {
     this.dying = null;
     this.enter = 0;
     this.floaters = [];
+    this.chain = 0;
+    this.chainTurn = -99;
     this.bannerQueue = [];
     this.particles = [];
     this.lines = [];
@@ -338,6 +343,16 @@ export class Renderer {
           this.dieFx(ev.kind, d, this.facing.get(ev.id) ?? 1, isBoss(ev));
           this.burstParticles(ev.x, ev.y, ev.ally ? '#7ee081' : ev.kind === 'wraith' ? '#9fe8ff' : '#e8dcc4', 6);
           if (!ev.ally && !this.quiet) this.finish(ev.x, ev.y, isBoss(ev));
+          // Combos: kills close together build a chain, shown over the hero from the second.
+          if (!ev.ally && !this.quiet) {
+            this.chain = g.turns - this.chainTurn <= 2 ? this.chain + 1 : 1;
+            this.chainTurn = g.turns;
+            if (this.chain >= 2) {
+              const hue = ['#f2c14e', '#ffb04a', '#ff8a3c', '#ff5d4a', '#ff4dd2', '#b07cff'][Math.min(this.chain - 2, 5)];
+              this.say(this.floater(g.player.x, g.player.y - 0.55, `x${this.chain}`, hue, 0.9 + Math.min(this.chain, 6) * 0.08));
+              if (this.chain >= 4) this.critFlash = Math.max(this.critFlash, 0.25);
+            }
+          }
           // Every kill lands with a blink of stillness; a boss gets a long one.
           if (!ev.ally && !this.quiet) this.hitStop = Math.max(this.hitStop, 0.045);
           if (isBoss(ev)) {
@@ -2472,8 +2487,9 @@ export class Renderer {
       const p = f.t / f.life;
       // Numbers pop in big and settle; crits ("4!") stay larger.
       // Damage and healing read first: numbers are drawn larger than words.
-      const big = f.text.endsWith('!');
-      const num = /^[+-]?\d+!?$/.test(f.text);
+      // (a combo, "x3", pops as big as a crit)
+      const big = f.text.endsWith('!') || /^x\d+$/.test(f.text);
+      const num = /^([+-]?\d+!?|x\d+)$/.test(f.text);
       const pop = f.t < 0.1 ? 1 + (1 - f.t / 0.1) * 0.7 : 1;
       const size = Math.round((num ? (big ? 13 : 11) : big ? 10 : 8) * pop);
       ctx.font = `${size}px Silkscreen, monospace`;

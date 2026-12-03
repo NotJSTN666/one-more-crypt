@@ -28,6 +28,8 @@ export const NEWS: NewsDay[] = [
     notes: [
       '👣 Once a floor is clear, tap the stairs (or press Enter) and your hero walks there on their own, the safe way round. Touch anything to stop.',
       '⚡ The relic screen opens and settles faster, so picking your next relic keeps the run moving.',
+      '💥 Combos: kill foes close together and a growing x2, x3, x4 pops over your hero, with a kill sound that climbs higher the longer the chain.',
+      '🔊 Hits, steps and kills now sound a little different each time, so a long run never gets samey.',
     ],
     go: ['daily', 'endless'],
   },

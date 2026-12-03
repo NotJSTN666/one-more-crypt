@@ -38,8 +38,27 @@ export function unlockAudio() {
   startMusic();
 }
 
+/** Pitch for the sounds being made right now (see `varied`): 1 is as written. */
+let pitch = 1;
+
+/**
+ * Play a sound a touch higher or lower each time (by up to `spread`, 0.06 = 6%), times `shift`,
+ * so the hundredth hit of a run doesn't sound exactly like the first.
+ */
+function varied(spread: number, play: () => void, shift = 1) {
+  const was = pitch;
+  pitch = shift * (1 + (Math.random() * 2 - 1) * spread);
+  try {
+    play();
+  } finally {
+    pitch = was;
+  }
+}
+
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, delay = 0) {
   if (!ctx || muted) return;
+  freq *= pitch;
+  if (slideTo) slideTo *= pitch;
   const t0 = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -63,7 +82,7 @@ function noise(dur: number, vol: number, filterFreq: number) {
   src.buffer = buffer;
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.value = filterFreq;
+  filter.frequency.value = filterFreq * pitch;
   const gain = ctx.createGain();
   gain.gain.value = vol;
   src.connect(filter).connect(gain).connect(ctx.destination);
@@ -203,23 +222,34 @@ export function ultSound(hero: string) {
 }
 
 export const sfx = {
-  step: () => tone(90, 0.05, 'triangle', 0.08),
-  hit: () => {
-    noise(0.08, 0.25, 2200);
-    tone(180, 0.08, 'square', 0.06, 90);
-  },
-  crit: () => {
-    noise(0.12, 0.35, 4000);
-    tone(520, 0.15, 'square', 0.08, 120);
-  },
-  kill: () => {
-    noise(0.15, 0.2, 900);
-    tone(300, 0.2, 'sawtooth', 0.06, 60);
-  },
-  hurt: () => {
-    tone(160, 0.25, 'square', 0.12, 50);
-    noise(0.1, 0.2, 600);
-  },
+  step: () => varied(0.08, () => tone(90, 0.05, 'triangle', 0.08)),
+  hit: () =>
+    varied(0.07, () => {
+      noise(0.08, 0.25, 2200);
+      tone(180, 0.08, 'square', 0.06, 90);
+    }),
+  crit: () =>
+    varied(0.05, () => {
+      noise(0.12, 0.35, 4000);
+      tone(520, 0.15, 'square', 0.08, 120);
+    }),
+  /** `chain`: kills in a row (see Renderer.chain); each one rings a semitone higher, up to a fifth. */
+  kill: (chain = 0) =>
+    varied(
+      0.04,
+      () => {
+        noise(0.15, 0.2, 900);
+        tone(300, 0.2, 'sawtooth', 0.06, 60);
+        // a bright ping on top once it's a combo
+        if (chain >= 2) tone(660, 0.12, 'triangle', 0.05, 990, 0.03);
+      },
+      2 ** (Math.min(Math.max(chain - 1, 0), 7) / 12),
+    ),
+  hurt: () =>
+    varied(0.05, () => {
+      tone(160, 0.25, 'square', 0.12, 50);
+      noise(0.1, 0.2, 600);
+    }),
   heal: () => {
     tone(523, 0.1, 'triangle', 0.08);
     tone(784, 0.15, 'triangle', 0.08, undefined, 0.08);
@@ -228,7 +258,7 @@ export const sfx = {
     noise(0.1, 0.15, 6000);
     tone(1200, 0.1, 'sawtooth', 0.04, 300);
   },
-  shot: () => noise(0.06, 0.12, 3000),
+  shot: () => varied(0.1, () => noise(0.06, 0.12, 3000)),
   stairs: () => {
     [392, 494, 587, 784].forEach((f, i) => tone(f, 0.25, 'triangle', 0.07, undefined, i * 0.07));
   },
@@ -247,7 +277,7 @@ export const sfx = {
     tone(220, 1.2, 'sawtooth', 0.1, 40);
     noise(0.6, 0.2, 400);
   },
-  bump: () => tone(70, 0.06, 'square', 0.05),
+  bump: () => varied(0.06, () => tone(70, 0.06, 'square', 0.05)),
   toll: () => {
     tone(98, 1.6, 'sine', 0.16);
     tone(196, 1.2, 'triangle', 0.06);
