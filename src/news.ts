@@ -31,6 +31,7 @@ export const NEWS: NewsDay[] = [
       '💥 Combos: kill foes close together and a growing x2, x3, x4 pops over your hero, with a kill sound that climbs higher the longer the chain.',
       '🔊 Hits, steps and kills now sound a little different each time, so a long run never gets samey.',
       "🪦 The title has a new look: the heroes now fight in a moonlit graveyard, in front of the crypt's door, and on a computer the whole graveyard stands around the menu.",
+      '🧯 Big chain-reaction turns are easier to follow: fewer sparks and rings, one damage number per foe, one combo count, and a short note on the board says what went off ("🔥 Fire hit 6 · 🪤 Spikes hit 3 · ☠️ 7 slain").',
     ],
     go: ['daily', 'endless'],
   },

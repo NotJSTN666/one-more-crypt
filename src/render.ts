@@ -16,6 +16,7 @@ import { boardBack, gradeGround, theme, themedDark, themedLight, type ThemeWeath
 import { hasBoardArt, paintBoard } from './theme-art';
 import { COL_H, COL_W, SHAFT, depthAt, depthY, paintColumn } from './depth';
 import { calmMotion } from './ui';
+import { BUSY, busyScore } from './turn-note';
 
 export const TILE = 16;
 /** Blend two #rrggbb colours: 0 gives a, 1 gives b. */
@@ -149,6 +150,11 @@ export class Renderer {
   /** Banners waiting their turn, so two at once (a key's two boons) are both read. */
   private bannerQueue: { text: string; color: string; t: number }[] = [];
   private shake = 0;
+  /**
+   * How much of each effect this turn gets: 1 normally, less on a busy turn (a chain reaction of fire,
+   * spikes and bursting corpses), so the board stays readable. See turn-note.ts.
+   */
+  private fx = 1;
   /** Player settings: screen shake on or off, and the high-contrast board. */
   shakeOn = true;
   contrast = false;
@@ -242,6 +248,19 @@ export class Renderer {
     const claimed: RelicId[] = [];
     // Pickups the Grave Magnet pulled this turn pop when they land, not where they lay.
     let pulled = false;
+    // A busy turn: fewer sparks, one damage number per foe (the hits summed), no repeat flashes.
+    const score = this.quiet ? 0 : busyScore(events);
+    const busy = score >= BUSY;
+    this.fx = busy ? Math.max(0.3, BUSY / score) : 1;
+    const sums = new Map<number, { amount: number; crit: boolean }>();
+    if (busy) for (const ev of events) if (ev.t === 'hit') {
+      const s = sums.get(ev.id) ?? { amount: 0, crit: false };
+      s.amount += ev.amount;
+      s.crit ||= Boolean(ev.crit);
+      sums.set(ev.id, s);
+    }
+    let kills = 0;
+    let chainNote: Floater | null = null;
     for (const ev of events) {
       switch (ev.t) {
         case 'floor':
@@ -313,13 +332,15 @@ export class Renderer {
             const ang = Math.atan2(ev.y - g.player.y, ev.x - g.player.x);
             this.slashes.push({ x: ev.x, y: ev.y, ang, t: 0, crit: Boolean(ev.crit) });
           }
-          this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: ev.crit ? 0.32 : 0.2, color: ev.crit ? '#f2c14e' : colors[ev.kind] ?? '#ffffff', r: ev.crit ? 13 : 8 });
+          // (on a busy turn, only your own blows and crits get a ring)
+          if (!busy || ev.crit || ev.kind === 'melee' || ev.kind === 'pierce')
+            this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: ev.crit ? 0.32 : 0.2, color: ev.crit ? '#f2c14e' : colors[ev.kind] ?? '#ffffff', r: ev.crit ? 13 : 8 });
           if (ev.kind === 'thorns') this.thornsAt(g.player, ev);
           if (ev.kind === 'mask') {
             // a puff of plague rolls off the hero onto the foe
             const dx = ev.x - g.player.x;
             const dy = ev.y - g.player.y;
-            for (let i = 0; i < 7; i++) {
+            for (let i = 0; i < Math.ceil(7 * this.fx); i++) {
               this.particles.push({
                 x: g.player.x * TILE + TILE / 2 + dx * 4, y: g.player.y * TILE + TILE / 2 + dy * 4,
                 vx: dx * (40 + Math.random() * 25) + (Math.random() - 0.5) * 14, vy: dy * (40 + Math.random() * 25) + (Math.random() - 0.5) * 14 - 4,
@@ -327,12 +348,17 @@ export class Renderer {
               });
             }
           }
-          const f = this.floater(ev.x, ev.y, `${ev.amount}${ev.crit ? '!' : ''}`, ev.crit ? '#f2c14e' : colors[ev.kind], 0.8);
-          this.say(f);
+          // A busy turn shows each foe's hits as one number, at the first of them.
+          const sum = sums.get(ev.id);
+          if (sum) sums.delete(ev.id);
+          if (!busy || sum) {
+            const n = sum ?? { amount: ev.amount, crit: Boolean(ev.crit) };
+            this.say(this.floater(ev.x, ev.y, `${n.amount}${n.crit ? '!' : ''}`, n.crit ? '#f2c14e' : colors[ev.kind], 0.8));
+          }
           if (ev.crit) {
-            this.shake = Math.max(this.shake, 4);
+            this.shake = Math.max(this.shake, busy ? 3 : 4);
             this.hitStop = Math.max(this.hitStop, 0.08);
-            this.critFlash = Math.max(this.critFlash, 0.5);
+            this.critFlash = Math.max(this.critFlash, busy ? 0.3 : 0.5);
           }
           this.burstParticles(ev.x, ev.y, ev.kind === 'burn' ? '#ff8a2a' : '#d23a46', 4);
           break;
@@ -349,8 +375,11 @@ export class Renderer {
             this.chainTurn = g.turns;
             if (this.chain >= 2) {
               const hue = ['#f2c14e', '#ffb04a', '#ff8a3c', '#ff5d4a', '#ff4dd2', '#b07cff'][Math.min(this.chain - 2, 5)];
-              this.say(this.floater(g.player.x, g.player.y - 0.55, `x${this.chain}`, hue, 0.9 + Math.min(this.chain, 6) * 0.08));
-              if (this.chain >= 4) this.critFlash = Math.max(this.critFlash, 0.25);
+              const f = this.floater(g.player.x, g.player.y - 0.55, `x${this.chain}`, hue, 0.9 + Math.min(this.chain, 6) * 0.08);
+              // A busy turn shows only where the chain ends, not every step up to it.
+              if (busy) chainNote = f;
+              else this.say(f);
+              if (this.chain >= 4 && !busy) this.critFlash = Math.max(this.critFlash, 0.25);
             }
           }
           // Every kill lands with a blink of stillness; a boss gets a long one.
@@ -359,12 +388,12 @@ export class Renderer {
             this.hitStop = Math.max(this.hitStop, 0.18);
             this.critFlash = Math.max(this.critFlash, 0.8);
           }
-          // The foe's soul rises out of it, and a ring of force rolls outward.
-          this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: 0.35, color: ev.elite ? ELITES[ev.elite].color : '#e8dcc4', r: isBoss(ev) ? 26 : 14 });
+          // The foe's soul rises out of it, and a ring of force rolls outward (the first few, on a busy turn).
+          if (!busy || ++kills <= 3 || isBoss(ev)) this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: 0.35, color: ev.elite ? ELITES[ev.elite].color : '#e8dcc4', r: isBoss(ev) ? 26 : 14 });
           if (!ev.ally && !this.quiet) {
             const sx = ev.x * TILE + TILE / 2;
             const sy = ev.y * TILE + TILE / 2;
-            for (let i = 0; i < (isBoss(ev) ? 10 : 4); i++) {
+            for (let i = 0; i < (isBoss(ev) ? 10 : Math.ceil(4 * this.fx)); i++) {
               this.particles.push({ x: sx + (Math.random() - 0.5) * 6, y: sy - 2, vx: (Math.random() - 0.5) * 6, vy: -14 - Math.random() * 10, color: Math.random() < 0.5 ? '#9fe8ff' : '#e8fbff', t: 0, life: 0.8 + Math.random() * 0.5, size: 1, grav: -0.15 });
             }
           }
@@ -587,6 +616,8 @@ export class Renderer {
           break;
       }
     }
+    if (chainNote) this.say(chainNote);
+    this.fx = 1;
     // Handled last: claiming a relic also starts a new floor, which clears effects.
     claimed.forEach((id, i) => this.transform(id, i));
   }
@@ -824,6 +855,7 @@ export class Renderer {
     if (style === 'dissolve') {
       // the spirit lifts off pixel by pixel, top rows first, and thins to nothing
       for (const p of spritePixels(kind)) {
+        if (this.fx < 1 && Math.random() > Math.max(0.5, this.fx)) continue;
         const px = x + (face < 0 ? SPRITE_SIZE - 1 - p.x : p.x);
         this.particles.push({ x: px, y: y + p.y, vx: (Math.random() - 0.5) * 5, vy: -10 - Math.random() * 10 - (SPRITE_SIZE - p.y) * 0.8, color: Math.random() < 0.35 ? '#e8fbff' : p.c, t: -p.y * 0.012, life: 0.9 + Math.random() * 0.5, size: 1, grav: -0.12 });
       }
@@ -934,6 +966,8 @@ export class Renderer {
     const cx = x0 + SPRITE_SIZE / 2;
     const cy = y0 + SPRITE_SIZE / 2;
     for (const p of px) {
+      // (a busy turn breaks foes into fewer pieces)
+      if (this.fx < 1 && Math.random() > Math.max(0.5, this.fx)) continue;
       const x = x0 + (face < 0 ? SPRITE_SIZE - 1 - p.x : p.x);
       const y = y0 + p.y;
       const dx = x - cx + (Math.random() - 0.5) * 2;
@@ -966,6 +1000,7 @@ export class Renderer {
     const cy = ty * TILE + TILE / 2;
     // The background ghosts throw a third as many sparks.
     if (this.quiet) n = Math.ceil(n / 3);
+    else n = Math.ceil(n * this.fx);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = (20 + Math.random() * 40) * speed;
@@ -1423,7 +1458,7 @@ export class Renderer {
     if (!this.finisher) return;
     const cx = tx * TILE + TILE / 2;
     const cy = ty * TILE + TILE / 2;
-    const many = boss ? 2.2 : 1;
+    const many = boss ? 2.2 : this.fx;
     const add = (n: number, make: (i: number) => Particle) => {
       for (let i = 0; i < Math.round(n * many); i++) this.particles.push(make(i));
     };

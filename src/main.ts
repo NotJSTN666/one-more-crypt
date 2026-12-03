@@ -51,6 +51,7 @@ import { flameView, runStreakFlame } from './streak-flame';
 import { playScene } from './cutscenes';
 import { loadRecap, recapCut, recapFresh, type Recap } from './recap';
 import { paintGraveyardStrip, startTitleBackdrop, stripTorches } from './graveyard';
+import { turnNote } from './turn-note';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
 import { showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
@@ -836,6 +837,7 @@ function processEvents() {
   // A death tints the whole page its own colour (see body[data-dying] in the stylesheet).
   if (events.some((e) => e.t === 'death')) document.body.dataset.dying = renderer.dyingKind();
   noteTurn(events);
+  showTurnNote(events);
   playSounds(events);
   if (tutorial) return tutorialEvents(events);
   if (events.some((e) => e.t === 'floor')) {
@@ -895,6 +897,32 @@ function processEvents() {
     return;
   }
   saveRun();
+}
+
+/** On a busy turn, one line along the bottom of the board says what went off (see turn-note.ts). */
+let turnNoteTimer = 0;
+function showTurnNote(events: GameEvent[]) {
+  const text = tutorial ? null : turnNote(events);
+  if (!text) return;
+  const el = $('turn-note');
+  // Each part stays whole, so a narrow screen only wraps between them.
+  el.replaceChildren(
+    ...text.split(' · ').flatMap((part, i) => {
+      const span = document.createElement('span');
+      span.textContent = part;
+      return i ? [' · ', span] : [span];
+    }),
+  );
+  // Keep the hero in view: the note sits at whichever edge of the board they aren't near.
+  el.classList.toggle('top', game.player.y >= 4);
+  el.hidden = false;
+  void el.offsetWidth;
+  el.classList.add('on');
+  window.clearTimeout(turnNoteTimer);
+  turnNoteTimer = window.setTimeout(() => {
+    el.classList.remove('on');
+    turnNoteTimer = window.setTimeout(() => (el.hidden = true), 250);
+  }, 2200);
 }
 
 function playSounds(events: GameEvent[]) {
