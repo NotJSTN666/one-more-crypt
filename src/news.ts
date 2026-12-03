@@ -23,6 +23,15 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-03',
+    title: 'Quicker between floors',
+    notes: [
+      '👣 Once a floor is clear, tap the stairs (or press Enter) and your hero walks there on their own, the safe way round. Touch anything to stop.',
+      '⚡ The relic screen opens and settles faster, so picking your next relic keeps the run moving.',
+    ],
+    go: ['daily', 'endless'],
+  },
+  {
     date: '2026-12-01',
     title: "Yesterday's results, as a film",
     notes: [

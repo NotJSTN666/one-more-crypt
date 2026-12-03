@@ -1538,6 +1538,43 @@ export class Game {
   }
 
   /** Endless only: whether the relics on offer can be swapped for a fresh set. */
+  /**
+   * The safest shortest walk from the hero to the open stairs, as steps, or null when there is
+   * none (or the floor still has foes). It keeps off walls, spikes, water and lava, other units
+   * and an unused shrine or chest, so the walk itself changes nothing but where the hero stands.
+   * Only reads the floor: the walk is made of ordinary moves, which the run log records as usual.
+   */
+  pathToStairs(): Pos[] | null {
+    if (this.phase !== 'play' || !this.stairsOpen || this.alive.length) return null;
+    const goal = this.stairs.y * W + this.stairs.x;
+    const start = this.player.y * W + this.player.x;
+    if (start === goal) return null;
+    const from = new Map<number, number>([[start, -1]]);
+    const queue = [start];
+    while (queue.length) {
+      const at = queue.shift()!;
+      if (at === goal) break;
+      const x = at % W, y = Math.floor(at / W);
+      for (const d of DIRS) {
+        const nx = x + d.x, ny = y + d.y, k = ny * W + nx;
+        if (!this.inBounds(nx, ny) || from.has(k)) continue;
+        if (k !== goal) {
+          if (this.isWall(nx, ny) || this.isSpike(nx, ny) || this.isWater(nx, ny) || this.isLava(nx, ny) || this.unitAt(nx, ny)) continue;
+          if (this.feature && !this.feature.used && this.feature.x === nx && this.feature.y === ny) continue;
+        }
+        from.set(k, at);
+        queue.push(k);
+      }
+    }
+    if (!from.has(goal)) return null;
+    const steps: Pos[] = [];
+    for (let k = goal; from.get(k)! >= 0; k = from.get(k)!) {
+      const prev = from.get(k)!;
+      steps.unshift({ x: (k % W) - (prev % W), y: Math.floor(k / W) - Math.floor(prev / W) });
+    }
+    return steps;
+  }
+
   canReroll(): boolean {
     return this.mode === 'endless' && this.phase === 'choose' && Boolean(this.offer?.relics.length);
   }

@@ -433,3 +433,40 @@ describe('Endless-only forbidden relics', () => {
     expect(g.floor).toBe(2);
   });
 });
+
+describe('the walk to the stairs', () => {
+  /** A fresh daily-style game on floor 1, cleared, with its stairs open. */
+  function cleared(seed: number) {
+    const g = new Game('endless', seed, 0, { hero: 'knight', pool: basePool() } as never);
+    for (const e of g.alive) e.dead = true;
+    (g as unknown as { checkCleared(): void }).checkCleared();
+    return g;
+  }
+
+  it('is only offered on a clear floor with open stairs', () => {
+    const g = new Game('endless', 5, 0, { hero: 'knight', pool: basePool() } as never);
+    expect(g.alive.length).toBeGreaterThan(0);
+    expect(g.pathToStairs()).toBeNull();
+  });
+
+  it('walks a cleared floor down the stairs, never onto a hazard', () => {
+    let walked = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = cleared(seed);
+      if (!g.stairsOpen) continue;
+      walked++;
+      const floor = g.floor;
+      let path = g.pathToStairs();
+      for (let i = 0; path && i < 40; i++, path = g.pathToStairs()) {
+        const { x, y } = { x: g.player.x + path[0].x, y: g.player.y + path[0].y };
+        const onStairs = x === g.stairs.x && y === g.stairs.y;
+        if (!onStairs) expect(g.isSpike(x, y) || g.isLava(x, y) || g.isWater(x, y) || g.isWall(x, y)).toBe(false);
+        expect(g.act(path[0].x, path[0].y)).toBe(true);
+        if (g.floor !== floor || g.phase !== 'play') break;
+      }
+      // The walk ends by taking the stairs: on to the relic choice (or the next floor).
+      expect(g.phase === 'choose' || g.floor > floor).toBe(true);
+    }
+    expect(walked).toBeGreaterThan(50);
+  });
+});

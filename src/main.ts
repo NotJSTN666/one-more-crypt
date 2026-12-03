@@ -780,6 +780,42 @@ function act(dx: number, dy: number) {
   }
 }
 
+// Development only: the running game, for browser checks (never in the built site).
+if (import.meta.env.DEV) (window as unknown as { __game?: () => Game }).__game = () => game;
+
+// ---------- walking to the stairs ----------
+// Once a floor is clear, tapping the open stairs (or pressing Enter) walks the hero there, a
+// step at a time, by the safest shortest way (Game.pathToStairs). Each step is an ordinary
+// move, so the run records and replays as usual. Any touch or key stops it, and so does
+// anything that changes the picture: a foe appearing, losing health, a screen opening.
+const WALK_STEP_MS = 110;
+let walk: { timer: number; hp: number; floor: number } | null = null;
+
+function stopWalk() {
+  if (!walk) return;
+  window.clearTimeout(walk.timer);
+  walk = null;
+}
+
+/** Starts the walk to the stairs; false when there's no clear floor or no safe way there. */
+function walkToStairs(): boolean {
+  if (!game || game.phase !== 'play' || !overlay.hidden || tutorial || raceHalt || !game.pathToStairs()) return false;
+  stopWalk();
+  walk = { timer: 0, hp: game.player.hp, floor: game.floor };
+  const step = () => {
+    if (!walk) return;
+    const path = game.phase === 'play' && overlay.hidden && game.floor === walk.floor && game.player.hp >= walk.hp ? game.pathToStairs() : null;
+    if (!path || renderer.cutting || fusionPlaying) return stopWalk();
+    walk.hp = Math.max(walk.hp, game.player.hp);
+    act(path[0].x, path[0].y);
+    // (the last step lands on the stairs: the floor ends and the walk with it)
+    if (walk && game.floor === walk.floor) walk.timer = window.setTimeout(step, WALK_STEP_MS);
+    else stopWalk();
+  };
+  step();
+  return true;
+}
+
 /** Walking into a wall doesn't pass the turn. The first few times, say how to wait. */
 function waitHint() {
   let shown = 0;
@@ -843,7 +879,7 @@ function processEvents() {
   // Let anything the Grave Magnet is pulling land before an offer covers the board.
   if (game.phase === 'choose') {
     window.clearTimeout(overlayTimer);
-    overlayTimer = window.setTimeout(showChoice, 280 + renderer.pullingMs());
+    overlayTimer = window.setTimeout(showChoice, 150 + renderer.pullingMs());
   } else if (game.phase === 'event') {
     window.clearTimeout(overlayTimer);
     overlayTimer = window.setTimeout(showEvent, 250 + renderer.pullingMs());
@@ -908,6 +944,12 @@ window.addEventListener('keydown', (e) => {
     else menuKey(e);
     return;
   }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!e.repeat) walkToStairs();
+    return;
+  }
+  stopWalk();
   if (e.key === 'b' || e.key === 'B') return toggleBow();
   const dir = KEYS[e.key];
   if (!dir) {
@@ -1029,6 +1071,7 @@ function quickRestart() {
 
 let touchStart: { x: number; y: number } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
+  stopWalk();
   touchStart = { x: e.clientX, y: e.clientY };
 });
 canvas.addEventListener('pointerup', (e) => {
@@ -1044,6 +1087,8 @@ canvas.addEventListener('pointerup', (e) => {
   // Tap: step one tile toward the tapped spot, or wait when tapping yourself.
   const tile = renderer.tileAt(e.clientX, e.clientY);
   if (!tile || !game) return;
+  // The open stairs on a clear floor: walk there (see walkToStairs).
+  if (tile.x === game.stairs.x && tile.y === game.stairs.y && walkToStairs()) return;
   const tx = tile.x - game.player.x;
   const ty = tile.y - game.player.y;
   if (tx === 0 && ty === 0) act(0, 0);
@@ -1061,6 +1106,7 @@ $('bow-pad').addEventListener('pointerdown', (e) => {
 document.querySelectorAll<HTMLButtonElement>('#dpad button[data-dir]').forEach((btn) => {
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    stopWalk();
     const [dx, dy] = btn.dataset.dir!.split(',').map(Number);
     act(dx, dy);
   });
@@ -1629,7 +1675,7 @@ function updateTip() {
   else if (game.config.reaper && game.floor >= game.reaperFloor() - 5 && game.floor < game.reaperFloor()) tip.innerHTML = `You hear footsteps behind you… <b>Death walks from floor ${game.reaperFloor()}.</b>`;
   else if (game.holdout) tip.innerHTML = `<b>Vespers, wave ${game.holdout.wave} of ${game.holdout.of}.</b> Hold out: the stairs open after the last wave.`;
   else if (game.enemies.some((e) => e.asleep && !e.dead)) tip.innerHTML = 'The monks <b>sleep</b> and the stairs are open. Don\'t end a turn beside one.';
-  else if (game.stairsOpen) tip.innerHTML = 'The seal is broken. <b>Take the stairs</b> to descend.';
+  else if (game.stairsOpen) tip.innerHTML = game.alive.length ? 'The seal is broken. <b>Take the stairs</b> to descend.' : `The seal is broken. <b>${matchMedia('(pointer: coarse)').matches ? 'Tap the stairs' : 'Click the stairs or press Enter'}</b> to walk there.`;
   else if (game.warnings.length)
     tip.innerHTML = '<b>Glowing tiles</b> will be struck next turn. Get clear!';
   else if (game.enemies.some((e) => e.aim && !e.dead))
@@ -2763,7 +2809,7 @@ function restLabel(heal: number) {
 
 /** A tap that lands in the first moments of a relic screen was meant for the board. */
 function strayTap(e: MouseEvent) {
-  return e.detail > 0 && performance.now() - choiceShownAt < 450;
+  return e.detail > 0 && performance.now() - choiceShownAt < 300;
 }
 
 // Keyboard selection on the relic screen: arrows/WASD move, Enter/Space confirm.
