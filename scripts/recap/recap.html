@@ -19,6 +19,7 @@
       import { drawAura } from '/src/aura.ts';
       import { DEPTHS } from '/src/depth.ts';
       import { dailyHero } from '/src/content.ts';
+      import { paintGraveyard } from '/src/graveyard.ts';
       await document.fonts.load('80px "Pirata One"');
       await document.fonts.load('30px Silkscreen');
       await document.fonts.load('600 30px "Pixelify Sans"');
@@ -188,85 +189,8 @@
       const XO = (LW - 270) / 2, OY = WIDE ? 70 : 0;
       const MOON = WIDE ? [505, 104] : [214, 64];
       const DOOR = { x: 135, y: 282 }; // the foot of the doorway, in the small picture
-      const gate = document.createElement('canvas');
-      gate.width = LW; gate.height = LH;
-      {
-        const g = gate.getContext('2d');
-        let s = 48 * 9301 + D.daily;
-        const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-        const px = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-        // the sky, stars and the moon
-        const sky = g.createLinearGradient(0, 0, 0, 260);
-        sky.addColorStop(0, '#07040f'); sky.addColorStop(1, '#1d1230');
-        g.fillStyle = sky; g.fillRect(0, 0, LW, 270);
-        for (let i = 0; i < 90; i++) px(rnd() * LW, rnd() * 220, 1, 1, `rgba(255,255,255,${0.2 + rnd() * 0.6})`);
-        for (let r = 30; r > 14; r -= 2) { g.fillStyle = `rgba(200,190,230,${0.025})`; g.beginPath(); g.arc(MOON[0], MOON[1], r, 0, 7); g.fill(); }
-        g.fillStyle = '#e9e3d2'; g.beginPath(); g.arc(MOON[0], MOON[1], 13, 0, 7); g.fill();
-        px(MOON[0] - 6, MOON[1] - 6, 4, 3, '#cfc6b2'); px(MOON[0] + 3, MOON[1] + 3, 3, 3, '#cfc6b2'); px(MOON[0] - 2, MOON[1] + 6, 2, 2, '#cfc6b2');
-        // far hills
-        g.fillStyle = '#140d1e';
-        g.beginPath(); g.moveTo(0, 250);
-        for (let x = 0; x <= LW; x += 6) g.lineTo(x, 236 + Math.sin(x * 0.03) * 9 + Math.sin(x * 0.11) * 3);
-        g.lineTo(LW, 280); g.lineTo(0, 280); g.fill();
-        // the ground, with snow
-        px(0, 268, LW, LH - 268, '#17111d');
-        for (let i = 0; i < (WIDE ? 1250 : 700); i++) { const y = 268 + rnd() ** 0.7 * 212; px(rnd() * LW, y, 1 + (y > 380 ? 1 : 0), 1, rnd() < 0.5 ? '#c9d0dc' : '#8e94a6'); }
-        // everything else is placed around the door, in the middle
-        g.translate(XO, 0);
-        // bare trees at the edges
-        const branch = (x, y, a, len, w) => {
-          if (len < 3) return;
-          g.strokeStyle = '#08050c'; g.lineWidth = w;
-          const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
-          g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
-          branch(x2, y2, a - 0.45 - rnd() * 0.2, len * 0.72, Math.max(1, w * 0.65));
-          branch(x2, y2, a + 0.4 + rnd() * 0.2, len * 0.68, Math.max(1, w * 0.65));
-        };
-        branch(14, 300, -1.62, 46, 5);
-        branch(258, 292, -1.52, 42, 4);
-        if (WIDE) { branch(-60, 312, -1.5, 52, 6); branch(-130, 300, -1.7, 44, 5); branch(-175, 330, -1.45, 56, 6); branch(330, 306, -1.45, 50, 6); branch(395, 296, -1.62, 40, 4); branch(440, 326, -1.55, 54, 6); }
-        // the path up to the door, cobbled
-        g.fillStyle = '#271f2e';
-        g.beginPath(); g.moveTo(DOOR.x - 22, DOOR.y); g.lineTo(DOOR.x + 22, DOOR.y); g.lineTo(DOOR.x + 105, LH); g.lineTo(DOOR.x - 105, LH); g.fill();
-        for (let y = DOOR.y + 2; y < LH; y += 3 + (y - DOOR.y) / 18) {
-          const half = 22 + (y - DOOR.y) / (LH - DOOR.y) * 83;
-          const cw = 4 + (y - DOOR.y) / 12;
-          for (let x = DOOR.x - half + ((y | 0) % 2) * cw / 2; x < DOOR.x + half - 2; x += cw) px(x, y, Math.max(1, cw - 1.5), 1, '#342a3c');
-        }
-        // the mausoleum
-        const stone = '#3b3446', dark = '#2b2533', light = '#57506a';
-        px(62, 150, 146, 122, stone);
-        for (let y = 154; y < 272; y += 6) { px(62, y, 146, 1, dark); for (let x = 62 + ((y / 6) % 2) * 6; x < 208; x += 12) px(x, y, 1, 6, dark); }
-        // roof: a pediment with snow on it
-        g.fillStyle = '#463e53';
-        g.beginPath(); g.moveTo(52, 152); g.lineTo(135, 104); g.lineTo(218, 152); g.fill();
-        px(52, 150, 166, 6, light);
-        g.fillStyle = '#e6ecf4';
-        g.beginPath(); g.moveTo(50, 151); g.lineTo(135, 101); g.lineTo(220, 151); g.lineTo(214, 151); g.lineTo(135, 106); g.lineTo(56, 151); g.fill();
-        px(50, 148, 170, 3, '#e6ecf4');
-        // a skull carved in the pediment
-        px(130, 124, 10, 8, '#6c6480'); px(132, 132, 6, 3, '#6c6480'); px(132, 127, 2, 2, '#1a1520'); px(136, 127, 2, 2, '#1a1520');
-        // columns
-        for (const cx of [70, 92, 170, 192]) { px(cx, 158, 9, 112, light); px(cx + 6, 158, 3, 112, stone); px(cx - 2, 156, 13, 4, '#6c6480'); px(cx - 2, 266, 13, 4, '#6c6480'); }
-        // the doorway: an arch into the dark, glowing faintly red deep inside
-        g.fillStyle = '#050208';
-        g.beginPath(); g.moveTo(110, 272); g.lineTo(110, 200); g.arc(135, 200, 25, Math.PI, 0); g.lineTo(160, 272); g.fill();
-        const deep = g.createRadialGradient(135, 262, 2, 135, 262, 40);
-        deep.addColorStop(0, 'rgba(190,40,40,0.55)'); deep.addColorStop(1, 'rgba(190,40,40,0)');
-        g.fillStyle = deep; g.fill();
-        g.strokeStyle = '#6c6480'; g.lineWidth = 3;
-        g.beginPath(); g.moveTo(108, 272); g.lineTo(108, 200); g.arc(135, 200, 27, Math.PI, 0); g.lineTo(162, 272); g.stroke();
-        // steps
-        px(104, 272, 62, 4, '#4a4256'); px(98, 276, 74, 4, '#3e374a'); px(92, 280, 86, 3, '#342e3f');
-        // headstones, nearer ones bigger
-        const graves = [[28, 300, 1], [232, 296, 1], [16, 340, 1.4], [248, 352, 1.5], [40, 392, 1.9], [236, 410, 2.1], [10, 450, 2.6], [258, 462, 2.7], [205, 318, 1.1], [62, 322, 1.1]];
-        if (WIDE) graves.push([-30, 292, 0.9], [-80, 312, 1.1], [-130, 300, 1], [-60, 336, 1.3], [-170, 330, 1.3], [300, 290, 0.9], [350, 310, 1.1], [400, 298, 1], [320, 334, 1.3], [430, 326, 1.3], [-20, 320, 1.1], [290, 322, 1.2], [-100, 380, 1.7], [-160, 420, 2], [-40, 430, 2.1], [330, 384, 1.7], [400, 416, 2], [300, 440, 2.2], [-120, 452, 2.4], [420, 452, 2.4]);
-        for (const [x, y, k] of graves) {
-          px(x - 4 * k, y - 9 * k, 8 * k, 9 * k, '#3a3445'); px(x - 3 * k, y - 10 * k, 6 * k, k, '#3a3445');
-          px(x - 4 * k, y - 9 * k, 2 * k, 9 * k, '#4e4760'); px(x - 0.5 * k, y - 8 * k, k, 4 * k, '#221d29'); px(x - 2 * k, y - 7 * k, 4 * k, k, '#221d29');
-          px(x - 4 * k, y - 10 * k, 8 * k, k, '#dde3ec');
-        }
-      }
+      // (painted by src/graveyard.ts, which the title screen shares)
+      const gate = paintGraveyard(LW, D.daily, MOON);
       // the order they walk in: everyone else shuffled, the deepest last
       const walkers = (() => {
         const rest = D.runs.slice(1).map(([name, floor, fit], i) => ({ name, floor, fit, k: Math.sin(i * 12.9898 + name.length) * 43758.5453 % 1 }));

@@ -24,12 +24,13 @@ export interface NewsDay {
 export const NEWS: NewsDay[] = [
   {
     date: '2026-12-03',
-    title: 'Quicker between floors',
+    title: 'Quicker floors, combos and a graveyard',
     notes: [
       '👣 Once a floor is clear, tap the stairs (or press Enter) and your hero walks there on their own, the safe way round. Touch anything to stop.',
       '⚡ The relic screen opens and settles faster, so picking your next relic keeps the run moving.',
       '💥 Combos: kill foes close together and a growing x2, x3, x4 pops over your hero, with a kill sound that climbs higher the longer the chain.',
       '🔊 Hits, steps and kills now sound a little different each time, so a long run never gets samey.',
+      "🪦 The title has a new look: the heroes now fight in a moonlit graveyard, in front of the crypt's door, and on a computer the whole graveyard stands around the menu.",
     ],
     go: ['daily', 'endless'],
   },

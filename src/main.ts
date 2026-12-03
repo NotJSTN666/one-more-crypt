@@ -50,6 +50,7 @@ import { loadSave, recordDaily, streakStats, WARD_EVERY, writeSave, type RunResu
 import { flameView, runStreakFlame } from './streak-flame';
 import { playScene } from './cutscenes';
 import { loadRecap, recapCut, recapFresh, type Recap } from './recap';
+import { paintGraveyardStrip, startTitleBackdrop, stripTorches } from './graveyard';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
 import { showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
@@ -1720,7 +1721,9 @@ function zoneTip(g: Game): string {
  * A little scene under the logo: your hero, in their own look, holding a stretch of crypt
  * while the dead shamble in from either side and are cut down, over and over.
  */
+let stripPainting: HTMLCanvasElement | null = null;
 function titleScene() {
+  const stripBackdrop = (stripPainting ??= paintGraveyardStrip());
   const c = overlay.querySelector<HTMLCanvasElement>('#title-scene');
   const ctx = c?.getContext('2d');
   const label = overlay.querySelector<HTMLElement>('#title-scene-name');
@@ -1832,6 +1835,12 @@ function titleScene() {
     }
     foes = foes.filter((f) => f.dead < 0.3);
     ctx.clearRect(0, 0, c.width, c.height);
+    // the graveyard behind them: the mausoleum, its torches, the moon (see graveyard.ts)
+    ctx.drawImage(stripBackdrop, 0, 0);
+    stripTorches(ctx, t);
+    // the fight happens on the ground in front of the door
+    ctx.save();
+    ctx.translate(0, 12);
     // Midwinter: snow lying on the ground, and flakes drifting down through the scene
     if (MIDWINTER) {
       ctx.fillStyle = 'rgba(225, 240, 252, 0.55)';
@@ -1839,7 +1848,7 @@ function titleScene() {
       ctx.fillStyle = 'rgba(240, 248, 255, 0.8)';
       for (let k = 0; k < 14; k++) {
         const fx = (k * 37 + Math.sin(t * 0.8 + k) * 4 + 132) % 132;
-        const fy = (k * 11 + t * (6 + (k % 4) * 2)) % 22;
+        const fy = ((k * 11 + t * (6 + (k % 4) * 2)) % 34) - 12;
         ctx.fillRect(Math.round(fx), Math.round(fy), 1, 1);
       }
     }
@@ -1948,6 +1957,7 @@ function titleScene() {
       ctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
     }
     bits = bits.filter((b) => b.life > 0);
+    ctx.restore();
     if (!still) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -2130,7 +2140,7 @@ function showTitle() {
     ${accountChip(streakChipHtml(today))}
     ${MIDWINTER ? '<div class="mw-garland" aria-hidden="true"><i></i></div>' : ''}
     <h1 class="logo">One More Crypt</h1>
-    <canvas class="title-scene" id="title-scene" width="132" height="22" aria-hidden="true"></canvas>
+    <canvas class="title-scene" id="title-scene" width="132" height="34" aria-hidden="true"></canvas>
     <div class="title-scene-name" id="title-scene-name" aria-hidden="true"></div>
     <p class="tagline">One crypt. One try a day. How deep can you go?</p>
     <p class="title-live" id="title-live" aria-hidden="true"><i></i><span></span></p>
@@ -5921,6 +5931,7 @@ void initSocial(save, () => {
     signIn: () => showLogin(showTitle, unclaimed() ? 'claim' : 'start'),
   }),
 ).catch(() => undefined);
+startTitleBackdrop(dailyNumber());
 showTitle();
 // The title is up: show the page once its fonts are in (at most a moment's wait), so nothing
 // jumps as they swap in. index.html kept it all hidden until now.
