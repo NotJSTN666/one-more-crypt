@@ -16,17 +16,19 @@ export interface HeroDef {
   perkDesc: string;
   /** Not sold: earned by finishing every quest of the story's Act I. */
   story?: boolean;
+  /** What playing them is like, in a few words: the reason to free them. */
+  pitch?: string;
 }
 
 export const HEROES: HeroDef[] = [
   { id: 'knight', name: 'Knight', hp: 10, cost: 0, perk: 'Second Wind', perkDesc: 'Heal a tenth of max HP (at least 1) on every new floor.' },
-  { id: 'rogue', name: 'Rogue', hp: 7, cost: 150, perk: 'Shadowstep', perkDesc: 'Every 3rd step is free: foes don\'t act (Death still does). 15% dodge.' },
-  { id: 'necro', name: 'Necromancer', hp: 8, cost: 300, perk: 'Raise Dead', perkDesc: 'Slain foes may rise as thralls that fight for you (up to 3).' },
+  { id: 'rogue', name: 'Rogue', hp: 7, cost: 150, perk: 'Shadowstep', perkDesc: 'Every 3rd step is free: foes don\'t act (Death still does). 15% dodge.', pitch: 'every third step goes unseen, and blows can miss you' },
+  { id: 'necro', name: 'Necromancer', hp: 8, cost: 300, perk: 'Raise Dead', perkDesc: 'Slain foes may rise as thralls that fight for you (up to 3).', pitch: 'the foes you slay get up and fight for you' },
   // Added after launch: new heroes go at the end so the daily rotation stays put.
-  { id: 'paladin', name: 'Paladin', hp: 9, cost: 250, perk: 'Smite', perkDesc: '+1 damage against the undead. Slaying a boss heals you fully.' },
-  { id: 'ranger', name: 'Ranger', hp: 7, cost: 350, perk: 'Longbow', perkDesc: 'Move toward a foe 2-3 tiles away in a clear line to shoot it instead.' },
-  { id: 'mage', name: 'Mage', hp: 5, cost: 400, perk: 'Glass Cannon', perkDesc: '+2 attack, and 1 more for every 4. Wait a turn to cast a Magic Missile at the nearest foe in sight, every other turn. Only 5 HP.' },
-  { id: 'barbarian', name: 'Barbarian', hp: 11, cost: 450, perk: 'Rage', perkDesc: '+1 attack for every 3 HP you are missing.' },
+  { id: 'paladin', name: 'Paladin', hp: 9, cost: 250, perk: 'Smite', perkDesc: '+1 damage against the undead. Slaying a boss heals you fully.', pitch: 'hits the undead harder, and a boss kill heals you fully' },
+  { id: 'ranger', name: 'Ranger', hp: 7, cost: 350, perk: 'Longbow', perkDesc: 'Move toward a foe 2-3 tiles away in a clear line to shoot it instead.', pitch: 'shoots foes from two or three tiles away' },
+  { id: 'mage', name: 'Mage', hp: 5, cost: 400, perk: 'Glass Cannon', perkDesc: '+2 attack, and 1 more for every 4. Wait a turn to cast a Magic Missile at the nearest foe in sight, every other turn. Only 5 HP.', pitch: 'hits hardest of all and casts Magic Missile, on just 5 HP' },
+  { id: 'barbarian', name: 'Barbarian', hp: 11, cost: 450, perk: 'Rage', perkDesc: '+1 attack for every 3 HP you are missing.', pitch: 'hits harder the more you bleed' },
   { id: 'bellringer', name: 'Bell-Ringer', hp: 8, cost: 0, perk: 'The Toll', perkDesc: 'Every 6th turn your bell rings: foes next to you take 1 damage and lose their next turn.', story: true },
 ];
 

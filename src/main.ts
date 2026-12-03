@@ -15,7 +15,7 @@ import { TRIAL_SOULS, trialProgressText, weekTrial } from './trials';
 import { ACHIEVEMENT_BY_ID, DAILY_TOTALS, ELITES, FEATURES, HERO_BY_ID, HEROES, dailyHero, hordeHero, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
 import { BOON_BY_ID, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
-import { deepestFloor, podiumCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, nextUnlock, type RunReward } from './meta';
+import { deepestFloor, podiumCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
 import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
@@ -53,6 +53,7 @@ import { loadRecap, recapCut, recapFresh, type Recap } from './recap';
 import { paintGraveyardStrip, startTitleBackdrop, stripTorches } from './graveyard';
 import { turnNote } from './turn-note';
 import { FallRecord, fellWhy, turnWords } from './death-recap';
+import { freeHeroDue, showFreeHero } from './free-hero';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
 import { showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
@@ -3349,7 +3350,14 @@ function showDeath(r: RunResult, best: boolean) {
   // A moment after the Daily's results land, one ask at most: bring a friend (every third Daily),
   // or else help test the Android app (where that makes sense).
   if (daily) noteDailyForInvite(dailyNumber());
-  if (daily && ONLINE && inviteAskDue(PORTAL, dailyNumber()) && !testerAskDue(PORTAL, save.totals.runs)) {
+  const freeHero = daily && lastReward ? freeHeroDue(nextUnlock(), HEROES.filter((h) => h.cost > 0 && heroUnlocked(h.id)).length, dailyNumber()) : null;
+  if (freeHero) {
+    // Enough Souls for a first hero, and none freed yet: that comes before any other ask.
+    const shownAt = overlayShownAt;
+    window.setTimeout(() => {
+      if (screen === 'death' && overlayShownAt === shownAt) openFreeHero(freeHero, backHere);
+    }, 1800);
+  } else if (daily && ONLINE && inviteAskDue(PORTAL, dailyNumber()) && !testerAskDue(PORTAL, save.totals.runs)) {
     const shownAt = overlayShownAt;
     window.setTimeout(() => {
       if (screen === 'death' && overlayShownAt === shownAt) openInviteAsk(r.floor, () => screen === 'death' && !overlay.hidden, dailyNumber());
@@ -3882,15 +3890,48 @@ function midwinterTrackHtml(): string {
   return `<div class="welcome-track midwinter-track"><b>${head}</b><div class="wn-slots twelve">${slots}</div><p>${line}</p></div>`;
 }
 
+/** Free your first hero, over the Daily's results (see free-hero.ts). */
+function openFreeHero(id: HeroId, back: () => void) {
+  const o = outfitFor(id);
+  showFreeHero({
+    hero: id,
+    souls: meta.souls,
+    portrait: heroPortrait(id, {}, [], 8, o.look, o.head),
+    dailyNo: dailyNumber(),
+    buy: () => buyHero(id),
+    play: () => {
+      meta.hero = id;
+      saveMeta();
+      startRun('endless');
+    },
+    done: (freed) => {
+      if (!freed || screen !== 'death') return;
+      // The results still show the Souls from before: bring them up to date.
+      document.querySelectorAll('.earned-line span').forEach((el) => (el.textContent = `💀 ${meta.souls.toLocaleString()} to spend`));
+      const hint = document.getElementById('unlock-hint');
+      if (hint) {
+        hint.outerHTML = unlockHintHtml();
+        on('#unlock-hint', () => showOssuary(back));
+      }
+    },
+    stillHere: () => screen === 'death' && !overlay.hidden,
+    sound: () => sfx.relic(),
+    calm: calmMotion(),
+  });
+}
+
 /** Under the Souls a run earned: what they can buy next in the Ossuary, a tap away. */
 function unlockHintHtml(): string {
   const next = nextUnlock();
   if (!next) return '';
-  const name = next.kind === 'hero' ? `the ${HERO_BY_ID[next.id as HeroId].name}` : RELIC_BY_ID[next.id as RelicId].name;
-  const what = next.kind === 'hero' ? 'a new hero for Endless' : 'a new relic for Endless';
+  const hero = next.kind === 'hero' ? HERO_BY_ID[next.id as HeroId] : null;
+  const name = hero ? `the ${hero.name}` : RELIC_BY_ID[next.id as RelicId].name;
+  // Say what they'd get: what the hero does, or that the relic joins what Endless can offer.
+  const what = hero ? `: ${hero.pitch ?? hero.perk}` : ', a relic your Endless runs can find';
+  const verb = hero ? 'free' : 'unlock';
   const line = next.ready
-    ? `🔓 You can unlock <b>${esc(name)}</b> now, ${what}.`
-    : `🔒 <b>${(next.cost - meta.souls).toLocaleString()} more Souls</b> to unlock <b>${esc(name)}</b>, ${what}.`;
+    ? `🔓 You can ${verb} <b>${esc(name)}</b> now${esc(what)}.`
+    : `🔒 <b>${(next.cost - meta.souls).toLocaleString()} more Souls</b> to ${verb} <b>${esc(name)}</b>${esc(what)}.`;
   return `<button type="button" class="unlock-hint${next.ready ? ' ready' : ''}" id="unlock-hint">${line} <span class="unlock-go">Ossuary →</span></button>`;
 }
 
