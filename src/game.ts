@@ -105,7 +105,7 @@ export type GameEvent =
   | { t: 'eblock'; id: number; x: number; y: number }
   | { t: 'kill'; id: number; x: number; y: number; kind: EnemyKind; ally?: boolean; elite?: EliteMod | null }
   /** You took damage; `src` names what did it, for the turn report. */
-  | { t: 'hurt'; amount: number; src?: string }
+  | { t: 'hurt'; amount: number; src?: string; id?: number; elite?: EliteMod | null; before?: number }
   | { t: 'heal'; amount: number }
   | { t: 'maxhp'; amount: number }
   | { t: 'dodge'; src?: string }
@@ -327,6 +327,30 @@ export interface DeathInfo {
   telegraphed: boolean;
   /** The Phylactery had already saved the hero on this floor. */
   revivedHere: boolean;
+  /** The foe that struck the last blow, to point it out on the board. */
+  by?: number;
+}
+
+/** Something that can hurt you after your next move, if you stay where you are and it lives. */
+export interface Danger {
+  /** What it is, as the turn report names it ("Ghoul", "the plague mist"). */
+  src: string;
+  /** The foe, when it is one. */
+  id?: number;
+  elite?: EliteMod | null;
+  /** How many times it can hit, and the damage of each after your relics. */
+  hits: number;
+  each: number;
+}
+
+/** What next turn can do to you: a worst case (no dodges), after shields. */
+export interface DangerReport {
+  dangers: Danger[];
+  total: number;
+  /** It could end the run: the total reaches your health and no second life is left. */
+  lethal: boolean;
+  /** An explosive elite beside you: slaying it costs this much, and that alone would kill you. */
+  blast?: { id: number; dmg: number };
 }
 
 export interface RunStats {
@@ -1932,7 +1956,7 @@ export class Game {
     const hpBefore = this.player.hp;
     this.player.hp -= amount;
     this.hurtThisFloor = true;
-    this.events.push({ t: 'hurt', amount, src: from });
+    this.events.push({ t: 'hurt', amount, src: from, id: src?.id, elite: src?.elite, before: hpBefore });
     if (src?.elite === 'vampiric') src.hp = Math.min(src.maxHp, src.hp + 1);
     if (src && this.r('thorns')) this.damageEnemy(src, this.r('thorns'), 'thorns');
     if (this.player.hp <= 0) {
@@ -1967,6 +1991,7 @@ export class Game {
         lastFoe: Boolean(src) && foes.length === 1 && foes[0] === src,
         telegraphed: this.telegraphed,
         revivedHere: this.revivedOn === this.floor,
+        by: src?.id,
       };
       this.events.push({ t: 'death' });
     }
@@ -2535,6 +2560,114 @@ export class Game {
   private attackPlayer(e: Enemy) {
     this.events.push({ t: 'eattack', id: e.id, dir: { x: this.player.x - e.x, y: this.player.y - e.y } });
     this.hurtPlayer(e.dmg + this.abyssDamage(), e);
+  }
+
+  /** A blow of this size as it lands on you, after Dragon Scale and the Blood Moon. */
+  private landed(amount: number): number {
+    return Math.max(1, amount - this.r('scale')) + this.r('moon');
+  }
+
+  /**
+   * What can hurt you after your next move if you stay put and nothing dies: telegraphed tiles under
+   * you, foes that can reach you, the plague mist. It follows the foes' own rules in enemyAct (swift
+   * foes act twice, brutes rest, bosses summon or cast on their turns, archers fire along their aim).
+   * A worst case: dodges are left out, and a shield is taken to stop the smallest blows.
+   */
+  dangerNext(): DangerReport {
+    const dangers: Danger[] = [];
+    const p = this.player;
+    if (this.phase !== 'play') return { dangers, total: 0, lethal: false };
+    const add = (src: string, raw: number, hits: number, e?: Enemy) => {
+      if (hits > 0) dangers.push({ src, id: e?.id, elite: e?.elite ?? null, hits, each: this.landed(raw) });
+    };
+    for (const w of this.warnings) if (w.x === p.x && w.y === p.y) add(w.src, w.dmg, 1);
+    const dist = this.distanceMap(p, false);
+    const ghostDist = this.distanceMap(p, true);
+    for (const e of this.alive) {
+      if (e.ally || e.asleep || e.frozen > 0) continue;
+      // Burning foes take their burn first and may not live to act.
+      if (e.burn > 0 && e.burnDmg >= e.hp) continue;
+      const acts = e.elite === 'swift' ? 2 : 1;
+      const melee = e.dmg + this.abyssDamage();
+      const adjacent = this.adjacentToPlayer(e);
+      const wades = this.isWater(e.x, e.y) && !FLYING.includes(e.kind) && e.kind !== 'drowned' && !isBoss(e);
+      let hits = 0;
+      let near = adjacent;
+      let rest = e.rest;
+      let aim = e.aim;
+      for (let i = 0; i < acts; i++) {
+        const turn = e.turns + 1 + i;
+        if (wades && turn % 2 === 0) continue;
+        const k = e.kind;
+        if (k === 'archer' || k === 'voideye') {
+          if (aim) {
+            if (this.shotHits(e, aim)) {
+              dangers.push({ src: ENEMY_INFO[k].name, id: e.id, elite: e.elite, hits: 1, each: this.landed(e.dmg) });
+            }
+            aim = null;
+          } else aim = this.lineOfSight(e);
+          continue;
+        }
+        if (k === 'thrall') continue;
+        // Bosses spend some turns summoning or casting instead of striking.
+        if (k === 'boss' && turn % (this.config.mercy && this.floor === 5 ? 5 : 4) === 0) continue;
+        if ((k === 'abbot' || k === 'guest') && turn % 3 === 0) continue;
+        if (k === 'lich' && (turn % 4 === 0 || turn % 3 === 0)) {
+          if (turn % 4 === 0) break;
+          continue;
+        }
+        if (near) {
+          if (k === 'brute' && rest > 0) {
+            rest--;
+            continue;
+          }
+          hits++;
+          // A brute rests after a blow; a boss beside you strikes whether it rested or not.
+          if (k === 'brute') rest = 1;
+          continue;
+        }
+        // Not beside you yet: one step closer, if a tile next to you is a step away. Another foe
+        // standing there may die or move off first, so only walls (and you) count as blocking.
+        if (k === 'brute' || k === 'boss' || k === 'abbot' || k === 'guest') {
+          if (rest > 0) {
+            rest--;
+            continue;
+          }
+          rest = 1;
+        }
+        if (k === 'lich') continue;
+        const map = k === 'wraith' ? ghostDist : dist;
+        if (map[e.y * W + e.x] === 2 && DIRS.some((d) => {
+          const x = e.x + d.x;
+          const y = e.y + d.y;
+          return this.inBounds(x, y) && (k === 'wraith' || !this.isWall(x, y)) && map[y * W + x] === 1;
+        })) near = true;
+      }
+      add(ENEMY_INFO[e.kind].name, melee, hits, e);
+    }
+    if (this.config.story?.mist && !this.r('candle') && this.inMist(p.x, p.y) && (this.mistTurns + 1) % MIST_BITE === 0) add('the plague mist', 1, 1);
+    // The shield stops the first blows, whatever their size: count it against the smallest.
+    const blows = dangers.flatMap((d) => Array<number>(d.hits).fill(d.each)).sort((a, b) => a - b).slice(this.shieldCharges);
+    const total = blows.reduce((a, b) => a + b, 0);
+    const lives = (this.r('phylactery') && !this.phylacteryUsed) || this.candlesUsed < this.boons.candle;
+    const report: DangerReport = { dangers, total, lethal: !lives && blows.length > 0 && total >= p.hp };
+    if (!lives && !this.shieldCharges) {
+      const bomb = this.alive.find((e) => !e.ally && e.elite === 'explosive' && Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) === 1);
+      if (bomb && this.landed(2) >= p.hp) report.blast = { id: bomb.id, dmg: this.landed(2) };
+    }
+    return report;
+  }
+
+  /** Whether an archer's aimed shot would reach you, as archerAct flies it. */
+  private shotHits(e: Enemy, dir: Pos): boolean {
+    let x = e.x;
+    let y = e.y;
+    for (;;) {
+      x += dir.x;
+      y += dir.y;
+      if (!this.inBounds(x, y) || this.isWall(x, y) || this.unitAt(x, y)) return false;
+      if (x === this.player.x && y === this.player.y) return true;
+    }
   }
 
   /** Extra damage in the Abyss, so even unkillable builds eventually fall. */

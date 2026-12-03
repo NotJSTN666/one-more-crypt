@@ -97,6 +97,10 @@ export class Renderer {
   }
   private bgKey = '';
   private disp = new Map<number, Pos>();
+  /** Foes that could finish the hero next turn, marked on the board (see Game.dangerNext). */
+  private danger = new Set<number>();
+  /** After a death: the foe that struck the last blow, picked out in the light for a moment. */
+  private spot: { id?: number; x: number; y: number; name: string; t: number } | null = null;
   private flashes = new Map<number, number>();
   private lunges = new Map<number, Lunge>();
   /** Knock-back: a struck body is shoved away from the blow and springs back. */
@@ -549,6 +553,13 @@ export class Renderer {
           if (!this.quiet) this.shake = Math.max(this.shake, 3);
           break;
         case 'death': {
+          this.danger.clear();
+          const by = g.deathInfo?.by;
+          const killer = by === undefined ? undefined : g.enemies.find((e) => e.id === by);
+          if (killer && !this.quiet) {
+            const at = this.disp.get(killer.id) ?? killer;
+            this.spot = { id: killer.id, x: at.x, y: at.y, name: (killer.elite ? `${ELITES[killer.elite].name} ` : '') + ENEMY_INFO[killer.kind].name.replace(/^The /, ''), t: 0 };
+          }
           this.shake = 8;
           this.hitStop = 0.25;
           const d = this.disp.get(PLAYER_ID) ?? g.player;
@@ -1129,6 +1140,7 @@ export class Renderer {
     this.drawLighting(g);
     // The plague mist goes over the dark, so you can see it anywhere on the board.
     this.drawMist(g);
+    this.drawDanger(g);
     // Death is drawn over the dark: nothing dims him, and he dims everything near him.
     if (g.reaper) this.drawReaper(g, g.reaper, this.smooth(REAPER_ID, g.reaper, k * 0.5), dt, g.reaperIn);
     this.drawDread(g);
@@ -1137,6 +1149,7 @@ export class Renderer {
     this.drawZoneTrans(dt);
     this.drawBanner(dt);
     this.drawDeathWash();
+    this.drawSpot(g, realDt);
     this.drawReaped(g, realDt);
     this.drawEnter(g, realDt);
 
@@ -1576,6 +1589,75 @@ export class Renderer {
    * in from the edges, the dark irises shut round a shot hero, heat rises, the plague creeps in,
    * ash falls. (The colour itself is washed over the whole page, HUD and all, by the stylesheet.)
    */
+  /** Mark the foes that could finish the hero next turn. */
+  setDanger(ids: number[]) {
+    this.danger = new Set(ids);
+  }
+
+  /** Red corner brackets, breathing, around each foe that could land a killing blow. */
+  private drawDanger(g: Game) {
+    if (!this.danger.size || g.phase !== 'play' || this.quiet) return;
+    const ctx = this.ctx;
+    const a = calmMotion() ? 0.85 : 0.6 + 0.3 * Math.sin(this.time * 6);
+    ctx.fillStyle = `rgba(255, 77, 94, ${a})`;
+    for (const e of g.enemies) {
+      if (e.dead || !this.danger.has(e.id)) continue;
+      const d = this.disp.get(e.id) ?? e;
+      this.brackets(Math.round(d.x * TILE), Math.round(d.y * TILE), TILE);
+    }
+  }
+
+  /** Four corner marks around a square. */
+  private brackets(x: number, y: number, size: number) {
+    const ctx = this.ctx;
+    const L = 4;
+    for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + size, y, -1, 1], [x, y + size, 1, -1], [x + size, y + size, -1, -1]]) {
+      ctx.fillRect(sx > 0 ? cx : cx - L, sy > 0 ? cy : cy - 1, L, 1);
+      ctx.fillRect(sx > 0 ? cx : cx - 1, sy > 0 ? cy : cy - L, 1, L);
+    }
+  }
+
+  /** The killer, picked out over the death wash with its name, so the end has a face. */
+  private drawSpot(g: Game, dt: number) {
+    const S = this.spot;
+    if (!S || this.quiet) return;
+    S.t += dt;
+    if (S.t > 1.8 || g.phase !== 'dead') {
+      this.spot = null;
+      return;
+    }
+    const ctx = this.ctx;
+    const e = S.id === undefined ? undefined : g.enemies.find((f) => f.id === S.id && !f.dead);
+    const d = e ? this.disp.get(e.id) ?? e : S;
+    const fade = Math.min(1, S.t / 0.25) * (S.t > 1.5 ? 1 - (S.t - 1.5) / 0.3 : 1);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    // A pool of light under it, then the foe itself drawn again above the wash.
+    const cx = d.x * TILE + TILE / 2;
+    const cy = d.y * TILE + TILE / 2;
+    const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, TILE);
+    glow.addColorStop(0, 'rgba(255, 220, 200, 0.35)');
+    glow.addColorStop(1, 'rgba(255, 220, 200, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - TILE, cy - TILE, TILE * 2, TILE * 2);
+    if (e) this.drawEnemy(g, e, d, 0);
+    ctx.fillStyle = '#ff4d5e';
+    this.brackets(Math.round(d.x * TILE) - 1, Math.round(d.y * TILE) - 1, TILE + 2);
+    ctx.font = '8px Silkscreen, monospace';
+    ctx.textAlign = 'center';
+    const label = S.name.toUpperCase();
+    const half = ctx.measureText(label).width / 2;
+    const lx = Math.round(Math.min(BOARD_W - half - 1, Math.max(half + 1, cx)));
+    const ly = Math.round(d.y * TILE - 3 < 8 ? d.y * TILE + TILE + 8 : d.y * TILE - 3);
+    // On a dark plate, so it reads over the damage numbers rising from the hero.
+    ctx.fillStyle = 'rgba(10, 4, 8, 0.85)';
+    ctx.fillRect(Math.round(lx - half) - 2, ly - 7, Math.round(half * 2) + 4, 9);
+    ctx.fillStyle = '#ffd7d2';
+    ctx.fillText(label, lx, ly);
+    ctx.restore();
+    ctx.textAlign = 'left';
+  }
+
   private drawDeathWash() {
     const D = this.dying;
     if (!D || this.quiet) return;

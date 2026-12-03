@@ -52,6 +52,7 @@ import { playScene } from './cutscenes';
 import { loadRecap, recapCut, recapFresh, type Recap } from './recap';
 import { paintGraveyardStrip, startTitleBackdrop, stripTorches } from './graveyard';
 import { turnNote } from './turn-note';
+import { FallRecord, fellWhy, turnWords } from './death-recap';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
 import { showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
@@ -152,6 +153,9 @@ function showGame(g: Game) {
   portalPlaying(true);
   runCombos = [];
   turnLog = [];
+  fall.reset();
+  renderer.setDanger([]);
+  $('stage').classList.remove('danger');
   renderer.outfit = outfitFor(game.hero);
   renderer.pet = meta.pet;
   renderer.trail = meta.race.trail;
@@ -837,6 +841,7 @@ function processEvents() {
   // A death tints the whole page its own colour (see body[data-dying] in the stylesheet).
   if (events.some((e) => e.t === 'death')) document.body.dataset.dying = renderer.dyingKind();
   noteTurn(events);
+  fall.note(game.turns, events, game.player.hp);
   showTurnNote(events);
   playSounds(events);
   if (tutorial) return tutorialEvents(events);
@@ -1676,8 +1681,59 @@ function perkTip(): string {
   return `<b>${game.hero === 'mage' ? 'Magic Missile' : def.perk}</b>: ${when} ${def.perkDesc}`;
 }
 
+/** The last turns that touched the hero's health, for "How you fell" on the death screen. */
+const fall = new FallRecord();
+
+/** "the Ghoul", "the Bone Warden". */
+const theFoe = (name: string) => (/^the /i.test(name) ? `the ${name.slice(4)}` : `the ${name}`);
+
+/**
+ * When what can reach the hero next turn could finish them, say so and mark it: the board's edge
+ * glows red, the foes get red brackets, and the tip line names them. Empty when there's no such danger.
+ */
+let deadlyBefore = false;
+
+function dangerHtml(): string {
+  const r = !tutorial && game.phase === 'play' ? game.dangerNext() : null;
+  if (game.phase === 'play') deadlyBefore = Boolean(r?.lethal);
+  const ids = r?.lethal ? r.dangers.flatMap((d) => (d.id === undefined ? [] : [d.id])) : r?.blast ? [r.blast.id] : [];
+  renderer.setDanger(ids);
+  $('stage').classList.toggle('danger', Boolean(r?.lethal));
+  if (!r) return '';
+  const hp = game.player.hp;
+  if (r.lethal) {
+    const names = r.dangers.map((d) => {
+      if (d.id === undefined) return d.src === 'the plague mist' ? d.src : 'the glowing tile under you';
+      const name = theFoe(`${d.elite ? `${ELITES[d.elite].name} ` : ''}${d.src.replace(/^The /, '')}`);
+      return d.hits > 1 ? `${name} (twice)` : name;
+    });
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    return `☠️ <b>Deadly:</b> ${esc(list)} can hit you for <b>${r.total}</b> next turn, and you have <b>${hp}</b> HP. Move, or slay ${r.dangers.length > 1 ? 'one' : 'it'} first.`;
+  }
+  if (r.blast) {
+    const foe = game.enemies.find((e) => e.id === r.blast!.id);
+    const name = foe ? ENEMY_INFO[foe.kind].name.replace(/^The /, '') : 'foe';
+    return `💥 <b>Careful:</b> the Explosive ${esc(name)} beside you bursts when slain, for <b>${r.blast.dmg}</b>. You have <b>${hp}</b> HP.`;
+  }
+  return '';
+}
+
+/** On the death screen: the last turns that cost health, and why the end came. */
+function fellHtml(r: RunResult): string {
+  if (game.phase !== 'dead' || r.killedBy === 'their own cowardice') return '';
+  const reaped = game.killedBy === 'Death';
+  const turns = reaped ? [] : fall.turns;
+  const why = fellWhy(turns, game.deathInfo);
+  if (!turns.length && !why) return '';
+  const rows = turns.map((t, i) => `<li${i === turns.length - 1 ? ' class="fatal"' : ''}><span class="fell-hp">${t.revived ? '✨' : `❤️ ${t.hpStart} → ${t.hpEnd}`}</span><span>${esc(turnWords(t))}</span></li>`).join('');
+  const warned = deadlyBefore && !reaped ? '<p class="fell-warned">☠️ The board was glowing red: what was beside you could finish you that turn.</p>' : '';
+  return `<div class="fell"><h3>How you fell</h3>${rows ? `<ol>${rows}</ol>` : ''}${why ? `<p class="fell-why">💡 ${esc(why)}</p>` : ''}${warned}</div>`;
+}
+
 function updateTip() {
   const tip = $('tip');
+  const deadly = dangerHtml();
+  tip.classList.toggle('deadly', false);
   if (selectedRelic) {
     const def = RELIC_BY_ID[selectedRelic];
     const n = game.r(selectedRelic);
@@ -1688,6 +1744,11 @@ function updateTip() {
   }
   if (perkOpen) {
     tip.innerHTML = perkTip();
+    return;
+  }
+  if (deadly) {
+    tip.innerHTML = deadly;
+    tip.classList.add('deadly');
     return;
   }
   const elite = game.alive.find((e) => e.elite);
@@ -3192,6 +3253,7 @@ function showDeath(r: RunResult, best: boolean) {
         <p class="sub">${lastLabel} · slain by ${r.killedBy}</p>
       </div>
     </div>
+    ${fellHtml(r)}
     <canvas class="depth-col" id="depth-col" role="img" aria-label="Floor ${r.floor}, ${esc(depthAt(r.floor).name)}"></canvas>
     <div class="big-stats">
       <div><b data-n="${r.floor}">${r.floor}</b>FLOOR</div>
