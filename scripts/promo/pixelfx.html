@@ -1,0 +1,258 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Silkscreen&family=Pixelify+Sans:wght@600&display=block" rel="stylesheet" />
+    <style>body { margin: 0; background: #000; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <div id="overlay" hidden></div>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script type="module">
+      // A 15-second promo: One More Crypt's own art and a real Daily run, with effects from
+      // pixelfx (github.com/patch-gg/pixelfx, MIT) layered on: a lightning strike at the crypt door,
+      // crit numbers, poofs and a combo counter on the run, Death's shadow hands and dark burst,
+      // and a magic circle under the logo. Drawn a frame at a time like the recap:
+      // window.frame(i) draws frame i (30 a second) of window.TOTAL; window.SCORE has the beats.
+      // pixelfx is read from out/vendor/pixelfx (scripts/promo/make-promo.mjs fetches it).
+      import { Game } from '/src/game.ts';
+      import { Renderer } from '/src/render.ts';
+      import { hashSeed } from '/src/rng.ts';
+      import { heroSprite } from '/src/hero.ts';
+      import { paintGraveyard, GRAVEYARD } from '/src/graveyard.ts';
+      import { createFrame, clearFrame, createFx, composite } from '/out/vendor/pixelfx/src/core/index.js';
+      import * as lightningStrike from '/out/vendor/pixelfx/src/fx/lightning/lightning-strike.js';
+      import * as critNumber from '/out/vendor/pixelfx/src/fx/ui/crit-number.js';
+      import * as comboCounter from '/out/vendor/pixelfx/src/fx/ui/combo-counter.js';
+      import * as poof from '/out/vendor/pixelfx/src/fx/spawn/poof.js';
+      import * as bluntHit from '/out/vendor/pixelfx/src/fx/impacts/blunt-hit.js';
+      import * as graspingHands from '/out/vendor/pixelfx/src/fx/shadow/grasping-hands.js';
+      import * as darkExplosion from '/out/vendor/pixelfx/src/fx/shadow/dark-explosion.js';
+      import * as magicCircle from '/out/vendor/pixelfx/src/fx/arcane/magic-circle-cast.js';
+      await document.fonts.load('80px "Pirata One"');
+      await document.fonts.load('30px Silkscreen');
+
+      const D = window.DATA; // { daily, deepLog }
+      const FPS = 30, W = 1080, H = 1920, PX = 4, LW = W / PX, LH = H / PX;
+      const c = document.getElementById('c');
+      const ctx = c.getContext('2d');
+      const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+      const rise = (t, t0, d = 0.4) => clamp((t - t0) / d);
+      const C = { gate: [0, 3.4], run: [3.4, 8.6], death: [8.6, 12.2], end: [12.2, 15.5] };
+      const TOTAL_S = 15.5;
+      window.TOTAL = Math.round(TOTAL_S * FPS);
+      const within = (t, [a, b]) => t >= a && t < b;
+
+      // ---------- text, as in the recap ----------
+      function words(text, x, y, size, { font = 'Pirata One', color = '#fff', alpha = 1, glow = '', spacing = 0, max = 0 } = {}) {
+        if (alpha <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = clamp(alpha);
+        ctx.textAlign = 'center';
+        ctx.letterSpacing = `${spacing}px`;
+        let s = size;
+        ctx.font = `${s}px "${font}"`;
+        while (max && ctx.measureText(text).width > max && s > 12) ctx.font = `${--s}px "${font}"`;
+        if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = s * 0.45; }
+        ctx.fillStyle = color;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      }
+      const small = (text, y, size, color, alpha) => words(text, W / 2, y, size, { font: 'Silkscreen', color, alpha, spacing: size * 0.35 });
+      function shade(x, y, r0, r1, a) {
+        const g = ctx.createRadialGradient(x, y, r0, x, y, r1);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${a})`);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+
+      // ---------- pixelfx: low-res layers of effects, scaled up over the scene ----------
+      // Big effects (the strike, Death's burst, the magic circle) at 4x; the small ones that sit
+      // on the board (crits, poofs, the combo counter, hits, the hands) at 2x, so they stay in scale.
+      function layer(px) {
+        const w = W / px, h = H / px;
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const cx = cv.getContext('2d');
+        return { px, frame: createFrame(w, h), cv, cx, image: cx.createImageData(w, h), live: [] };
+      }
+      const BIG = layer(4), SMALL = layer(2);
+      /** Start an effect at `at` seconds; x and y are in the 270×480 grid whichever layer it's on. */
+      const spawn = (mod, o, at, L = BIG) => L.live.push({ fx: createFx(mod, { ...o, x: (o.x * PX) / L.px, y: (o.y * PX) / L.px }), at });
+      let fxClock = 0;
+      function drawFx(t) {
+        const dt = t - fxClock;
+        fxClock = t;
+        for (const L of [BIG, SMALL]) {
+          clearFrame(L.frame);
+          L.live = L.live.filter((e) => !e.fx.done());
+          for (const e of L.live) { if (t >= e.at) { e.fx.update(dt); e.fx.draw(L.frame); } }
+          composite(L.frame, L.image.data, null);
+          L.cx.putImageData(L.image, 0, 0);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(L.cv, 0, 0, W, H);
+        }
+      }
+
+      // ---------- the real game: the deepest run of a Daily, replayed ----------
+      const seed = hashSeed('cryptfall-daily', D.daily);
+      const HEAD = D.deepLog.slice(0, D.deepLog.indexOf('|0|') + 3);
+      const moves = D.deepLog.slice(HEAD.length);
+      const parse = () => Game.parseLog(HEAD, 'daily');
+      const B = 1008, BX = (W - B) / 2, BY = 520, T = B / 7;
+      const low = (tx, ty) => ({ x: (BX + (tx + 0.5) * T) / PX, y: (BY + (ty + 0.5) * T) / PX });
+      function makeBoard(game) {
+        const cv = document.createElement('canvas');
+        const r = new Renderer(cv, true);
+        r.resize(B);
+        r.setGame(game);
+        return { cv, r };
+      }
+      // the run's busiest floor between 15 and 45 (most crits and kills), for the run scene
+      const fresh = () => { const { config } = parse(); return new Game('daily', seed, D.daily, config); };
+      const floors = {};
+      {
+        const g = fresh();
+        for (let i = 0; i < moves.length; i++) {
+          const f = g.floor;
+          floors[f] ??= { start: i, end: i, score: 0 };
+          g.applyInput(moves[i]);
+          floors[f].end = i + 1;
+          for (const e of g.events.splice(0)) floors[f].score += e.t === 'kill' ? 2 : e.t === 'hit' && e.crit ? 3 : 0;
+        }
+      }
+      const pick = Object.entries(floors).filter(([f, v]) => f >= 15 && f <= 45 && v.end - v.start <= 40).sort((a, b) => b[1].score / (b[1].end - b[1].start) - a[1].score / (a[1].end - a[1].start))[0];
+      const RUN_FLOOR = Number(pick[0]);
+      const g1 = fresh();
+      for (let i = 0; i < floors[RUN_FLOOR].start; i++) g1.applyInput(moves[i]);
+      g1.events.length = 0;
+      const b1 = makeBoard(g1);
+      const start1 = floors[RUN_FLOOR].start;
+      const floor1 = floors[RUN_FLOOR].end - start1;
+      const STEP1 = Math.min(0.24, (C.run[1] - C.run[0] - 0.5) / floor1);
+      // its last floor, with Death on it
+      const g2 = (() => { const { config } = parse(); return new Game('daily', seed, D.daily, config); })();
+      const final = Game.replay('daily', seed, D.daily, D.deepLog).floor;
+      let n2 = 0;
+      while (n2 < moves.length && g2.floor < final) g2.applyInput(moves[n2++]);
+      g2.events.length = 0;
+      const b2 = makeBoard(g2);
+      const STEP2 = Math.min(0.22, (C.death[1] - C.death[0] - 1.6) / Math.max(1, moves.length - n2));
+      const chain = { n: 0, turn: -99 };
+      /** Apply a move, sending its moments to pixelfx (and the score). */
+      function step(game, board, ch, t) {
+        game.applyInput(ch);
+        const ev = game.events.splice(0);
+        board.r.consume(ev);
+        for (const e of ev) {
+          if (e.t === 'hit' && e.crit) {
+            const p = low(e.x, e.y);
+            spawn(critNumber, { x: p.x, y: p.y - 14, text: `${e.amount}!`, seed: Math.floor(t * 10) }, t, SMALL);
+            beats.push([t, 'crit']);
+          }
+          if (e.t === 'kill' && !e.ally) {
+            const p = low(e.x, e.y);
+            spawn(poof, { x: p.x, y: p.y + 10, seed: Math.floor(t * 7) }, t, SMALL);
+            chain.n = game.turns - chain.turn <= 2 ? chain.n + 1 : 1;
+            chain.turn = game.turns;
+            beats.push([t, 'kill', chain.n]);
+            if (chain.n >= 2) spawn(comboCounter, { x: LW / 2, y: (BY + B) / PX + 26, count: chain.n, label: 'COMBO' }, t, SMALL);
+          }
+          if (e.t === 'hurt') {
+            const p = low(game.player.x, game.player.y);
+            spawn(bluntHit, { x: p.x, y: p.y + 10, seed: Math.floor(t * 5) }, t, SMALL);
+            beats.push([t, 'hurt']);
+          }
+          if (e.t === 'death') {
+            const p = low(game.player.x, game.player.y);
+            spawn(darkExplosion, { x: p.x, y: p.y + 30 }, t);
+            beats.push([t, 'death']);
+          }
+        }
+      }
+      const beats = [];
+
+      // ---------- the graveyard ----------
+      const gate = paintGraveyard(270, D.daily);
+      const doorLow = { x: GRAVEYARD.door.x, y: GRAVEYARD.door.y + 26 };
+      spawn(lightningStrike, { x: doorLow.x, y: doorLow.y, seed: 7 }, 0.15);
+      beats.push([0.15 + 0.76, 'strike']);
+      const knight = heroSprite('knight', {}, [], 'hallowed', 'circlet').normal;
+
+      // ---------- the end card ----------
+      spawn(magicCircle, { x: LW / 2, y: 236 }, C.end[0] + 0.05);
+      beats.push([C.end[0] + 0.05, 'boom'], [C.end[0] + 1.9, 'chime']);
+
+      // Death's hands rise when the hunt begins
+      spawn(graspingHands, { x: LW / 2, y: (BY + B) / PX + 14 }, C.death[0] + 0.2, SMALL);
+      beats.push([C.death[0] + 0.2, 'toll']);
+
+      let stepped1 = 0, stepped2 = 0;
+      window.frame = (i) => {
+        const t = i / FPS;
+        ctx.fillStyle = '#06040a';
+        ctx.fillRect(0, 0, W, H);
+        if (within(t, C.gate)) {
+          // the crypt at night, a hero walking up the path as the sky splits
+          ctx.imageSmoothingEnabled = false;
+          const zoom = 1 + 0.06 * (t / C.gate[1]);
+          ctx.save();
+          ctx.translate(W / 2, H * 0.55); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H * 0.55);
+          ctx.drawImage(gate, 0, 0, W, H);
+          const k = clamp(t / 2.6);
+          const hy = (LH - 30 - (LH - 30 - (GRAVEYARD.door.y + 40)) * k) * PX;
+          const sz = (1 - 0.55 * k) * 120;
+          ctx.drawImage(knight, W / 2 - sz / 2, hy - sz, sz, sz);
+          ctx.restore();
+          drawFx(t);
+          // the strike's flash
+          const f = clamp(1 - Math.abs(t - 0.95) / 0.12);
+          if (f > 0) { ctx.fillStyle = `rgba(220,230,255,${0.55 * f})`; ctx.fillRect(0, 0, W, H); }
+          words('One More', W / 2, 330, 160, { color: '#d23a46', alpha: rise(t, 1.0, 0.3), glow: 'rgba(210,58,70,0.9)' });
+          words('Crypt', W / 2, 480, 160, { color: '#d23a46', alpha: rise(t, 1.0, 0.3), glow: 'rgba(210,58,70,0.9)' });
+          small('ONE CRYPT A DAY. THE SAME FOR EVERYONE.', 560, 26, '#e8dcc4', rise(t, 1.6));
+        } else if (within(t, C.run)) {
+          const tt = t - C.run[0];
+          const want = Math.min(floor1, Math.floor(tt / STEP1));
+          while (stepped1 < want) step(g1, b1, moves[start1 + stepped1++], t);
+          b1.r.frame(1 / FPS);
+          ctx.drawImage(b1.cv, BX, BY, B, B);
+          shade(W / 2, BY + B / 2, B * 0.45, B * 1.0, 0.4);
+          drawFx(t);
+          words('One try.', W / 2, 300, 140, { alpha: rise(tt, 0.1), glow: 'rgba(0,0,0,0.9)' });
+          small(`FLOOR ${RUN_FLOOR}`, 390, 30, '#f2c14e', rise(tt, 0.3));
+          small('EVERY STEP YOU TAKE, THEY TAKE ONE TOO', 1700, 26, '#e8dcc4', rise(tt, 0.5));
+        } else if (within(t, C.death)) {
+          const tt = t - C.death[0];
+          const want = Math.min(moves.length - n2, Math.floor(tt / STEP2));
+          while (stepped2 < want && g2.phase !== 'dead') step(g2, b2, moves[n2 + stepped2++], t);
+          b2.r.frame(1 / FPS);
+          ctx.drawImage(b2.cv, BX, BY, B, B);
+          ctx.fillStyle = 'rgba(90,40,160,0.12)'; ctx.fillRect(0, 0, W, H);
+          shade(W / 2, BY + B / 2, B * 0.3, B * 0.9, 0.6);
+          drawFx(t);
+          words(`Floor ${final}.`, W / 2, 300, 130, { color: '#d8c0ff', alpha: rise(tt, 0.1), glow: 'rgba(160,90,255,0.6)' });
+          small('PAST FLOOR 60, DEATH HUNTS YOU', 380, 28, '#d8c0ff', rise(tt, 0.4));
+        } else {
+          const tt = t - C.end[0];
+          drawFx(t);
+          words('One More', W / 2, 720, 170, { color: '#d23a46', alpha: rise(tt, 0.4, 0.6), glow: 'rgba(210,58,70,0.85)' });
+          words('Crypt', W / 2, 880, 170, { color: '#d23a46', alpha: rise(tt, 0.4, 0.6), glow: 'rgba(210,58,70,0.85)' });
+          words("Today's crypt is open.", W / 2, 1120, 80, { alpha: rise(tt, 1.0) });
+          small('ONEMORECRYPT.COM', 1230, 54, '#f2c14e', rise(tt, 1.4));
+          small('FREE · PHONE OR PC', 1305, 28, '#e8dcc4', rise(tt, 1.7));
+          small('PIXEL EFFECTS: PIXELFX (MIT)', 1720, 20, '#6f6680', rise(tt, 1.9));
+        }
+        // cuts through black
+        for (const s of [C.run[0], C.death[0], C.end[0]]) {
+          const a = 1 - Math.abs(t - s) / 0.15;
+          if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+        }
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, W, 110);
+        ctx.fillRect(0, H - 110, W, 110);
+      };
+      window.SCORE = { total: TOTAL_S, chapters: C, beats };
+      window.promoReady = true;
+    </script>
+  </body>
+</html>
