@@ -3,7 +3,7 @@
 //   the title with live play behind it, the Daily, relics, the Soul Forge, the leaderboard, Crypt
 //   Race, the ways to die, Death on floor 150+, Horde, the Night Shift and its ultimate, the story's
 //   world, the heroes, the wardrobe, a dressed-up isle, then the end card. ONLY=a,b picks clips
-//   (they keep this order).
+//   (they keep this order). FADE=1 leaves out the white flash on each cut, for black fades.
 //
 //   node scripts/tiktok/showcase.mjs wide|tall <out dir>
 //
@@ -16,6 +16,7 @@ const BROWSER = existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/op
 
 const shape = process.argv[2] === 'tall' ? 'tall' : 'wide';
 const OUT = process.argv[3];
+const FADE = !!process.env.FADE;
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null; // (to try out some clips alone)
 const FPS = 30;
 const STEP = 1000 / FPS;
@@ -144,13 +145,14 @@ const clip = async (html) => {
 };
 const shot = async () => {
   const k = frame - clipStart;
-  await p.evaluate(([k, rec, words]) => {
+  await p.evaluate(([k, rec, words, fade]) => {
     window.__rec = rec;
-    document.getElementById('sc-flash').style.opacity = Math.max(0, 0.85 - k * 0.12);
+    // (FADE=1: no white flash; showcase-sound.mjs dips each cut to black instead)
+    document.getElementById('sc-flash').style.opacity = fade ? 0 : Math.max(0, 0.85 - k * 0.12);
     const c = document.getElementById('sc-cap');
     c.style.opacity = words ? Math.min(1, Math.max(0, (k - 2) / 6)) : 0;
     c.style.transform = `translateY(${Math.max(0, 8 - k)}px)`;
-  }, [k, frame / FPS, words]);
+  }, [k, frame / FPS, words, FADE]);
   await tick();
   await p.screenshot({ path: `${OUT}/frames/${String(frame++).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 90 });
 };

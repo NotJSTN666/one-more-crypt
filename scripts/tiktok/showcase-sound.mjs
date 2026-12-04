@@ -6,12 +6,14 @@
 //   node scripts/tiktok/showcase-sound.mjs <take dir> <out.mp4>
 //
 // CALM=1 swaps the game's music for a quiet score in the recap's voice (scripts/promo/score-showcase.py),
-// with the effects laid lower under it.
+// with the effects laid lower under it. FADE=1 dips each cut to black (record the take with FADE=1 too,
+// so it has no white flashes).
 //
 // Everything is rendered on a page with no game running (only the audio module is loaded), so
 // nothing else can leak into the tracks. Needs the dev server: npx vite --port 5199
 import { execFileSync } from 'node:child_process';
 const CALM = !!process.env.CALM;
+const FADE = !!process.env.FADE;
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -86,7 +88,8 @@ const duck = `if(between(t,${F},${F + 3.4}),0.4,if(between(t,${F + 3.4},${F + 4}
 const U = marks.ults?.[0] ?? marks.total * 0.8;
 const swell = `0.5+0.5*min(1,t/${U.toFixed(2)})`;
 const fade = `afade=t=in:d=0.3,afade=t=out:st=${(marks.end + 1.2).toFixed(2)}:d=${(marks.total - marks.end - 1.2).toFixed(2)}`;
-execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', '30', '-i', `${dir}/frames/%05d.jpg`, '-i', `${dir}/music.wav`, '-i', `${dir}/forge.wav`, '-i', `${dir}/sfx.wav`,
+if (FADE) execFileSync('python3', [new URL('./fade-cuts.py', import.meta.url).pathname, dir]);
+execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', '30', '-i', `${dir}/${FADE ? 'faded' : 'frames'}/%05d.jpg`, '-i', `${dir}/music.wav`, '-i', `${dir}/forge.wav`, '-i', `${dir}/sfx.wav`,
   '-filter_complex',
   `[1:a]${CALM ? 'volume=0.9' : `volume=4.4,volume='${swell}':eval=frame`},volume='${duck}':eval=frame,${fade}[m];[2:a]adelay=${Math.round(F * 1000)}|${Math.round(F * 1000)},volume=${CALM ? 0.7 : 1.1}[f];[3:a]volume=${CALM ? 1.1 : 2.2},${fade}[s];[m][f][s]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]`,
   '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'slow', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]);
