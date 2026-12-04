@@ -11,6 +11,7 @@
 // to showcase-sound.mjs (CALM=1, the quiet score), and the mixed track is kept as <take>/mix.m4a.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const dir = process.argv[2];
 const NO_DEATHS = process.argv.includes('--no-deaths');
@@ -157,7 +158,7 @@ console.log(`edit: ${T} frames (${(T / FPS).toFixed(1)}s) from ${N} take frames,
 const snd = `${dir}/sound`;
 rmSync(snd, { recursive: true, force: true });
 mkdirSync(`${snd}/frames`, { recursive: true });
-for (let i = 0; i < T; i++) symlinkSync(`${process.cwd()}/${dir}/frames/00000.jpg`, `${snd}/frames/${String(i).padStart(5, '0')}.jpg`);
+for (let i = 0; i < T; i++) symlinkSync(resolve(dir, 'frames/00000.jpg'), `${snd}/frames/${String(i).padStart(5, '0')}.jpg`);
 const moved = {
   cuts: plan.map((c) => c.outStart / FPS),
   fuses: (marks.fuses ?? []).map(toOut).filter((x) => x != null),
