@@ -23,20 +23,8 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
-    date: '2026-12-04',
-    title: 'Dress your isle, and see who is online',
-    notes: [
-      "🟢 A green dot by a player's name on the leaderboards means they're playing right now. Rather not show? Turn off \"Show when I'm online\" in Settings.",
-      '🎨 Your isle has a new 🎨 Looks tab: lay the whole isle in Autumn Hollow, Midwinter Snow, Ashfields, Moonlit Meadow, Bloodbloom or Glowmoss. Try one on before you buy, and switch back and forth for free once it\'s yours.',
-      '🪧 Name your isle: the name goes up on a sign by the jetty, for you and anyone who visits.',
-      '🏠 Inside each house, the new 🎨 Room tab changes its wallpaper (seven, from Birchwood to a Night Sky), its floor (flagstones, chequers, red carpet, moss and more) and the paint on its roof outside.',
-      "🗡️ Already played today's Daily? The Daily results film now has a Delve deeper button: one tap opens Endless, Horde, the Night Shift or a Crypt Race.",
-      '🌳 New things to build: a Weeping Willow, Grave Crystals, String Lights, a Raven Perch, an Old Well and a Hay Cart outside, and a Telescope and a Writing Desk for inside.',
-    ],
-  },
-  {
     date: '2026-12-03',
-    title: 'Quicker floors, combos and a graveyard',
+    title: 'Quicker floors, combos, and a dressed-up isle',
     notes: [
       '👣 Once a floor is clear, tap the stairs (or press Enter) and your hero walks there on their own, the safe way round. Touch anything to stop.',
       '⚡ The relic screen opens and settles faster, so picking your next relic keeps the run moving.',
@@ -47,6 +35,12 @@ export const NEWS: NewsDay[] = [
       "☠️ No more mystery deaths: when the foes beside you could finish you next turn, the board's edge glows red, they get red marks, and the line under the board says who and for how much.",
       '🔦 When you fall, whatever struck the last blow is picked out in the light with its name, and the death screen shows how you fell: your last few turns, your health dropping, and why (a Swift foe striking twice, two foes at once, an explosive one bursting).',
       '🔓 Enough Souls for a new hero? After your Daily, the hero you can free steps forward: one tap frees them, and one more takes them straight into Endless. The Souls line on the results now says what each hero does, too.',
+      "🟢 A green dot by a player's name on the leaderboards means they're playing right now. Rather not show? Turn off \"Show when I'm online\" in Settings.",
+      '🎨 Your isle has a new 🎨 Looks tab: lay the whole isle in Autumn Hollow, Midwinter Snow, Ashfields, Moonlit Meadow, Bloodbloom or Glowmoss. Try one on before you buy, and switch back and forth for free once it\'s yours.',
+      '🪧 Name your isle: the name goes up on a sign by the jetty, for you and anyone who visits.',
+      '🏠 Inside each house, the new 🎨 Room tab changes its wallpaper (seven, from Birchwood to a Night Sky), its floor (flagstones, chequers, red carpet, moss and more) and the paint on its roof outside.',
+      "🗡️ Already played today's Daily? The Daily results film now has a Delve deeper button: one tap opens Endless, Horde, the Night Shift or a Crypt Race.",
+      '🌳 New things to build: a Weeping Willow, Grave Crystals, String Lights, a Raven Perch, an Old Well and a Hay Cart outside, and a Telescope and a Writing Desk for inside.',
     ],
     go: ['daily', 'endless'],
   },
