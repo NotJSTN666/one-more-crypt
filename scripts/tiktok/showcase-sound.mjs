@@ -5,9 +5,13 @@
 //
 //   node scripts/tiktok/showcase-sound.mjs <take dir> <out.mp4>
 //
+// CALM=1 swaps the game's music for a quiet score in the recap's voice (scripts/promo/score-showcase.py),
+// with the effects laid lower under it.
+//
 // Everything is rendered on a page with no game running (only the audio module is loaded), so
 // nothing else can leak into the tracks. Needs the dev server: npx vite --port 5199
 import { execFileSync } from 'node:child_process';
+const CALM = !!process.env.CALM;
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -20,7 +24,7 @@ const marks = JSON.parse(readFileSync(`${dir}/marks.json`, 'utf8'));
 const browser = await chromium.launch(BROWSER);
 const page = await browser.newPage();
 await page.goto('http://localhost:5199/privacy.html');
-const tracks = await page.evaluate(async ({ total, events, cuts, ult }) => {
+const tracks = await page.evaluate(async ({ total, events, cuts, ult, calm }) => {
   const a = await import('/src/audio.ts');
   const RATE = 44100;
   const wav = (chans) => {
@@ -39,10 +43,10 @@ const tracks = await page.evaluate(async ({ total, events, cuts, ult }) => {
   };
   const both = (buf) => [buf.getChannelData(0), buf.getChannelData(buf.numberOfChannels > 1 ? 1 : 0)];
 
-  const menu = await a.renderMenu(cuts[1] + 1.5);
+  const menu = calm ? new OfflineAudioContext(2, RATE, RATE).createBuffer(2, RATE, RATE) : await a.renderMenu(cuts[1] + 1.5);
   // heat climbs from 0 to 4 between the end of the title and the ultimate; the boss score after the Night Shift starts
   const rise = cuts[1], top = ult ?? total * 0.8, boss = (ult ?? total) - 3.4;
-  const night = await a.renderNight(total + 0.5, (t) => ({ heat: Math.max(0, Math.min(4, Math.floor(((t - rise) / (top - rise)) * 4.99))), boss: t >= boss }));
+  const night = calm ? new OfflineAudioContext(2, Math.ceil((total + 0.5) * RATE), RATE).createBuffer(2, Math.ceil((total + 0.5) * RATE), RATE) : await a.renderNight(total + 0.5, (t) => ({ heat: Math.max(0, Math.min(4, Math.floor(((t - rise) / (top - rise)) * 4.99))), boss: t >= boss }));
   const music = new OfflineAudioContext(2, night.length, RATE).createBuffer(2, night.length, RATE);
   const X0 = Math.round((cuts[1] - 0.4) * RATE), X1 = Math.round((cuts[1] + 0.6) * RATE);
   for (let c = 0; c < 2; c++) {
@@ -71,10 +75,11 @@ const tracks = await page.evaluate(async ({ total, events, cuts, ult }) => {
     });
   }
   return { music: wav(both(music)), forge: wav(both(forge)), sfx: wav(mix), counts };
-}, { total: marks.total, events: marks.sfx ?? [], cuts: marks.cuts, ult: marks.ults?.[0] });
+}, { total: marks.total, events: marks.sfx ?? [], cuts: marks.cuts, ult: marks.ults?.[0], calm: CALM });
 await browser.close();
 for (const k of ['music', 'forge', 'sfx']) writeFileSync(`${dir}/${k}.wav`, Buffer.from(tracks[k], 'base64'));
 console.log('sound effects:', JSON.stringify(tracks.counts));
+if (CALM) execFileSync('python3', [new URL('../promo/score-showcase.py', import.meta.url).pathname, `${dir}/marks.json`, `${dir}/music.wav`]);
 
 const F = marks.fuses?.[0] ?? 1e4;
 const duck = `if(between(t,${F},${F + 3.4}),0.4,if(between(t,${F + 3.4},${F + 4}),0.4+(t-${F + 3.4}),1))`;
@@ -83,6 +88,6 @@ const swell = `0.5+0.5*min(1,t/${U.toFixed(2)})`;
 const fade = `afade=t=in:d=0.3,afade=t=out:st=${(marks.end + 1.2).toFixed(2)}:d=${(marks.total - marks.end - 1.2).toFixed(2)}`;
 execFileSync('ffmpeg', ['-y', '-v', 'error', '-framerate', '30', '-i', `${dir}/frames/%05d.jpg`, '-i', `${dir}/music.wav`, '-i', `${dir}/forge.wav`, '-i', `${dir}/sfx.wav`,
   '-filter_complex',
-  `[1:a]volume=4.4,volume='${swell}':eval=frame,volume='${duck}':eval=frame,${fade}[m];[2:a]adelay=${Math.round(F * 1000)}|${Math.round(F * 1000)},volume=1.1[f];[3:a]volume=2.2,${fade}[s];[m][f][s]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]`,
+  `[1:a]${CALM ? 'volume=0.9' : `volume=4.4,volume='${swell}':eval=frame`},volume='${duck}':eval=frame,${fade}[m];[2:a]adelay=${Math.round(F * 1000)}|${Math.round(F * 1000)},volume=${CALM ? 0.7 : 1.1}[f];[3:a]volume=${CALM ? 1.1 : 2.2},${fade}[s];[m][f][s]amix=inputs=3:normalize=0:duration=first,alimiter=limit=0.95[a]`,
   '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'slow', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]);
 console.log(`wrote ${out}`);
