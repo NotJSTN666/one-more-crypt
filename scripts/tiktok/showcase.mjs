@@ -4,6 +4,9 @@
 //   Race, the ways to die, Death on floor 150+, Horde, the Night Shift and its ultimate, the story's
 //   world, the heroes, the wardrobe, a dressed-up isle, then the end card. ONLY=a,b picks clips
 //   (they keep this order). FADE=1 leaves out the white flash on each cut, for black fades.
+//   CLEAN=1 records the footage alone (no words, flash or end card) for scripts/promo/remotion,
+//   which draws those itself: marks.json then also holds each clip's words and, for every frame,
+//   where the board, the hero, Death and the things worth pointing at are on screen.
 //
 //   node scripts/tiktok/showcase.mjs wide|tall <out dir>
 //
@@ -16,7 +19,8 @@ const BROWSER = existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/op
 
 const shape = process.argv[2] === 'tall' ? 'tall' : 'wide';
 const OUT = process.argv[3];
-const FADE = !!process.env.FADE;
+const CLEAN = !!process.env.CLEAN;
+const FADE = !!process.env.FADE || CLEAN;
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null; // (to try out some clips alone)
 const FPS = 30;
 const STEP = 1000 / FPS;
@@ -134,27 +138,59 @@ const keepSfx = async () => sounds.push(...(await p.evaluate(() => (window.__sfx
 
 // ---- recording: a clip starts on a flash and its words fade in ----
 let frame = 0;
-const marks = { cuts: [], fuses: [], ults: [] };
+const marks = { cuts: [], fuses: [], ults: [], caps: [], track: [] };
 let clipStart = 0;
 let words = '';
 const clip = async (html) => {
   words = html;
   clipStart = frame;
   marks.cuts.push(frame / FPS);
+  marks.caps.push(html);
   await p.evaluate((html) => { const c = document.getElementById('sc-cap'); c.innerHTML = html ? `<span>${html}</span>` : ''; c.style.opacity = 0; }, html);
 };
 const shot = async () => {
   const k = frame - clipStart;
-  await p.evaluate(([k, rec, words, fade]) => {
+  await p.evaluate(([k, rec, words, fade, clean]) => {
     window.__rec = rec;
     // (FADE=1: no white flash; showcase-sound.mjs dips each cut to black instead)
     document.getElementById('sc-flash').style.opacity = fade ? 0 : Math.max(0, 0.85 - k * 0.12);
     const c = document.getElementById('sc-cap');
-    c.style.opacity = words ? Math.min(1, Math.max(0, (k - 2) / 6)) : 0;
+    c.style.opacity = words && !clean ? Math.min(1, Math.max(0, (k - 2) / 6)) : 0;
     c.style.transform = `translateY(${Math.max(0, 8 - k)}px)`;
-  }, [k, frame / FPS, words, FADE]);
+  }, [k, frame / FPS, words, FADE, CLEAN]);
   await tick();
+  if (CLEAN) marks.track[frame] = await p.evaluate(TRACK, DPR).catch(() => ({})); // (a page mid-reload has nothing to track)
   await p.screenshot({ path: `${OUT}/frames/${String(frame++).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 90 });
+};
+// (CLEAN=1) where things are on screen this frame, in the video's pixels
+const DPR = shape === 'tall' ? 3 : 1.5;
+const TRACK = (dpr) => {
+  const box = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return null;
+    return [r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr].map((v) => Math.round(v));
+  };
+  const out = {};
+  const ov = document.querySelector('#overlay');
+  const board = document.getElementById('board');
+  const g = window.cryptfall?.game;
+  if (board && (!ov || ov.hidden) && board.getBoundingClientRect().width) {
+    const b = box(board);
+    if (b) {
+      out.board = b;
+      const tile = (x, y) => [Math.round(b[0] + ((x + 0.5) / 7) * b[2]), Math.round(b[1] + ((y + 0.5) / 7) * b[3])];
+      if (g?.player) out.hero = tile(g.player.x, g.player.y);
+      if (g?.reaper && !g.reaper.waiting) out.reaper = tile(g.reaper.x, g.reaper.y);
+    }
+  }
+  const pick = (k, sel) => { const v = box(document.querySelector(sel)); if (v) out[k] = v; };
+  pick('offer', '.offer button.selected, .offer button');
+  pick('row', '#board-body ol li');
+  pick('rivals', '#race-rivals');
+  pick('card', '.hero-card.selected');
+  pick('ward', '#ward-live');
+  return out;
 };
 const hold = async (s) => { for (let i = 0; i < Math.round(s * FPS); i++) await shot(); };
 
@@ -332,7 +368,7 @@ if (want('deaths')) {
     await startEndless(['barbarian', 'mage', 'rogue', 'paladin'][d]);
     await tick(20);
     if (d === 0) await clip('Every death <b>hits different</b>.');
-    else { clipStart = frame; marks.cuts.push(frame / FPS); await p.evaluate(() => { const c = document.getElementById('sc-cap'); c.innerHTML = '<span>Every death <b>hits different</b>.</span>'; }); }
+    else { clipStart = frame; marks.cuts.push(frame / FPS); marks.caps.push(null); await p.evaluate(() => { const c = document.getElementById('sc-cap'); c.innerHTML = '<span>Every death <b>hits different</b>.</span>'; }); }
     // (the words stay up across the four)
     if (d > 0) clipStart = frame - 8;
     await p.evaluate((kind) => {
@@ -518,7 +554,7 @@ if (want('end')) {
   await clip('');
   marks.end = frame / FPS;
   for (let i = 0; i < Math.round(3.6 * FPS); i++) {
-    await p.evaluate((a) => { document.getElementById('sc-end').style.opacity = a; }, Math.min(1, i / 8));
+    if (!CLEAN) await p.evaluate((a) => { document.getElementById('sc-end').style.opacity = a; }, Math.min(1, i / 8));
     await shot();
   }
 }
