@@ -3488,7 +3488,7 @@ function showDeath(r: RunResult, best: boolean) {
   on('#remind', async () => {
     const btn = $('remind') as HTMLButtonElement;
     btn.disabled = true;
-    const on = '<p class="fine reminder-on">🔔 Reminders on: 8 AM when a new crypt opens, 7 PM if you haven\'t played, and when a rival passes you. Change them in your profile.</p>';
+    const on = '<p class="fine reminder-on">🔔 Reminders on: 8 AM when a new crypt opens, 7 PM if you haven\'t played, when a rival passes you, and when someone @mentions you in the chat. Change them in your profile.</p>';
     try {
       if (!signedIn()) {
         // Ask while we still have the tap, then make the account the reminders belong to.

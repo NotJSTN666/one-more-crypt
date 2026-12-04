@@ -880,6 +880,38 @@ revoke all on function public.seen_mentions() from public;
 grant execute on function public.my_mentions() to authenticated;
 grant execute on function public.seen_mentions() to authenticated;
 
+-- Mentions as phone notifications, for players with reminders on (and "Chat" left ticked).
+-- The moment one is noted, the trigger asks the mention-push Edge Function to send it (it waits a
+-- few seconds first, and skips it if the game was open and showed it); the hourly reminders job
+-- sends any that didn't go. Each is sent at most once (pushed_at). The function's address is kept
+-- in push_config.mention_url: update public.push_config set mention_url = 'https://<project>.supabase.co/functions/v1/mention-push' where id = 1;
+alter table public.chat_mentions add column if not exists pushed_at timestamptz;
+alter table public.push_subs add column if not exists mentions boolean not null default true;
+alter table public.push_config add column if not exists mention_url text;
+create extension if not exists pg_net;
+create or replace function public.push_chat_mention() returns trigger language plpgsql security definer set search_path = public as $$ declare v_url text; begin select mention_url into v_url from push_config where id = 1; if v_url like 'https://%' then perform net.http_post(url := v_url, body := jsonb_build_object('id', new.id), headers := '{"Content-Type": "application/json"}'::jsonb); end if; return new; exception when others then return new; end $$;
+revoke all on function public.push_chat_mention() from public;
+drop trigger if exists chat_mentions_push on public.chat_mentions;
+create trigger chat_mentions_push after insert on public.chat_mentions for each row execute function public.push_chat_mention();
+-- save_push gains p_mentions (replaced rather than overloaded, as before).
+drop function if exists public.save_push(text, text, text, text, boolean, boolean, boolean);
+create or replace function public.save_push(p_endpoint text, p_p256dh text, p_auth text, p_tz text, p_morning boolean, p_evening boolean, p_rivals boolean default true, p_mentions boolean default true)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in.'; end if;
+  if p_endpoint !~ '^https://' then raise exception 'Not a push address.'; end if;
+  insert into public.push_subs (endpoint, user_id, p256dh, auth, tz, morning, evening, rivals, mentions)
+  values (p_endpoint, auth.uid(), p_p256dh, p_auth, coalesce(nullif(left(p_tz, 64), ''), 'America/Chicago'), p_morning, p_evening, coalesce(p_rivals, true), coalesce(p_mentions, true))
+  on conflict (endpoint) do update set
+    user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+    tz = excluded.tz, morning = excluded.morning, evening = excluded.evening, rivals = excluded.rivals, mentions = excluded.mentions;
+  delete from public.push_subs where endpoint in (
+    select endpoint from public.push_subs where user_id = auth.uid() order by created_at desc offset 10
+  );
+end $$;
+revoke all on function public.save_push(text, text, text, text, boolean, boolean, boolean, boolean) from public;
+grant execute on function public.save_push(text, text, text, text, boolean, boolean, boolean, boolean) to authenticated;
+
 -- How many are in the crypt right now, for a phone widget or any outside display: counts only,
 -- from the Census's presence rows (a game checks in about once a minute while it's open).
 -- GET <project>/rest/v1/rpc/players_now?apikey=<publishable key> answers {"online", "playing", "at"}.

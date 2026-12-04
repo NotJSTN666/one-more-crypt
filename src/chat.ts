@@ -111,7 +111,19 @@ export async function startChat(h: ChatHost) {
     window.setTimeout(paintTyping, TYPING_MS + 50);
   }, dropLine);
   void missedMentions();
+  // Opened from a notification ("someone mentioned you"): straight to the chat.
+  if (new URLSearchParams(location.search).has('chat')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('chat');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    openChat();
+  }
 }
+
+// A notification tapped while the game is already open asks it to open the chat (see sw.js).
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if ((e.data as { open?: string } | null)?.open === 'chat') openChat();
+});
 
 /** Mentions from while the game was shut: one pop-up for them all. */
 async function missedMentions() {

@@ -3,6 +3,7 @@
 //   8 AM - a new crypt is open (with yesterday's champion);
 //   7 PM - the crypt closes soon, only if they haven't descended into it yet;
 //   rival alerts - someone passed them on today's daily or this week's Endless board.
+//   chat mentions - any @mention the mention-push Edge Function didn't send (one note a player).
 // Nobody is reminded about a crypt they've already played, and each reminder goes out at
 // most once per local day (GitHub can run the job late, so each has a few hours' window).
 //
@@ -126,7 +127,7 @@ async function send(sub, payload, ttlHours) {
       TTL: Math.round(ttlHours * 3600),
       urgency: 'normal',
       // An unread notification is replaced by a newer one of the same kind.
-      topic: payload.tag === 'rival' || payload.tag === 'news' ? payload.tag : 'daily',
+      topic: ['rival', 'news', 'mention'].includes(payload.tag) ? payload.tag : 'daily',
     });
     return true;
   } catch (e) {
@@ -338,6 +339,35 @@ for (const sub of subs) {
   }
 }
 console.log(`Sent ${sent} reminder(s) and ${rivalsSent} rival alert(s) to ${subs.length} signed-up device(s).`);
+
+// ---------- chat mentions the Edge Function didn't send ----------
+// Unseen, unsent mentions from the last few hours (and a few minutes old, so the function has had
+// its turn), gathered into one notification a player. Each is marked sent either way.
+let mentionsSent = 0;
+try {
+  const fresh = new Date(now - 6 * HOUR_MS).toISOString();
+  const settled = new Date(now - 5 * 60_000).toISOString();
+  const waiting = await rest(`chat_mentions?pushed_at=is.null&seen=is.false&created_at=gt.${enc(fresh)}&created_at=lt.${enc(settled)}&select=id,user_id,from_name,body&order=id.asc`);
+  const ears = waiting.length ? await rest('push_subs?mentions=is.true&select=endpoint,user_id,p256dh,auth') : [];
+  const byPlayer = new Map();
+  for (const m of waiting) byPlayer.set(m.user_id, [...(byPlayer.get(m.user_id) ?? []), m]);
+  for (const [userId, list] of byPlayer) {
+    const ids = list.map((m) => m.id).join(',');
+    if (!DRY_RUN) await rest(`chat_mentions?id=in.(${ids})&pushed_at=is.null`, { method: 'PATCH', body: JSON.stringify({ pushed_at: new Date().toISOString() }) });
+    const last = list[list.length - 1];
+    const body = last.body.length > 120 ? `${last.body.slice(0, 118)}…` : last.body;
+    const payload = list.length > 1
+      ? { title: `💬 ${list.length} mentions in the crypt chat`, body: `${last.from_name}: ${body}`, tag: 'mention', url: `${SITE}?chat=1` }
+      : { title: `💬 ${last.from_name} mentioned you`, body, tag: 'mention', url: `${SITE}?chat=1` };
+    for (const sub of ears) {
+      if (sub.user_id !== userId) continue;
+      if (await send(sub, payload, 6)) mentionsSent++;
+    }
+  }
+  console.log(`Sent ${mentionsSent} chat mention notification(s).`);
+} catch (e) {
+  console.log(`Chat mention notifications skipped (${e.message.slice(0, 80)}).`);
+}
 
 // ---------- 8 AM email reminders ----------
 let mails = [];

@@ -1,7 +1,7 @@
 // Lets the game install as an app and open offline. Always tries the network first so
 // players get new versions straight away; the cache is only a fallback.
 const CACHE = 'omc-v3';
-const VERSION = 3; // shown on test notifications, to check which version a phone runs
+const VERSION = 4; // shown on test notifications, to check which version a phone runs
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -26,7 +26,8 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-// Daily reminders, sent by scripts/reminders.mjs: show them, and open the game on tap.
+// Daily reminders, rival alerts and chat mentions, sent by scripts/reminders.mjs (and mentions by
+// supabase/functions/mention-push): show them, and open the game on tap.
 self.addEventListener('push', (e) => {
   let data = {};
   try {
@@ -53,7 +54,10 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => c.url.startsWith(self.registration.scope));
-      return open ? open.focus() : self.clients.openWindow(url);
+      if (!open) return self.clients.openWindow(url);
+      // (a mention: the open game goes to its chat)
+      if (e.notification.data?.url?.includes('chat=')) open.postMessage({ open: 'chat' });
+      return open.focus();
     }),
   );
 });

@@ -760,6 +760,7 @@ function remindersCard(): string {
       <label class="check"><input type="checkbox" id="rem-morning" ${p?.morning ? 'checked' : ''} /> 8 AM: a new crypt is open</label>
       <label class="check"><input type="checkbox" id="rem-evening" ${p?.evening ? 'checked' : ''} /> 7 PM: if you haven't descended yet</label>
       <label class="check"><input type="checkbox" id="rem-rivals" ${p?.rivals ? 'checked' : ''} /> Rivals: when someone passes you on a leaderboard</label>
+      <label class="check"><input type="checkbox" id="rem-mentions" ${p?.mentions ? 'checked' : ''} /> Chat: when someone @mentions you</label>
       <p class="fine" id="rem-status" role="status">Your local time. Skipped on days you've already played.</p>
     </div>`;
 }
@@ -768,20 +769,22 @@ function wireReminders() {
   const morning = document.querySelector<HTMLInputElement>('#rem-morning');
   const evening = document.querySelector<HTMLInputElement>('#rem-evening');
   const rivals = document.querySelector<HTMLInputElement>('#rem-rivals');
+  const mentions = document.querySelector<HTMLInputElement>('#rem-mentions');
   const status = document.querySelector<HTMLElement>('#rem-status');
-  if (!morning || !evening || !rivals || !status) return;
-  const boxes = [morning, evening, rivals];
+  if (!morning || !evening || !rivals || !mentions || !status) return;
+  const boxes = [morning, evening, rivals, mentions];
   const change = async () => {
     boxes.forEach((b) => (b.disabled = true));
     status.textContent = 'Saving…';
     try {
-      await enableReminders({ morning: morning.checked, evening: evening.checked, rivals: rivals.checked });
+      await enableReminders({ morning: morning.checked, evening: evening.checked, rivals: rivals.checked, mentions: mentions.checked });
       status.textContent = boxes.some((b) => b.checked) ? 'Notifications on. Your local time.' : 'Notifications off.';
     } catch (e) {
       const p = reminderPrefs();
       morning.checked = Boolean(p?.morning);
       evening.checked = Boolean(p?.evening);
       rivals.checked = Boolean(p?.rivals);
+      mentions.checked = Boolean(p?.mentions);
       status.textContent = (e as Error).message;
     }
     boxes.forEach((b) => (b.disabled = false));

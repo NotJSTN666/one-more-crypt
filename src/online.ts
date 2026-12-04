@@ -832,13 +832,15 @@ export interface PushSignup {
   morning: boolean;
   evening: boolean;
   rivals: boolean;
+  mentions: boolean;
 }
 
 export async function savePush(s: PushSignup): Promise<void> {
   const sb = await client();
   const args = { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth, p_tz: s.tz, p_morning: s.morning, p_evening: s.evening };
-  let { error } = await sb.rpc('save_push', { ...args, p_rivals: s.rivals });
-  // A server without rival alerts yet: save the rest.
+  let { error } = await sb.rpc('save_push', { ...args, p_rivals: s.rivals, p_mentions: s.mentions });
+  // A server without chat mentions, or rival alerts, yet: save the rest.
+  if (error?.code === 'PGRST202') ({ error } = await sb.rpc('save_push', { ...args, p_rivals: s.rivals }));
   if (error?.code === 'PGRST202') ({ error } = await sb.rpc('save_push', args));
   if (error) throw friendly(error, 'Could not turn on reminders.');
 }
