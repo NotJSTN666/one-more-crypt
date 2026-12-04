@@ -1,4 +1,6 @@
 import { PORTAL } from './portal';
+import { showSupportScreen } from './patron';
+import { pxi } from './pixel-icons';
 // The Crypt Hall: a trophy room for everything a player has done. Boss trophies on
 // the wall, a statue of each hero's deepest run, banners for achievements and combos, and
 // tabs to wear titles and looks and to read the Bestiary. Anyone can visit another
@@ -28,6 +30,8 @@ import { esc, on, overlay, screen, showOverlay, toast } from './ui';
 /** What a Hall shows: your own progress, or a cleaned-up copy of someone else's. */
 export interface HallData {
   name: string;
+  /** A supporter on Ko-fi. */
+  patron: boolean;
   /** The aura each hero radiates, from the Wardrobe. */
   auras: Partial<Record<HeroId, string>>;
   /** Their isle, to visit. */
@@ -111,6 +115,7 @@ export function hallData(name: string, m: Partial<Meta> | Record<string, unknown
   const streak = { current: num(st.last, 1e6) >= today - 1 ? count : 0, best: Math.max(num(st.best, 10000), count) };
   return {
     name,
+    patron: raw.patron === true,
     isle: cleanIsle(raw.isle),
     auras: Object.fromEntries(
       Object.entries(obj(raw.outfits))
@@ -1802,6 +1807,7 @@ export function showPublicHall(name: string, back: () => void, tab: 'trophies' |
     <h2>${esc(d.name)}'s Hall</h2>
     <canvas id="hall-canvas" class="hall-canvas" width="${W}" height="${H}" aria-label="${esc(d.name)}'s trophy room"></canvas>
     ${rankBar(d.earned)}
+    ${d.patron && !PORTAL ? `<div class="patron-line"><p>${pxi('heart')} <b class="no-tr">${esc(d.name)}</b> <span>helps keep the crypt open.</span></p>${meta.patron ? '' : '<button class="btn" id="hall-support">Keep it open too<small>See what supporters get</small></button>'}</div>` : ''}
     <div class="tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
     ${tab === 'bestiary' ? bestiaryBody(d) : trophiesBody(d)}
     ${isleVisitor && (d.isle.placed.length || d.isle.land) ? `<button class="btn" id="hall-isle">🏝️ Visit ${esc(d.name)}'s Isle</button>` : ''}
@@ -1810,6 +1816,7 @@ export function showPublicHall(name: string, back: () => void, tab: 'trophies' |
     <button class="btn primary" id="back">Back</button>`);
   startCanvas(d);
   on('#hall-isle', () => isleVisitor?.(d.name, d.isle, () => showPublicHall(d.name, back, tab, d)));
+  on('#hall-support', () => showSupportScreen(() => showPublicHall(d.name, back, tab, d)));
   overlay.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
     b.addEventListener('click', () => showPublicHall(d.name, back, b.dataset.tab as typeof tab, d)),
   );

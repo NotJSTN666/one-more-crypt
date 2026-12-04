@@ -7633,3 +7633,21 @@ html.calm .delve-pop { animation: none; }
 .free-portrait.freed .free-chains { opacity: 0; transform: scale(1.4); }
 @keyframes free-pop { 40% { transform: scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .free-hero, .free-card, .free-portrait.freed img { animation: none; } }
+
+/* ---------- supporters ---------- */
+/* the support screen: your own hero and name as a supporter would look */
+.patron-preview { display: flex; align-items: center; gap: 16px; max-width: 440px; margin: 14px auto 4px; padding: 14px 18px; text-align: left; border: 1px solid rgba(242, 193, 78, 0.35); border-radius: 8px; background: rgba(242, 193, 78, 0.06); }
+.patron-preview .hero-portrait { flex: none; image-rendering: pixelated; }
+.pp-who { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.pp-name { font-weight: 600; font-size: 1.05rem; overflow-wrap: anywhere; }
+.pp-who small { font-family: var(--read); font-size: 12px; color: var(--muted); line-height: 1.35; }
+/* a heart by a supporter's name on the leaderboards */
+.patron-mark .pxi { width: 0.95em; height: 0.95em; vertical-align: -0.12em; }
+/* a supporter's Hall */
+.patron-line { margin: 10px auto 4px; max-width: 440px; text-align: center; }
+.patron-line p { margin: 0 0 8px; font-family: var(--read); color: var(--gold); }
+/* after a run, at a happy moment */
+.tip-moment { margin: 14px auto 4px; max-width: 440px; padding: 12px 14px; text-align: center; border: 1px solid rgba(242, 193, 78, 0.3); border-radius: 8px; background: rgba(242, 193, 78, 0.05); }
+.tip-moment p { margin: 0 0 10px; font-family: var(--read); font-size: 14px; line-height: 1.4; color: var(--muted); }
+.tip-moment b { color: var(--gold); }
+.tip-moment .btn { margin: 0 auto; }

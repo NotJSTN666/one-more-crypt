@@ -20,6 +20,7 @@ import { drawGhosts, startGhosts, watching } from './ghosts';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
 import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
+import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
 import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
 import { Renderer } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
@@ -1390,16 +1391,32 @@ document.addEventListener('click', (e) => {
 });
 
 function showSupport(back: () => void) {
+  // What a supporter gets, shown on their own hero and name: the rainbow aura and the title.
+  const hero = meta.hero;
+  const o = outfitFor(hero);
+  const prism = auraClass(PATRON_AURA);
+  const name = playerName();
+  const named = Boolean(name) && !/^Guest\d{5}$/.test(name);
   showOverlay('support', `
     <h2>${pxi('heart')} Keep the crypt open</h2>
     <p class="sub">One More Crypt is free to play, with no ads.</p>
+    ${meta.patron ? '' : `<div class="patron-preview">
+      <img class="hero-portrait ${prism.cls}" style="${prism.style}" src="${heroPortrait(hero, {}, [], 8, o.look, o.head)}" alt="" width="96" height="96" />
+      <div class="pp-who">
+        ${named ? `<span class="pp-name no-tr">${styledName(name, myNameStyle())}</span>` : ''}
+        <em class="title-tag ${titleFxClass(PATRON_TITLE)}">${esc(titleName(PATRON_TITLE))}</em>
+        <small>How you'd look on every leaderboard, with the rainbow Patron's Prism aura</small>
+      </div>
+    </div>`}
     <p class="fine">Donations are welcome and help keep the crypt open: the servers, the leaderboards and a new crypt every day. Supporters get the Patron of the Crypt title and the rainbow Patron's Prism aura as thanks.</p>
-    ${meta.patron ? '<p class="fine">You already support the crypt. Thank you!</p>' : ''}
+    ${meta.patron ? '<p class="fine">You already support the crypt. Thank you!</p>' : '<p class="fine">Put your name from the game in your Ko-fi message, so the thanks reach your account.</p>'}
     <button class="btn primary" id="kofi-go">${pxi('heart')} Donate on Ko-fi</button>
     <button class="btn" id="back">Back</button>`);
+  paintBoardNames(overlay);
   on('#kofi-go', () => window.open(KOFI_URL, '_blank', 'noopener'));
   on('#back', back);
 }
+onShowSupport(showSupport);
 $('menu-btn').addEventListener('click', () => showPause());
 
 function updateMuteIcon() {
@@ -3332,6 +3349,7 @@ function showDeath(r: RunResult, best: boolean) {
     ${earned.length ? `<p class="earned-feats">${earned.slice(0, 3).map((e) => `<span>${e}</span>`).join('')}${earned.length > 3 ? `<span>+${earned.length - 3} more</span>` : ''}</p>` : ''}
     ${lastWelcome ? seven : ''}
     ${lastMidwinter ? midwinterTrackHtml() : ''}
+    ${ch ? '' : tipMomentHtml(r, daily)}
     ${ch ? challengeResultHtml(r, ch) : ''}
     ${daily ? `${tomorrowHtml()}${reminderPromptHtml()}${keepGoingHtml()}` : ch ? '<button class="btn primary retry-btn" id="retry-challenge">↻ Retry<small>Same crypt, same hero</small></button>' : `<button class="btn primary retry-btn" id="again">↻ Retry<small>Straight back in as the ${esc(HERO_BY_ID[game.hero].name)}<span class="keys-hint"> · Enter or R</span></small></button>`}
     ${askName ? claimInlineHtml(claimText) : ''}
@@ -3360,7 +3378,7 @@ function showDeath(r: RunResult, best: boolean) {
       ${discordBtn}
       ${ONLINE ? inviteButtonHtml() : ''}
       ${onlineCountHtml()}
-      ${tipNoteHtml()}
+      ${tipMomentFor === r ? '' : tipNoteHtml()}
       ${followXHtml}
     </details>
   `);
@@ -3429,6 +3447,7 @@ function showDeath(r: RunResult, best: boolean) {
   on('#ossuary', () => showOssuary(backHere));
   on('#unlock-hint', () => showOssuary(backHere));
   on('#hall', () => openHall(backHere));
+  on('#tip-support', () => showSupport(backHere));
   on('#invite', () => showInvite(backHere));
   on('#title', () => {
     newGame('endless');
@@ -3596,8 +3615,41 @@ async function shareDepth(r: RunResult, kicker: string, run: ColumnRun, beat: nu
 /** Now and then after a run (the 5th, then every 10th), a quiet thank-you with the tip jar. Never for patrons. */
 function tipNoteHtml(): string {
   const runs = runsPlayed();
-  if (meta.patron || runs < 5 || runs % 10 !== 5) return '';
+  if (meta.patron || PORTAL || runs < 5 || runs % 10 !== 5) return '';
   return `<p class="fine tip-note">Thanks for playing. One More Crypt is free with no ads; if you're enjoying it, a <a href="${KOFI_URL}" target="_blank" rel="noopener">❤️ tip on Ko-fi</a> keeps the crypt open.</p>`;
+}
+
+// A word about the tip jar at a happy moment: a new personal best, or a Daily streak reaching a
+// milestone. At most once every few days, never in a player's first runs, never for patrons.
+const TIP_ASKED_KEY = 'omc:tip-asked';
+const TIP_EVERY_DAYS = 5;
+const STREAK_MOMENTS = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
+let tipMomentFor: RunResult | null = null;
+
+function tipMomentHtml(r: RunResult, daily: boolean): string {
+  if (meta.patron || PORTAL || runsPlayed() < 3) return '';
+  const today = dailyNumber();
+  if (tipMomentFor !== r) {
+    // (decided once per run, so coming back to this screen shows the same thing)
+    let asked = 0;
+    try {
+      asked = Number(localStorage.getItem(TIP_ASKED_KEY)) || 0;
+    } catch {
+      // no storage: ask as if never asked
+    }
+    if (asked && today - asked < TIP_EVERY_DAYS) return '';
+    const streak = daily ? streakStats(save, today).current : 0;
+    if (!lastPersonalBest && !STREAK_MOMENTS.includes(streak)) return '';
+    tipMomentFor = r;
+    try {
+      localStorage.setItem(TIP_ASKED_KEY, String(today));
+    } catch {
+      // ignore
+    }
+  }
+  const streak = daily ? streakStats(save, today).current : 0;
+  const cheer = lastPersonalBest ? 'Your best run yet!' : `${streak} days in a row!`;
+  return `<div class="tip-moment"><p><b>${cheer}</b> <span>One More Crypt is free, with no ads. If it made your day, supporters keep the crypt open.</span></p><button class="btn" id="tip-support">${pxi('heart')} Keep the crypt open<small>See what supporters get</small></button></div>`;
 }
 
 // ---------- challenge links ----------

@@ -558,6 +558,16 @@ export const STRINGS: Record<string, Row> = {
   'One More Crypt is free to play, with no ads.': ['One More Crypt es gratis y sin anuncios.', 'One More Crypt é grátis e sem anúncios.', 'One More Crypt est gratuit, sans pubs.'],
   'Donations are welcome and help keep the crypt open: the servers, the leaderboards and a new crypt every day. Supporters get the Patron of the Crypt title and the rainbow Patron\'s Prism aura as thanks.': ['Las donaciones son bienvenidas y mantienen la cripta abierta: los servidores, las clasificaciones y una cripta nueva cada día. Como agradecimiento, quien apoya recibe el título Patron of the Crypt y el aura arcoíris Patron\'s Prism.', 'Doações são bem-vindas e mantêm a cripta aberta: os servidores, os rankings e uma cripta nova todo dia. Como agradecimento, apoiadores ganham o título Patron of the Crypt e a aura arco-íris Patron\'s Prism.', "Les dons sont les bienvenus et gardent la crypte ouverte : les serveurs, les classements et une nouvelle crypte chaque jour. En remerciement, les soutiens reçoivent le titre Patron of the Crypt et l'aura arc-en-ciel Patron's Prism."],
   'Donate on Ko-fi': ['Donar en Ko-fi', 'Doar no Ko-fi', 'Faire un don sur Ko-fi'],
+  "How you'd look on every leaderboard, with the rainbow Patron's Prism aura": ['Así te verías en todas las clasificaciones, con el aura arcoíris Prisma del Mecenas', 'Assim você apareceria em todos os placares, com a aura arco-íris Prisma do Patrono', "Ton allure dans tous les classements, avec l'aura arc-en-ciel Prisme du Mécène"],
+  'Put your name from the game in your Ko-fi message, so the thanks reach your account.': ['Pon tu nombre del juego en tu mensaje de Ko-fi para que el agradecimiento llegue a tu cuenta.', 'Coloque seu nome do jogo na mensagem do Ko-fi, para o agradecimento chegar à sua conta.', 'Mets ton nom du jeu dans ton message Ko-fi, pour que le merci arrive sur ton compte.'],
+  'helps keep the crypt open.': ['ayuda a mantener abierta la cripta.', 'ajuda a manter a cripta aberta.', 'aide à garder la crypte ouverte.'],
+  'Helps keep the crypt open': ['Ayuda a mantener abierta la cripta', 'Ajuda a manter a cripta aberta', 'Aide à garder la crypte ouverte'],
+  Supporter: ['Mecenas', 'Apoiador', 'Soutien'],
+  'Keep it open too': ['Mantenla abierta tú también', 'Mantenha-a aberta também', 'Garde-la ouverte toi aussi'],
+  'See what supporters get': ['Mira lo que reciben los mecenas', 'Veja o que os apoiadores ganham', 'Vois ce que reçoivent les soutiens'],
+  'Your best run yet!': ['¡Tu mejor partida hasta ahora!', 'Sua melhor partida até agora!', 'Ta meilleure partie à ce jour !'],
+  '{0} days in a row!': ['¡{0} días seguidos!', '{0} dias seguidos!', '{0} jours de suite !'],
+  'One More Crypt is free, with no ads. If it made your day, supporters keep the crypt open.': ['One More Crypt es gratis y sin anuncios. Si te alegró el día, los mecenas mantienen abierta la cripta.', 'One More Crypt é grátis e sem anúncios. Se ele alegrou seu dia, os apoiadores mantêm a cripta aberta.', "One More Crypt est gratuit, sans pubs. S'il a égayé ta journée, ce sont les soutiens qui gardent la crypte ouverte."],
 
   // ---------- death and results ----------
   'You have fallen': ['Has caído', 'Você caiu', 'Tu es tombé'],
