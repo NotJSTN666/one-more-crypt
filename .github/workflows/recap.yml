@@ -7,9 +7,14 @@ name: Daily recap film
 on:
   schedule:
     # 00:10 Central: 06:10 UTC in winter (CST), 05:10 UTC in summer (CDT). Both fire; the check
-    # below lets through the one that lands after midnight Central (it may run late).
+    # below lets through the one that lands after midnight Central (it may run late). GitHub can
+    # drop a scheduled run altogether, so three more follow; each skips the filming once the
+    # site already has that Daily's film.
     - cron: '10 5 * * *'
     - cron: '10 6 * * *'
+    - cron: '40 6 * * *'
+    - cron: '40 7 * * *'
+    - cron: '40 8 * * *'
   workflow_dispatch:
     inputs:
       daily:
@@ -65,6 +70,12 @@ jobs:
           node scripts/recap/build-data.mjs "$dir"
           runs=$(node -e "console.log(require('./$dir/data.json').runs.length)")
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          # a later scheduled run, once this Daily's film is already up: nothing left to do
+          live=$(curl -s https://onemorecrypt.com/recap/latest.json | node -e "let s='';process.stdin.on('data',(d)=>(s+=d)).on('end',()=>{try{console.log(JSON.parse(s).daily??0)}catch{console.log(0)}})")
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$live" = "$(basename "$dir")" ]; then
+            echo "Daily #$live's film is already up."
+            runs=0
+          fi
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
       - name: Film it
         if: steps.when.outputs.go && steps.data.outputs.runs >= 5
