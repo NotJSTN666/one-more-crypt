@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Recap films · One More Crypt</title>
+<!-- The Daily recap films, to save for posting. The Crypt Census links here with ?f=<cut>, and the
+     chosen file starts downloading straight away: a download link only works from the site that
+     serves the file, which the Census (on claude.ai) is not. Reads recap/latest.json. -->
+<style>
+  :root { color-scheme: dark; --bg: #0b0710; --panel: #150e1d; --line: #2d2139; --bone: #e8dcc4; --dust: #9a8fa8; --blood: #d23a46; --candle: #f2c14e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--bone); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px max(16px, 5vw) 40px; }
+  h1 { margin: 0 0 4px; font: 400 34px/1.1 Georgia, serif; color: var(--blood); }
+  p { margin: 0 0 16px; color: var(--dust); }
+  .msg { color: var(--candle); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  a.file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; color: var(--bone); text-decoration: none; }
+  a.file:hover, a.file:focus-visible { border-color: var(--candle); outline: none; }
+  a.file.on { border-color: var(--candle); }
+  a.file b { font-weight: 600; }
+  a.file span { grid-column: 1; color: var(--dust); font-size: 14px; }
+  a.file i { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; color: var(--candle); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Recap films</h1>
+  <p id="what">Finding the latest Daily recap…</p>
+  <p class="msg" id="msg" hidden></p>
+  <ul id="files"></ul>
+</main>
+<script>
+{
+  const CUTS = [
+    { f: 'vertical', key: 'full', name: 'Vertical, full quality', use: 'TikTok, YouTube Shorts, Instagram Reels' },
+    { f: 'wide', key: 'fullWide', name: 'Horizontal, full quality', use: 'YouTube, X' },
+    { f: 'small', key: 'video', name: 'Vertical, small', use: 'Discord and X (well under Discord’s 10 MB)' },
+    { f: 'small-wide', key: 'videoWide', name: 'Horizontal, small', use: 'Discord and X' },
+  ];
+  const q = new URLSearchParams(location.search);
+  const want = q.get('f');
+  const wantDaily = Number(q.get('n')) || 0;
+  const $ = (id) => document.getElementById(id);
+  const mb = (bytes) => (bytes ? `${(bytes / 1e6).toFixed(1)} MB` : '');
+  fetch('recap/latest.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => {
+      if (!r || !r.daily) {
+        $('what').textContent = 'No recap film is up yet.';
+        return;
+      }
+      $('what').textContent = `Daily #${r.daily} · ${r.date} · ${r.runs} went down. Tap a film to save it.`;
+      if (wantDaily && wantDaily !== r.daily) {
+        $('msg').textContent = `Daily #${wantDaily}'s film isn't up (it needs 5 runs, and goes up just after midnight Central). These are Daily #${r.daily}'s.`;
+        $('msg').hidden = false;
+      }
+      const list = CUTS.filter((c) => r[c.key]);
+      $('files').innerHTML = list
+        .map((c) => `<li><a class="file" data-f="${c.f}" href="${r[c.key]}" download="one-more-crypt-daily-${r.daily}-${c.f}.mp4"><b>${c.name}</b><span>${c.use}</span><i>Save ↓</i></a></li>`)
+        .join('');
+      // sizes, once known
+      for (const a of $('files').querySelectorAll('a')) {
+        fetch(a.getAttribute('href'), { method: 'HEAD' })
+          .then((h) => { const s = mb(Number(h.headers.get('content-length'))); if (s) a.querySelector('i').textContent = `Save ↓ ${s}`; })
+          .catch(() => {});
+      }
+      const pick = want && $('files').querySelector(`a[data-f="${CSS.escape(want)}"]`);
+      if (pick && !(wantDaily && wantDaily !== r.daily)) {
+        pick.classList.add('on');
+        $('msg').textContent = `Saving: ${pick.querySelector('b').textContent}. If it doesn't start, tap it below.`;
+        $('msg').hidden = false;
+        pick.click();
+      } else if (want && !pick && !(wantDaily && wantDaily !== r.daily)) {
+        $('msg').textContent = 'That cut wasn’t made for this Daily. Here is what there is.';
+        $('msg').hidden = false;
+      }
+    })
+    .catch(() => { $('what').textContent = 'Could not load the recap. Try again in a moment.'; });
+}
+</script>
+</body>
+</html>

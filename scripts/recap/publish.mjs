@@ -1,5 +1,6 @@
 // Readies a finished recap for the site: lighter copies of the vertical video (for phones) and,
-// if made, the wide one (for computers), poster frames
+// if made, the wide one (for computers), the full-quality films for posting (saved from
+// recap-files.html, which the Crypt Census links to), poster frames
 // and latest.json (which the title's "Yesterday's results" button reads), in <dir>/site/. The
 // nightly workflow (.github/workflows/recap.yml) keeps that folder as a build artifact, and every
 // deploy copies the newest one in as recap/, so the video never goes into the repo.
@@ -28,6 +29,11 @@ if (hasWide) {
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${dir}/recap-wide.mp4`, '-vf', 'hqdn3d=3:2:4:3,scale=1280:720:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '27', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', webWide]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', '4.6', '-i', `${dir}/recap-wide.mp4`, '-frames:v', '1', '-vf', 'scale=1280:720', '-q:v', '4', posterWide]);
 }
+// Full quality, for posting: the films as made, just moved so they start playing at once.
+// (The 720p copies above double as the small ones for Discord and X.)
+const full = `${site}/recap-${n}-full.mp4`, fullWide = `${site}/recap-${n}-wide-full.mp4`;
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${dir}/recap.mp4`, '-c', 'copy', '-movflags', '+faststart', full]);
+if (hasWide) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${dir}/recap-wide.mp4`, '-c', 'copy', '-movflags', '+faststart', fullWide]);
 const streak = data.streaks[0];
 writeFileSync(json, JSON.stringify({
   daily: n,
@@ -38,8 +44,10 @@ writeFileSync(json, JSON.stringify({
   video: `recap/recap-${n}.mp4`,
   poster: `recap/recap-${n}.jpg`,
   ...(hasWide ? { videoWide: `recap/recap-${n}-wide.mp4`, posterWide: `recap/recap-${n}-wide.jpg` } : {}),
+  full: `recap/recap-${n}-full.mp4`,
+  ...(hasWide ? { fullWide: `recap/recap-${n}-wide-full.mp4` } : {}),
 }));
-const files = [web, poster, json, ...(hasWide ? [webWide, posterWide] : [])];
+const files = [web, poster, json, full, ...(hasWide ? [webWide, posterWide, fullWide] : [])];
 for (const f of files) console.log(`${f} ${(readFileSync(f).length / 1e6).toFixed(1)} MB`);
 
 if (process.argv.includes('--local')) {
