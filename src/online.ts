@@ -1076,14 +1076,37 @@ export async function sendChat(body: string): Promise<ChatLine> {
   return line;
 }
 
-/** New messages as they're sent, by anyone, and who is typing. Returns how to say you're typing. */
-export async function watchChat(onLine: (line: ChatLine) => void, onTyping: (id: string, name: string) => void): Promise<(id: string, name: string) => void> {
+/** Whether the signed-in account may delete chat messages (false when it can't, or the server has no moderators). */
+export async function chatIsMod(): Promise<boolean> {
+  if (!ONLINE) return false;
+  try {
+    const sb = await client();
+    const { data, error } = await sb.rpc('chat_is_mod');
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Delete a message for everyone (moderators only). Throws an OnlineError when the server turns it down. */
+export async function deleteChat(id: number): Promise<void> {
+  const sb = await client();
+  const { error } = await sb.rpc('delete_chat', { p_id: id });
+  if (error) throw friendly(error, 'Could not delete that.');
+}
+
+/** New messages as they're sent, by anyone, messages a moderator deleted, and who is typing. Returns how to say you're typing. */
+export async function watchChat(onLine: (line: ChatLine) => void, onTyping: (id: string, name: string) => void, onDelete: (id: number) => void = () => {}): Promise<(id: string, name: string) => void> {
   const sb = await client();
   const channel = sb
     .channel('omc-chat', { config: { broadcast: { self: false } } })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat' }, (p) => {
       const line = chatLine(p.new as Record<string, unknown>);
       if (line) onLine(line);
+    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat' }, (p) => {
+      const id = (p.old as Record<string, unknown> | null)?.id;
+      if (typeof id === 'number') onDelete(id);
     })
     .on('broadcast', { event: 'typing' }, ({ payload }) => {
       const t = payload as { id?: unknown; name?: unknown };

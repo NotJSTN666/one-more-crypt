@@ -6656,6 +6656,9 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .chat-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; font-size: 0.85rem; color: #9fe8ff; cursor: pointer; }
 .chat-name:disabled { cursor: default; }
 .chat-line.mine .chat-name { color: var(--gold); }
+.chat-del { float: right; background: none; border: 0; padding: 0 4px; font-size: 0.85rem; line-height: 1; color: var(--dim); cursor: pointer; }
+.chat-del:hover, .chat-del:focus-visible { color: #ff6b6b; }
+.chat-del:disabled { opacity: 0.4; cursor: default; }
 .chat-empty { padding: 20px 4px; color: var(--dim); text-align: center; }
 .chat-rules { margin: 6px 0; font-size: 0.72rem; color: var(--dim); }
 .chat-form { display: flex; gap: 6px; }

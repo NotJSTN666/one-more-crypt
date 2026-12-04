@@ -802,6 +802,18 @@ revoke all on function public.send_chat(text) from public;
 grant execute on function public.send_chat(text) to authenticated;
 alter publication supabase_realtime add table public.chat;
 
+-- Chat moderators can delete any message (for everyone; the deletion reaches open chats over
+-- Realtime). Nobody can read or change this list from the game; add yourself from the SQL editor:
+-- insert into public.chat_mods (user_id) select id from auth.users where email = '<your email>';
+create table if not exists public.chat_mods (user_id uuid primary key references auth.users(id) on delete cascade, created_at timestamptz not null default now());
+alter table public.chat_mods enable row level security;
+create or replace function public.chat_is_mod() returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from chat_mods where user_id = auth.uid()) $$;
+create or replace function public.delete_chat(p_id bigint) returns void language plpgsql security definer set search_path = public as $$ begin if not exists (select 1 from chat_mods where user_id = auth.uid()) then raise exception 'Only moderators can delete messages.'; end if; delete from chat where id = p_id; end $$;
+revoke all on function public.chat_is_mod() from public;
+revoke all on function public.delete_chat(bigint) from public;
+grant execute on function public.chat_is_mod() to authenticated;
+grant execute on function public.delete_chat(bigint) to authenticated;
+
 -- How many are in the crypt right now, for a phone widget or any outside display: counts only,
 -- from the Census's presence rows (a game checks in about once a minute while it's open).
 -- GET <project>/rest/v1/rpc/players_now?apikey=<publishable key> answers {"online", "playing", "at"}.

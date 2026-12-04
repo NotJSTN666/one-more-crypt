@@ -3,7 +3,7 @@
 // arrive as they're sent. The 💬 button shows a dot when something new came in while it was shut.
 // The server (send_chat) has the final say on what can be posted; chat-filter.ts answers first.
 import { chatProblem, CHAT_MAX, tidyChat } from './chat-filter';
-import { chatRecent, OnlineError, sendChat, watchChat, type ChatLine } from './online';
+import { chatIsMod, chatRecent, deleteChat, OnlineError, sendChat, watchChat, type ChatLine } from './online';
 import { esc } from './ui';
 import { pxi } from './pixel-icons';
 import { sfx } from './audio';
@@ -21,6 +21,9 @@ let ready = false;
 let lines: ChatLine[] = [];
 let unread = 0;
 let drawer: HTMLElement | null = null;
+/** Moderators get a delete button on every message; the server checks again on each delete. */
+let mod = false;
+let modFor: string | null = null;
 const MUTED_KEY = 'omc:chat-muted';
 const READ_KEY = 'omc:chat-read';
 
@@ -98,7 +101,29 @@ export async function startChat(h: ChatHost) {
     typers.set(id, { name, until: Date.now() + TYPING_MS });
     paintTyping();
     window.setTimeout(paintTyping, TYPING_MS + 50);
-  });
+  }, dropLine);
+}
+
+/** A message a moderator deleted goes from every open chat. */
+function dropLine(id: number) {
+  lines = lines.filter((l) => l.id !== id);
+  drawer?.querySelector(`.chat-line[data-id="${id}"]`)?.remove();
+}
+
+/** Ask the server once per account whether it moderates, and show the delete buttons if so. */
+async function checkMod() {
+  const me = host?.me()?.id ?? null;
+  if (me === modFor) return;
+  modFor = me;
+  const was = mod;
+  mod = me ? await chatIsMod() : false;
+  if (mod !== was && drawer) {
+    const list = drawer.querySelector<HTMLElement>('.chat-list')!;
+    const top = list.scrollTop;
+    const shown = visible();
+    if (shown.length) list.innerHTML = shown.map(lineHtml).join('');
+    list.scrollTop = top;
+  }
 }
 
 // ---- who is typing: each keyboard tells the room at most every few seconds, and a name shows
@@ -193,7 +218,7 @@ const fullTime = (iso: string) => {
 
 function lineHtml(l: ChatLine): string {
   const mine = l.user_id === host?.me()?.id;
-  return `<li class="chat-line${mine ? ' mine' : ''}" data-id="${l.id}"><button class="chat-name" data-user="${esc(l.user_id)}" data-name="${esc(l.name)}" ${mine ? 'disabled' : ''}>${esc(l.name)}</button><time datetime="${esc(l.created_at)}" title="${esc(fullTime(l.created_at))}">${chatTime(l.created_at)}</time><p>${esc(l.body)}</p></li>`;
+  return `<li class="chat-line${mine ? ' mine' : ''}" data-id="${l.id}"><button class="chat-name" data-user="${esc(l.user_id)}" data-name="${esc(l.name)}" ${mine ? 'disabled' : ''}>${esc(l.name)}</button><time datetime="${esc(l.created_at)}" title="${esc(fullTime(l.created_at))}">${chatTime(l.created_at)}</time>${mod ? `<button class="chat-del" data-del="${l.id}" aria-label="Delete message" title="Delete for everyone">✕</button>` : ''}<p>${esc(l.body)}</p></li>`;
 }
 
 function visible(): ChatLine[] {
@@ -235,6 +260,7 @@ export function openChat() {
   wire();
   markRead();
   paintTyping();
+  void checkMod();
   requestAnimationFrame(() => drawer?.classList.add('open'));
 }
 
@@ -259,7 +285,22 @@ function wire() {
     closeChat();
     host?.signIn(() => openChat());
   });
-  d.querySelector('.chat-list')!.addEventListener('click', (e) => {
+  d.querySelector('.chat-list')!.addEventListener('click', async (e) => {
+    const del = (e.target as HTMLElement).closest<HTMLButtonElement>('.chat-del');
+    if (del) {
+      const id = Number(del.dataset.del);
+      if (!mod || !id || !window.confirm('Delete this message for everyone?')) return;
+      del.disabled = true;
+      try {
+        await deleteChat(id);
+        dropLine(id);
+      } catch (err) {
+        del.disabled = false;
+        const status = d.querySelector<HTMLElement>('.chat-status');
+        if (status) status.textContent = err instanceof OnlineError ? err.message : 'Could not delete that. Check your connection.';
+      }
+      return;
+    }
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.chat-name');
     if (!b || b.disabled) return;
     const id = b.dataset.user ?? '';
