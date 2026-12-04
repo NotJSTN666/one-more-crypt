@@ -17,7 +17,9 @@ import {
   CROP_BY_ID, FARM_MAP, GRAVE_TILES, JOBS, JOBS_REWARD, KEEPER_GIFT, KEEPER_GRAVES, PLOT_TILES, SPADE_DMG, drawGrave, drawNight, drawPlot, graveAt, isNight, isRestless, nextJob, noteJob, plotAt, risenCount, settleGrave, tapPlot, type JobId,
   type Risen,
 } from './graveshift';
-import { buyLand, graveState, meta, outfitFor, pickUpIsleItem, placeIsleItem, receiveGift, saveMeta } from './meta';
+import { buyLand, graveState, meta, nameIsle, outfitFor, pickUpIsleItem, placeIsleItem, receiveGift, saveMeta, useIsleLook } from './meta';
+import { FLOORS, GROUNDS, ISLE_NAME_MAX, ROOFS, WALLS, drawFloorTile, drawGroundExtra, drawWallTile, lookKey, lookOf, type HomeLook, type IsleLook, type LookKind } from './isle-looks';
+import { rude } from './chat-filter';
 import { LOOK_BY_ID, seasonDress } from './progression';
 import { enemyFrames, onCanvasReset } from './sprites';
 import { npcFigure, type NpcId } from './story';
@@ -466,7 +468,9 @@ let facing = 1;
 /** The on-screen arrow being held down, stepping again every so often. */
 let hold = 0;
 /** Build mode on your isle: the thing being set down (or picking up), and the shop tab. */
-let build: { item: string | null; pickup: boolean; cat: IsleCat | 'land' } | null = null;
+let build: { item: string | null; pickup: boolean; cat: IsleCat | 'land' | 'looks' | 'room' } | null = null;
+/** A look being tried on before it's bought: drawn in place of the real one until bought or put back. */
+let trying: { kind: LookKind; id: string } | null = null;
 /** The tile under the pointer (or last tapped) while building, for the preview. */
 let cursor: { x: number; y: number } | null = null;
 /** Grave Shift: the risen walking the plot, your health while they do, and the seed in hand. */
@@ -705,7 +709,8 @@ function open() {
   camX = cameraTarget();
   const story = hooks.storyOpen();
   const isle = Boolean(area().isle) || areaId === 'home';
-  const title = visiting && areaId !== 'home' ? `${visiting.name}'s Isle` : area().name;
+  if (!build) trying = null;
+  const title = visiting && areaId !== 'home' ? `${visiting.name}'s Isle` : areaId === 'isle' && meta.isle.name ? meta.isle.name : area().name;
   const farm = Boolean(area().farm);
   const right = visiting
     ? '<span></span>'
@@ -984,11 +989,13 @@ function renderPanel() {
   const el = document.getElementById('isle-panel');
   if (!el || !build) return;
   const b = build;
-  const tabs = (areaId === 'home' ? HOME_CATS : [...ISLE_CATS, { id: 'land' as const, name: '🗺️ Land' }])
+  const tabs = (areaId === 'home' ? [...HOME_CATS, { id: 'room' as const, name: '🎨 Room' }] : [...ISLE_CATS, { id: 'looks' as const, name: '🎨 Looks' }, { id: 'land' as const, name: '🗺️ Land' }])
     .map((c) => `<button type="button" class="isle-tab ${b.cat === c.id ? 'on' : ''}" data-cat="${c.id}">${c.name}</button>`)
     .join('');
   let items = '';
-  if (b.cat === 'land') {
+  if (b.cat === 'looks' || b.cat === 'room') {
+    items = looksPanelHtml(b.cat);
+  } else if (b.cat === 'land') {
     const next = LAND[meta.isle.land];
     items = next
       ? `<div class="isle-land"><b>${esc(next.name)}</b><span>${esc(next.desc)}</span>
@@ -1009,7 +1016,14 @@ function renderPanel() {
       .join('');
   }
   const sel = b.item ? ISLE_ITEM[b.item] : null;
-  const hint = b.pickup
+  const tried = trying ? lookOf(trying.kind, trying.id) : null;
+  const hint = tried
+    ? `Trying on <b>${esc(tried.name)}</b>. <button type="button" class="btn primary isle-buy" id="look-buy" ${meta.souls < tried.cost ? 'disabled' : ''}>Buy · 💀 ${tried.cost.toLocaleString()}</button> <button type="button" class="tester-link" id="look-back">Put it back</button>`
+    : b.cat === 'looks'
+      ? 'Tap a ground to try it on the whole isle. Bought once, switch back and forth for free.'
+      : b.cat === 'room'
+        ? "Tap a look to try it. Bought once, use it in any house. The roof paint shows outside."
+        : b.pickup
     ? 'Tap anything to pick it up. It waits in storage and goes back down free.'
     : sel
       ? `Tap the map to set down a <b>${esc(sel.name)}</b>${meta.isle.stored[sel.id] ? ' (from storage)' : ` for ${sel.cost.toLocaleString()} Souls`}.${sel.perk ? ` <b class="isle-perk">${esc(sel.perk)}</b>` : ''}`
@@ -1023,14 +1037,18 @@ function renderPanel() {
       <button type="button" class="btn ${b.pickup ? 'on' : ''}" id="isle-pickup">🧹 Pick up</button>
     </div>
     <div class="isle-tabs">${tabs}</div>
-    <div class="isle-items">${items}</div>
+    ${b.cat === 'looks' || b.cat === 'room' ? items : `<div class="isle-items">${items}</div>`}
     <p class="fine isle-hint">${hint}</p>`;
   el.querySelectorAll<HTMLElement>('[data-cat]').forEach((t) =>
     t.addEventListener('click', () => {
-      b.cat = t.dataset.cat as IsleCat | 'land';
+      b.cat = t.dataset.cat as IsleCat | 'land' | 'looks' | 'room';
+      b.item = null;
+      b.pickup = false;
+      trying = null;
       renderPanel();
     }),
   );
+  wireLooks(el);
   el.querySelectorAll<HTMLElement>('[data-item]').forEach((t) =>
     t.addEventListener('click', () => {
       b.item = b.item === t.dataset.item ? null : t.dataset.item!;
@@ -1041,6 +1059,7 @@ function renderPanel() {
   el.querySelector('#isle-pickup')?.addEventListener('click', () => {
     b.pickup = !b.pickup;
     if (b.pickup) b.item = null;
+    trying = null;
     renderPanel();
   });
   el.querySelector('#isle-land')?.addEventListener('click', () => {
@@ -1050,6 +1069,155 @@ function renderPanel() {
     } else hooks.built?.('fail');
     renderPanel();
   });
+}
+
+// ---------- looks: the ground, and each house's walls, floor and roof ----------
+
+const lookIcons = new Map<string, string>();
+
+/** A small swatch of a look: a patch of ground by the water, a stretch of wall, a floor, a roof. */
+function lookIcon(l: IsleLook, wood: string): string {
+  const key = `${l.kind}:${l.id}:${wood}`;
+  const hit = lookIcons.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(2, 2);
+  const px: Px = (x, y, w, h, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  };
+  if (l.kind === 'ground') {
+    const g = lookOf('ground', l.id);
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++) {
+        px(x * TILE, y * TILE, TILE, TILE, g.grass[(x + y) % 2]);
+        px(x * TILE + 4, y * TILE + 10, 1, 2, g.tuft);
+        drawGroundExtra(ctx, px, g, x + 3, y + 5, x * TILE, y * TILE, 1);
+      }
+    px(0, 24, 32, 8, g.water);
+    px(0, 24, 32, 2, g.foam);
+    px(5, 28, 6, 1, g.wave);
+    px(20, 30, 6, 1, g.wave);
+  } else if (l.kind === 'wall') {
+    const w = lookOf('wall', l.id);
+    drawWallTile(px, w, 0, 0, 4, 1);
+    drawWallTile(px, w, 1, TILE, 4, 1);
+    px(0, 20, 32, 12, wood);
+  } else if (l.kind === 'floor') {
+    const f = lookOf('floor', l.id);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) drawFloorTile(px, f, wood, x, y, x * TILE, y * TILE);
+  } else {
+    drawIsleItem(ctx, px, 'cottage', -8, 0, 1, lookOf('roof', l.id).colour);
+  }
+  const url = c.toDataURL();
+  lookIcons.set(key, url);
+  return url;
+}
+
+/** The house you're in, its dressing, and the wood its floor is laid in. */
+function roomLooks(): { house: string; look: HomeLook; wood: string } {
+  const house = room ? homeOf(isleData(), room) : undefined;
+  return { house: house?.[0] ?? 'cottage', look: (room && isleData().homes[room]) || {}, wood: HOME_FLOORS[house?.[0] ?? ''] ?? '#4a3020' };
+}
+
+/** The Looks tab outside (a name and the ground), or the Room tab inside (walls, floor, roof). */
+function looksPanelHtml(cat: 'looks' | 'room'): string {
+  const isle = meta.isle;
+  const { look, wood } = roomLooks();
+  const grid = (list: IsleLook[], current: string) =>
+    `<div class="isle-items">${list
+      .map((l) => {
+        const own = !l.id || l.cost === 0 || isle.looks.includes(lookKey(l.kind, l.id));
+        const on = trying ? trying.kind === l.kind && trying.id === l.id : current === l.id;
+        const price = current === l.id ? 'In use' : own ? 'Owned' : `💀 ${l.cost.toLocaleString()}`;
+        return `<button type="button" class="isle-item ${on ? 'on' : ''} ${!own && meta.souls < l.cost ? 'dim' : ''}" data-look="${l.kind}:${l.id}">
+            <img src="${lookIcon(l, wood)}" alt="" width="32" height="32" /><span>${esc(l.name)}</span><small>${price}</small>
+          </button>`;
+      })
+      .join('')}</div>`;
+  if (cat === 'looks') {
+    return `<div class="isle-looks">
+      <form class="isle-name" id="isle-name">
+        <label for="isle-name-in">🪧 Name your isle <small>Visitors see it on the sign</small></label>
+        <span><input id="isle-name-in" maxlength="${ISLE_NAME_MAX}" value="${esc(isle.name)}" placeholder="Your Isle" autocomplete="off" spellcheck="false" enterkeyhint="done" />
+        <button type="submit" class="btn">Save</button></span>
+      </form>
+      <h4 class="isle-sub">Ground</h4>${grid(GROUNDS, isle.ground)}
+    </div>`;
+  }
+  return `<div class="isle-looks">
+    <h4 class="isle-sub">Wallpaper</h4>${grid(WALLS, look.wall ?? '')}
+    <h4 class="isle-sub">Floor</h4>${grid(FLOORS, look.floor ?? '')}
+    <h4 class="isle-sub">Roof paint <small>outside</small></h4>${grid(ROOFS, look.roof ?? '')}
+  </div>`;
+}
+
+function wireLooks(el: HTMLElement) {
+  const where = areaId === 'home' ? room ?? undefined : undefined;
+  el.querySelectorAll<HTMLElement>('[data-look]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.look!;
+      const kind = raw.slice(0, raw.indexOf(':')) as LookKind;
+      const id = raw.slice(raw.indexOf(':') + 1);
+      const l = lookOf(kind, id);
+      const own = !id || l.cost === 0 || meta.isle.looks.includes(lookKey(kind, id));
+      if (own) {
+        trying = null;
+        useIsleLook(kind, id, where);
+        hooks.built?.('place');
+      } else trying = trying && trying.kind === kind && trying.id === id ? null : { kind, id };
+      renderPanel();
+    }),
+  );
+  el.querySelector('#look-buy')?.addEventListener('click', () => {
+    if (!trying) return;
+    const l = lookOf(trying.kind, trying.id);
+    const got = useIsleLook(trying.kind, trying.id, where);
+    if (got === 'souls') {
+      hooks.built?.('fail');
+      toast(`Not enough Souls: ${l.name} costs ${l.cost.toLocaleString()}.`);
+      return;
+    }
+    trying = null;
+    hooks.built?.('place');
+    toast(`🎨 ${l.name}: yours, to use ${l.kind === 'ground' ? 'whenever you like' : 'in any house'}.`);
+    renderPanel();
+  });
+  el.querySelector('#look-back')?.addEventListener('click', () => {
+    trying = null;
+    renderPanel();
+  });
+  el.querySelector<HTMLFormElement>('#isle-name')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = el.querySelector<HTMLInputElement>('#isle-name-in')!;
+    if (rude(input.value)) {
+      hooks.built?.('fail');
+      toast('Pick another name: that one is not allowed.');
+      return;
+    }
+    const kept = nameIsle(input.value);
+    input.value = kept;
+    input.blur();
+    hooks.built?.('place');
+    toast(kept ? `🪧 Welcome to ${kept}.` : 'The sign is down.');
+    const t = overlay.querySelector('.hollow-title');
+    if (t) t.textContent = kept || area().name;
+  });
+}
+
+/** The isle's ground as drawn now: the one being tried on, else its own. */
+function shownIsle(isle: IsleState): IsleState {
+  if (visiting || !trying || trying.kind !== 'ground') return isle;
+  return { ...isle, ground: trying.id };
+}
+
+/** Each house's looks as drawn now, with the one being tried on in the house you're in. */
+function shownHomes(isle: IsleState): Record<string, HomeLook> {
+  if (visiting || !trying || trying.kind === 'ground' || !room) return isle.homes;
+  return { ...isle.homes, [room]: { ...(isle.homes[room] ?? {}), [trying.kind]: trying.id } };
 }
 
 /** A tap on the map while building: set the chosen thing down, or pick something up. */
@@ -1134,7 +1302,7 @@ function leaveVisit() {
 /** The isle: its ground, what's built, the ferry, and while building a preview of what a tap will do. */
 function renderIsle(ctx: CanvasRenderingContext2D, px: Px, t: number) {
   const isle = isleData();
-  drawIsleGround(ctx, px, isle, t);
+  drawIsleGround(ctx, px, shownIsle(isle), t);
   // the ferry, tied up at the end of the jetty
   const fy = 7 * TILE + 1 + Math.round(Math.sin(t * 1.5));
   px(2, fy, 26, 5, '#3a2818');
@@ -1157,9 +1325,15 @@ function renderIsle(ctx: CanvasRenderingContext2D, px: Px, t: number) {
     }
     ctx.globalAlpha = 1;
   }
-  drawIsleItems(ctx, px, isle.placed, t);
+  drawIsleItems(ctx, px, isle.placed, t, shownHomes(isle));
   buildPreview(ctx, px, t);
   sign(ctx, visiting ? 'BACK' : 'GRAVEYARD', 3 * TILE, 6 * TILE - 2, '#c9c3b2');
+  // the isle's name, on a post where the jetty meets the land
+  if (isle.name) {
+    px(5 * TILE + 7, 5 * TILE + 4, 2, 12, '#3a2818');
+    px(5 * TILE + 6, 6 * TILE - 1, 4, 1, '#2a1c12');
+    sign(ctx, isle.name, 5 * TILE + 8, 5 * TILE + 4, '#f2c14e');
+  }
 }
 
 /** Inside a house: the room, its furniture, and the build preview. */
@@ -2557,6 +2731,10 @@ function renderInside(ctx: CanvasRenderingContext2D, px: Px, t: number) {
   const R = rows();
   const map = area().map;
   const floor = area().floor ?? '#2a2433';
+  // Inside an isle house: its own wallpaper and floor, if it has been dressed.
+  const dressed = areaId === 'home' && room ? shownHomes(isleData())[room] ?? {} : null;
+  const wallLook = dressed?.wall ? lookOf('wall', dressed.wall) : null;
+  const floorLook = dressed?.floor ? lookOf('floor', dressed.floor) : null;
   lights = [];
   // one window in the back wall, looking out on the night
   const win = [Math.floor(C / 2) - 2, Math.floor(C / 2) + 2].find((x) => map[1]?.[x] === '.') ?? -1;
@@ -2565,7 +2743,18 @@ function renderInside(ctx: CanvasRenderingContext2D, px: Px, t: number) {
       const c = map[y][x];
       const X = x * TILE;
       const Y = y * TILE;
-      if (c === '#' && y === 0) {
+      if (c === '#' && y === 0 && wallLook) {
+        drawWallTile(px, wallLook, x, X, Y, t);
+        if (x === win) {
+          px(X + 3, Y + 1, 10, 9, '#3a2818');
+          px(X + 4, Y + 2, 8, 7, '#0d1a2a');
+          px(X + 9, Y + 3, 2, 2, '#e8e2c8');
+          px(X + 7, Y + 2, 1, 7, '#3a2818');
+          px(X + 4, Y + 5, 8, 1, '#3a2818');
+          px(X + 3, Y + 10, 10, 1, '#5a4030');
+          lights.push({ x: X + 8, y: Y + 14, r: 22, color: '#7fa0d8', a: 0.08 });
+        }
+      } else if (c === '#' && y === 0) {
         // the back wall: dark planks above, panelling below, a skirting board
         px(X, Y, TILE, TILE, '#2a2230');
         for (let i = 0; i < TILE; i += 4) px(X + i, Y, 1, 8, '#211a27');
@@ -2590,6 +2779,8 @@ function renderInside(ctx: CanvasRenderingContext2D, px: Px, t: number) {
         if (y === R - 1) px(X, Y, TILE, 2, '#241f2c');
         // a corner post where the side walls meet the floor
         if (y > 0 && y < R - 1) px(x === 0 ? X + TILE - 2 : X, Y, 2, TILE, '#221b28');
+      } else if (floorLook) {
+        drawFloorTile(px, floorLook, floor, x, y, X, Y);
       } else {
         // floorboards: long planks, each its own shade, ends staggered
         for (let r = 0; r < 4; r++) {

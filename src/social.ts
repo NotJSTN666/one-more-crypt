@@ -47,6 +47,8 @@ import {
   type BoardRow,
   type RunSubmission,
   nameStyles,
+  onlineNames,
+  showOnline,
 } from './online';
 import { paintNames } from './name-style';
 import { namePickerHtml, namePreviewHtml, titlePickerHtml, wireNamePicker } from './name-picker';
@@ -1100,6 +1102,38 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
 /** Dress the names on a board in their players' name styles. */
 export function paintBoardNames(root: ParentNode) {
   paintNames(root, playerName(), ONLINE ? nameStyles : null);
+  if (ONLINE) paintOnline(root);
+}
+
+/** Who was online when last asked, and when: a board opened again within the minute asks nothing. */
+const onlineSeen = new Map<string, { on: boolean; at: number }>();
+const ONLINE_FRESH_MS = 45_000;
+
+/** A green dot after each name whose player has the game open right now. */
+function paintOnline(root: ParentNode) {
+  const els = [...root.querySelectorAll<HTMLElement>('[data-pname]')];
+  if (!els.length) return;
+  const me = playerName();
+  const mark = () => {
+    for (const el of els) {
+      const name = el.dataset.pname ?? '';
+      const on = name === me ? signedIn() && showOnline() : onlineSeen.get(name)?.on === true;
+      const dot = el.nextElementSibling?.classList.contains('online-dot') ? el.nextElementSibling : null;
+      if (on && !dot && el.isConnected) el.insertAdjacentHTML('afterend', '<i class="online-dot" title="Online now" aria-label="online now" role="img"></i>');
+      else if (!on && dot) dot.remove();
+    }
+  };
+  const now = Date.now();
+  const ask = [...new Set(els.map((el) => el.dataset.pname ?? ''))].filter((n) => n && n !== me && !(now - (onlineSeen.get(n)?.at ?? 0) < ONLINE_FRESH_MS));
+  mark();
+  if (!ask.length) return;
+  void onlineNames(ask)
+    .then((found) => {
+      const on = new Set(found);
+      for (const name of ask) onlineSeen.set(name, { on: on.has(name), at: Date.now() });
+      mark();
+    })
+    .catch(() => undefined);
 }
 
 const portraits = new Map<string, string>();

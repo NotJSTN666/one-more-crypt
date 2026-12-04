@@ -715,6 +715,14 @@ alter table public.presence enable row level security;
 create or replace function public.presence_ping(p_device text, p_doing text, p_detail text, p_hero text) returns void language sql security definer set search_path = public as $$ insert into public.presence (device, user_id, doing, detail, hero, updated_at) values (p_device, auth.uid(), left(coalesce(p_doing, ''), 24), left(coalesce(p_detail, ''), 40), left(coalesce(p_hero, ''), 16), now()) on conflict (device) do update set user_id = excluded.user_id, doing = excluded.doing, detail = excluded.detail, hero = excluded.hero, updated_at = now(); $$;
 revoke all on function public.presence_ping(text, text, text, text) from public;
 grant execute on function public.presence_ping(text, text, text, text) to anon, authenticated;
+-- Appear offline: the same check-in, without whose device it is, so no green dot shows by their name.
+create or replace function public.presence_ping(p_device text, p_doing text, p_detail text, p_hero text, p_hidden boolean) returns void language sql security definer set search_path = public as $$ insert into public.presence (device, user_id, doing, detail, hero, updated_at) values (p_device, case when p_hidden then null else auth.uid() end, left(coalesce(p_doing, ''), 24), left(coalesce(p_detail, ''), 40), left(coalesce(p_hero, ''), 16), now()) on conflict (device) do update set user_id = excluded.user_id, doing = excluded.doing, detail = excluded.detail, hero = excluded.hero, updated_at = now(); $$;
+revoke all on function public.presence_ping(text, text, text, text, boolean) from public;
+grant execute on function public.presence_ping(text, text, text, text, boolean) to anon, authenticated;
+-- The green dots on the leaderboards: which of these names have the game open (checked in within two minutes).
+create or replace function public.online_names(p_names text[]) returns text[] language sql stable security definer set search_path = public as $$ select coalesce(array_agg(distinct p.name), '{}') from public.presence pr join public.profiles p on p.id = pr.user_id where pr.updated_at > now() - interval '2 minutes' and p.name = any(p_names[1:200]) $$;
+revoke all on function public.online_names(text[]) from public;
+grant execute on function public.online_names(text[]) to anon, authenticated;
 
 -- Gifts from the Crypt Keeper: rare items given by hand from the stats dashboard. A gift
 -- goes to an account (so it follows the player) or, for a guest, to their device.

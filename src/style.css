@@ -1179,6 +1179,36 @@ details.card summary {
   white-space: nowrap;
 }
 
+/* Online now: a small green dot after a player's name. */
+.online-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 0 1px 5px;
+  border-radius: 50%;
+  background: #3ddc6a;
+  box-shadow: 0 0 0 2px rgba(61, 220, 106, 0.18), 0 0 6px rgba(61, 220, 106, 0.6);
+  vertical-align: middle;
+  flex: none;
+  animation: online-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes online-pulse {
+  50% {
+    box-shadow: 0 0 0 3px rgba(61, 220, 106, 0.08), 0 0 3px rgba(61, 220, 106, 0.35);
+  }
+}
+
+html.calm .online-dot {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .online-dot {
+    animation: none;
+  }
+}
+
 .board small {
   display: block;
   font-size: 11px;
@@ -2436,6 +2466,58 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 
 .isle-hint {
   margin-top: 8px;
+}
+
+.isle-hint .isle-buy {
+  display: inline-block;
+  width: auto;
+  margin: 4px 6px 0 0;
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.isle-sub {
+  margin: 12px 0 6px;
+  font-family: var(--pixel);
+  font-size: 11px;
+  color: var(--gold);
+}
+
+.isle-sub small {
+  color: var(--muted);
+  font-family: var(--read);
+  font-size: 11px;
+}
+
+.isle-name {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.isle-name label small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.isle-name span {
+  display: flex;
+  gap: 6px;
+}
+
+.isle-name input {
+  flex: 1;
+  min-width: 0;
+}
+
+.isle-name .btn {
+  width: auto;
+  margin: 0;
+  padding: 8px 14px;
 }
 
 .isle-perk {

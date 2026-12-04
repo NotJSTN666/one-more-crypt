@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from './game';
 import { ISLE_DOCK, ISLE_H, ISLE_ITEMS, ISLE_MAP, ISLE_W, LAND, ROOM_ENTRY, cleanIsle, emptyIsle, fits, isleSolid, islePerks, itemAt, owned, roomSolid } from './isle';
-import { buyLand, finishRunMeta, meta, pickUpIsleItem, placeIsleItem, runConfig } from './meta';
+import { buyLand, finishRunMeta, meta, nameIsle, pickUpIsleItem, placeIsleItem, runConfig, useIsleLook } from './meta';
+import { LOOKS, tidyIsleName } from './isle-looks';
 
 /** Tiles reachable on foot from the jetty. */
 function reach(isle = emptyIsle()) {
@@ -107,6 +108,46 @@ describe('your isle', () => {
     const souls = meta.souls;
     expect(placeIsleItem('bed', 1, 1, 'cottage@10,6')).toBe('ok');
     expect(meta.souls).toBe(souls);
+    meta.isle = emptyIsle();
+  });
+
+  it('dresses the isle: a ground and house looks bought once, then switched freely', () => {
+    meta.isle = emptyIsle();
+    meta.souls = 1000;
+    expect(useIsleLook('ground', 'snow')).toBe('bought');
+    expect(meta.souls).toBe(700);
+    expect(meta.isle.ground).toBe('snow');
+    expect(useIsleLook('ground', '')).toBe('ok');
+    expect(useIsleLook('ground', 'snow')).toBe('ok'); // owned: free from now on
+    expect(meta.souls).toBe(700);
+    expect(useIsleLook('ground', 'nope')).toBe('blocked');
+    // House looks need a house to go in.
+    expect(useIsleLook('wall', 'stone', 'cottage@8,5')).toBe('blocked');
+    meta.souls = 1200;
+    expect(placeIsleItem('cottage', 8, 5)).toBe('ok');
+    const room = 'cottage@8,5';
+    expect(useIsleLook('wall', 'stone', room)).toBe('bought');
+    expect(useIsleLook('floor', 'checker', room)).toBe('bought');
+    expect(useIsleLook('roof', 'gold', room)).toBe('souls');
+    expect(meta.isle.homes[room]).toEqual({ wall: 'stone', floor: 'checker' });
+    // Saved and read back, it all comes through; a look nobody bought doesn't.
+    const back = cleanIsle(JSON.parse(JSON.stringify({ ...meta.isle, homes: { ...meta.isle.homes, [room]: { ...meta.isle.homes[room], roof: 'gold' } } })));
+    expect(back.ground).toBe('snow');
+    expect(back.homes[room]).toEqual({ wall: 'stone', floor: 'checker' });
+    expect(cleanIsle({ ground: 'snow' }).ground).toBe('');
+    expect(cleanIsle({ looks: ['ground:snow', 'ground:nope', 'hat:x'] }).looks).toEqual(['ground:snow']);
+    // Picking the house up takes its dressing with it.
+    expect(pickUpIsleItem(9, 6)).toBe('cottage');
+    expect(meta.isle.homes[room]).toBeUndefined();
+    meta.isle = emptyIsle();
+  });
+
+  it('names the isle tidily', () => {
+    meta.isle = emptyIsle();
+    expect(nameIsle('  The   Hollow\nRest  ')).toBe('The Hollow Rest');
+    expect(tidyIsleName('x'.repeat(40))).toHaveLength(24);
+    expect(cleanIsle({ name: 42 }).name).toBe('42');
+    expect(new Set(LOOKS.map((l) => `${l.kind}:${l.id}`)).size).toBe(LOOKS.length);
     meta.isle = emptyIsle();
   });
 

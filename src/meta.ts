@@ -6,6 +6,7 @@ import { ALL_PRIZES, LAURELS, RACE_PRIZES, type RacePrize } from './race-prizes'
 import { ACHIEVEMENT_BY_ID, COMBOS, DAILY_TOTALS, HEROES, HERO_BY_ID, dailyHero, type AchievementDef, type ComboDef, type HeroId } from './content';
 import { Game, REAPER_FLOOR, TITHE_SOULS, UNDEAD, basePool, fullPool, type Mode, type RunConfig } from './game';
 import { cleanGraveState, newGraveState, type GraveState } from './graveshift';
+import { isLook, lookKey, lookOf, tidyIsleName, type LookKind } from './isle-looks';
 import { ISLE_ITEM, LAND, cleanIsle, emptyIsle, fits, homeKey, homeOf, islePerks, itemAt, layout, owned, type IsleState } from './isle';
 import { centralDate, dailyNumber } from './daily';
 import { TRIAL_FEATS, TRIAL_SOULS, advanceTrial, type TrialEvent, type TrialState } from './trials';
@@ -1197,10 +1198,47 @@ export function pickUpIsleItem(x: number, y: number, room?: string): string | nu
   if (!room && ISLE_ITEM[id].home) {
     for (const [f] of meta.isle.rooms[homeKey(taken)] ?? []) store(f);
     delete meta.isle.rooms[homeKey(taken)];
+    delete meta.isle.homes[homeKey(taken)];
   }
   meta.isle.at = Date.now();
   saveMeta();
   return id;
+}
+
+/**
+ * Put a look on: the isle's ground, or a house's wallpaper, floor or roof (`room` is the house).
+ * Bought the first time with Souls, free after that. 'bought' the first time, 'ok' after.
+ */
+export function useIsleLook(kind: LookKind, id: string, room?: string): 'ok' | 'bought' | 'souls' | 'blocked' {
+  if (!isLook(kind, id) || (kind !== 'ground' && (!room || !homeOf(meta.isle, room)))) return 'blocked';
+  const key = lookKey(kind, id);
+  const cost = lookOf(kind, id).cost;
+  let bought = false;
+  if (id && cost > 0 && !meta.isle.looks.includes(key)) {
+    if (meta.souls < cost) return 'souls';
+    meta.souls -= cost;
+    meta.isle.looks.push(key);
+    bought = true;
+  }
+  if (kind === 'ground') meta.isle.ground = id;
+  else {
+    const look = { ...(meta.isle.homes[room!] ?? {}) };
+    if (id) look[kind] = id;
+    else delete look[kind];
+    if (Object.keys(look).length) meta.isle.homes[room!] = look;
+    else delete meta.isle.homes[room!];
+  }
+  meta.isle.at = Date.now();
+  saveMeta();
+  return bought ? 'bought' : 'ok';
+}
+
+/** Name the isle ('' takes the name down). Returns the name as kept. */
+export function nameIsle(name: string): string {
+  meta.isle.name = tidyIsleName(name);
+  meta.isle.at = Date.now();
+  saveMeta();
+  return meta.isle.name;
 }
 
 /** Clear the next stretch of land. */

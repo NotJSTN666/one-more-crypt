@@ -23,6 +23,17 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-04',
+    title: 'Dress your isle, and see who is online',
+    notes: [
+      "🟢 A green dot by a player's name on the leaderboards means they're playing right now. Rather not show? Turn off \"Show when I'm online\" in Settings.",
+      '🎨 Your isle has a new 🎨 Looks tab: lay the whole isle in Autumn Hollow, Midwinter Snow, Ashfields, Moonlit Meadow, Bloodbloom or Glowmoss. Try one on before you buy, and switch back and forth for free once it\'s yours.',
+      '🪧 Name your isle: the name goes up on a sign by the jetty, for you and anyone who visits.',
+      '🏠 Inside each house, the new 🎨 Room tab changes its wallpaper (seven, from Birchwood to a Night Sky), its floor (flagstones, chequers, red carpet, moss and more) and the paint on its roof outside.',
+      '🌳 New things to build: a Weeping Willow, Grave Crystals, String Lights, a Raven Perch, an Old Well and a Hay Cart outside, and a Telescope and a Writing Desk for inside.',
+    ],
+  },
+  {
     date: '2026-12-03',
     title: 'Quicker floors, combos and a graveyard',
     notes: [

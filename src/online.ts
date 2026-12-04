@@ -547,7 +547,12 @@ export async function pingActivity(played = false): Promise<void> {
     if (error) await sb.rpc('ping', { p_device: deviceId(), p_played: played });
     // Who's playing, and what: a signed-in player's name comes from their account on the server.
     const now = presenceNow();
-    await sb.rpc('presence_ping', { p_device: deviceId(), p_doing: now.doing, p_detail: now.detail, p_hero: now.hero });
+    const ping = { p_device: deviceId(), p_doing: now.doing, p_detail: now.detail, p_hero: now.hero };
+    if (!showOnline()) {
+      // Appearing offline: the server keeps the device's check-in but not whose it is. A server
+      // without that option yet gets no check-in at all rather than one with the name.
+      await sb.rpc('presence_ping', { ...ping, p_hidden: true });
+    } else await sb.rpc('presence_ping', ping);
   } catch {
     // Offline or not set up yet: the game doesn't care.
   }
@@ -746,6 +751,38 @@ async function noteSource(): Promise<void> {
   } catch {
     // Stats are best effort.
   }
+}
+
+// ---------- who's online, for the green dots on the leaderboards ----------
+
+const HIDE_KEY = 'omc:hide-online';
+
+/** Whether this player lets others see they're online (a green dot by their name). On unless turned off. */
+export function showOnline(): boolean {
+  try {
+    return localStorage.getItem(HIDE_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+
+export function setShowOnline(on: boolean) {
+  try {
+    localStorage.setItem(HIDE_KEY, on ? '0' : '1');
+  } catch {
+    /* this visit only */
+  }
+  lastPing = 0;
+  void pingActivity();
+}
+
+/** Which of these player names have the game open right now (checked in within two minutes). */
+export async function onlineNames(names: string[]): Promise<string[]> {
+  if (!ONLINE || !names.length) return [];
+  const sb = await client();
+  const { data, error } = await sb.rpc('online_names', { p_names: names.slice(0, 200) });
+  if (error || !Array.isArray(data)) return [];
+  return (data as unknown[]).map(String);
 }
 
 /** Check in now and then about once a minute while the game is visible. */

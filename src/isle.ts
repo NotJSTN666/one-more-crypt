@@ -4,6 +4,8 @@
 //
 // Everything here is pure (it takes the isle to look at), so the same code draws your
 // own isle and someone else's.
+import { rude } from './chat-filter';
+import { drawGroundExtra, isLook, lookKey, lookOf, tidyIsleName, type HomeLook, type LookKind } from './isle-looks';
 
 /** One placed thing: its id and the tile its top-left corner sits on. */
 export type Placed = [string, number, number];
@@ -18,9 +20,17 @@ export interface IsleState {
   at: number;
   /** Inside each house: its furniture, keyed by the house (see `homeKey`). */
   rooms: Record<string, Placed[]>;
+  /** What the isle is called, shown over it and to visitors ('' for no name). */
+  name: string;
+  /** The ground it's laid on (a GROUNDS id, '' for the moorland). */
+  ground: string;
+  /** Looks bought, as lookKey(kind, id): each is bought once and used anywhere. */
+  looks: string[];
+  /** Each house's wallpaper, floor and roof paint, keyed like `rooms`. */
+  homes: Record<string, HomeLook>;
 }
 
-export const emptyIsle = (): IsleState => ({ land: 0, placed: [], stored: {}, at: 0, rooms: {} });
+export const emptyIsle = (): IsleState => ({ land: 0, placed: [], stored: {}, at: 0, rooms: {}, name: '', ground: '', looks: [], homes: {} });
 
 // Inside a house: # wall (the back wall, row 0, takes pictures and shelves)  . floor  x the door out.
 export const ROOM_MAP = [
@@ -118,6 +128,8 @@ export const ISLE_ITEMS: IsleItem[] = [
   { id: 'glowcaps', name: 'Glowcaps', emoji: '🍄', cost: 30, cat: 'nature', walk: true },
   { id: 'pumpkins', name: 'Pumpkin Patch', emoji: '🎃', cost: 35, cat: 'nature' },
   { id: 'pond', name: 'Still Pond', emoji: '💧', cost: 120, cat: 'nature', w: 2, h: 2 },
+  { id: 'willow', name: 'Weeping Willow', emoji: '🌳', cost: 70, cat: 'nature' },
+  { id: 'crystals', name: 'Grave Crystals', emoji: '💎', cost: 90, cat: 'nature' },
 
   { id: 'path', name: 'Stone Path', emoji: '🪨', cost: 5, cat: 'paths', walk: true },
   { id: 'boards', name: 'Boardwalk', emoji: '🪵', cost: 8, cat: 'paths', walk: true },
@@ -128,6 +140,7 @@ export const ISLE_ITEMS: IsleItem[] = [
   { id: 'candles', name: 'Candle Cluster', emoji: '🕯️', cost: 35, cat: 'lights' },
   { id: 'brazier', name: 'Brazier', emoji: '🔥', cost: 120, cat: 'lights' },
   { id: 'fireflies', name: 'Firefly Jar', emoji: '✨', cost: 80, cat: 'lights' },
+  { id: 'lanterns', name: 'String Lights', emoji: '🏮', cost: 110, cat: 'lights', w: 2 },
 
   { id: 'grave', name: 'Headstone', emoji: '🪦', cost: 40, cat: 'decor' },
   { id: 'bench', name: 'Bench', emoji: '🪑', cost: 50, cat: 'decor' },
@@ -136,6 +149,9 @@ export const ISLE_ITEMS: IsleItem[] = [
   { id: 'banner', name: 'Banner', emoji: '🚩', cost: 100, cat: 'decor' },
   { id: 'statue', name: 'Angel Statue', emoji: '👼', cost: 250, cat: 'decor' },
   { id: 'fountain', name: 'Fountain', emoji: '⛲', cost: 600, cat: 'decor', w: 2, h: 2 },
+  { id: 'raven', name: 'Raven Perch', emoji: '🐦‍⬛', cost: 80, cat: 'decor' },
+  { id: 'well', name: 'Old Well', emoji: '🪣', cost: 160, cat: 'decor' },
+  { id: 'cart', name: 'Hay Cart', emoji: '🛒', cost: 130, cat: 'decor', w: 2 },
 
   { id: 'shack', home: true, name: "Fisher's Shack", emoji: '🛖', cost: 400, cat: 'buildings', w: 3, h: 2 },
   { id: 'cottage', home: true, name: 'Cottage', emoji: '🏠', cost: 800, cat: 'buildings', w: 3, h: 2 },
@@ -168,6 +184,8 @@ export const ISLE_ITEMS: IsleItem[] = [
   { id: 'skulls', name: 'Skull Pile', emoji: '💀', cost: 40, cat: 'cosy', inside: true },
   { id: 'globe', name: 'Globe', emoji: '🌍', cost: 70, cat: 'cosy', inside: true },
   { id: 'potion', name: 'Potion Shelf', emoji: '⚗️', cost: 90, cat: 'cosy', inside: true },
+  { id: 'telescope', name: 'Telescope', emoji: '🔭', cost: 110, cat: 'cosy', inside: true },
+  { id: 'desk', name: 'Writing Desk', emoji: '🪶', cost: 70, cat: 'furniture', inside: true },
 
   { id: 'painting', name: 'Painting', emoji: '🖼️', cost: 60, cat: 'wall', inside: true, wall: true },
   { id: 'window', name: 'Window', emoji: '🪟', cost: 40, cat: 'wall', inside: true, wall: true },
@@ -183,13 +201,24 @@ export const ISLE_ITEM = Object.fromEntries(ISLE_ITEMS.map((i) => [i.id, i])) as
 
 const size = (it: IsleItem) => ({ w: it.w ?? 1, h: it.h ?? 1 });
 
+/** A saved isle's name, tidied, and dropped if it breaks the chat's rules (visitors see it). */
+function islesName(raw: unknown): string {
+  const name = tidyIsleName(raw);
+  return rude(name) ? '' : name;
+}
+
 /** Read an isle from saved data, dropping anything unknown or out of place. */
 export function cleanIsle(raw: unknown): IsleState {
   const r = (raw ?? {}) as Partial<IsleState>;
   const land = Math.max(0, Math.min(LAND.length, Number(r.land) || 0));
   const stored: Record<string, number> = {};
   for (const [id, n] of Object.entries(r.stored ?? {})) if (ISLE_ITEM[id] && Number(n) > 0) stored[id] = Math.floor(Number(n));
-  const isle: IsleState = { land, placed: [], stored, at: Number(r.at) || 0, rooms: {} };
+  const looks = [...new Set((Array.isArray(r.looks) ? r.looks : []).map(String))].filter((k) => {
+    const [kind, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+    return ['ground', 'wall', 'floor', 'roof'].includes(kind) && id !== '' && isLook(kind as LookKind, id);
+  });
+  const has = (kind: LookKind, id: unknown) => (typeof id === 'string' && id && looks.includes(lookKey(kind, id)) ? id : '');
+  const isle: IsleState = { land, placed: [], stored, at: Number(r.at) || 0, rooms: {}, name: islesName(r.name), ground: has('ground', r.ground), looks, homes: {} };
   const read = (list: unknown, room?: string) => {
     for (const p of Array.isArray(list) ? list : []) {
       if (!Array.isArray(p)) continue;
@@ -199,11 +228,21 @@ export function cleanIsle(raw: unknown): IsleState {
   };
   read(r.placed);
   const rooms = (r.rooms ?? {}) as Record<string, unknown>;
+  const homes = (r.homes ?? {}) as Record<string, Partial<HomeLook>>;
   for (const p of isle.placed) {
     const key = homeKey(p);
-    if (ISLE_ITEM[p[0]].home && Array.isArray(rooms[key])) {
+    if (!ISLE_ITEM[p[0]].home) continue;
+    if (Array.isArray(rooms[key])) {
       isle.rooms[key] = [];
       read(rooms[key], key);
+    }
+    const hl = homes[key];
+    if (hl && typeof hl === 'object') {
+      const look: HomeLook = {};
+      if (has('wall', hl.wall)) look.wall = hl.wall;
+      if (has('floor', hl.floor)) look.floor = hl.floor;
+      if (has('roof', hl.roof)) look.roof = hl.roof;
+      if (Object.keys(look).length) isle.homes[key] = look;
     }
   }
   return isle;
@@ -308,6 +347,7 @@ const T = 16;
 
 /** Water, sand, grass, the thicket and the jetty. */
 export function drawIsleGround(ctx: CanvasRenderingContext2D, px: Px, isle: IsleState, t: number) {
+  const L = lookOf('ground', isle.ground);
   for (let y = 0; y < ISLE_H; y++) {
     for (let x = 0; x < ISLE_W; x++) {
       const g = ground(x, y);
@@ -315,44 +355,45 @@ export function drawIsleGround(ctx: CanvasRenderingContext2D, px: Px, isle: Isle
       const Y = y * T;
       const n = (x * 7 + y * 13) % 5;
       if (g === '~') {
-        px(X, Y, T, T, '#0c1a24');
+        px(X, Y, T, T, L.water);
         const w = Math.sin(t * 2 + x * 0.9 + y) > 0 ? 1 : 0;
-        px(X + 2 + w, Y + 5, 5, 1, '#1a3d52');
-        px(X + 8 - w, Y + 11, 5, 1, '#1a3d52');
+        px(X + 2 + w, Y + 5, 5, 1, L.wave);
+        px(X + 8 - w, Y + 11, 5, 1, L.wave);
         // foam where water meets land
         for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
           const o = ground(x + dx, y + dy);
           if (o >= '0' && o <= '2') {
             ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 2.5 + x + y);
-            if (dy === -1) px(X, Y, T, 2, '#9fc8d8');
-            if (dy === 1) px(X, Y + T - 2, T, 2, '#9fc8d8');
-            if (dx === -1) px(X, Y, 2, T, '#9fc8d8');
-            if (dx === 1) px(X + T - 2, Y, 2, T, '#9fc8d8');
+            if (dy === -1) px(X, Y, T, 2, L.foam);
+            if (dy === 1) px(X, Y + T - 2, T, 2, L.foam);
+            if (dx === -1) px(X, Y, 2, T, L.foam);
+            if (dx === 1) px(X + T - 2, Y, 2, T, L.foam);
             ctx.globalAlpha = 1;
           }
         }
       } else if (g === ':' || g === '<') {
-        px(X, Y, T, T, '#0c1a24');
+        px(X, Y, T, T, L.water);
         px(X, Y + 3, T, 10, '#5a4030');
         for (const bx of [0, 5, 10, 15]) px(X + bx, Y + 3, 1, 10, '#3a2818');
         px(X, Y + 12, T, 1, '#2a1c12');
         if (x % 3 === 1) px(X + 2, Y + 13, 2, 3, '#3a2818');
       } else if (Number(g) > isle.land) {
         // the thicket: dark brambles, too thick to walk through
-        px(X, Y, T, T, '#0f1411');
-        px(X + 1 + n, Y + 2, 6, 5, '#18241b');
-        px(X + 7, Y + 8 - (n % 3), 7, 6, '#18241b');
+        px(X, Y, T, T, L.thicket[0]);
+        px(X + 1 + n, Y + 2, 6, 5, L.thicket[1]);
+        px(X + 7, Y + 8 - (n % 3), 7, 6, L.thicket[1]);
         px(X + 3, Y + 4 + n, 1, 3, '#3a2a2a');
         px(X + 11 - n, Y + 9, 1, 3, '#3a2a2a');
       } else {
         const shore = [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => ground(x + dx, y + dy) === '~');
-        px(X, Y, T, T, shore ? '#2a2a22' : n % 2 ? '#16211a' : '#18241c');
+        px(X, Y, T, T, shore ? L.shore : L.grass[n % 2]);
         if (shore) {
-          px(X + 3 + n, Y + 4, 2, 1, '#3a3a2e');
-          px(X + 10 - n, Y + 11, 2, 1, '#3a3a2e');
+          px(X + 3 + n, Y + 4, 2, 1, L.fleck);
+          px(X + 10 - n, Y + 11, 2, 1, L.fleck);
         } else {
-          if (n === 0) px(X + 4, Y + 10, 1, 2, '#2c4a33');
-          if (n === 3) px(X + 11, Y + 5, 1, 2, '#2c4a33');
+          if (n === 0) px(X + 4, Y + 10, 1, 2, L.tuft);
+          if (n === 3) px(X + 11, Y + 5, 1, 2, L.tuft);
+          if (L.extra) drawGroundExtra(ctx, px, L, x, y, X, Y, t);
         }
       }
     }
@@ -360,7 +401,7 @@ export function drawIsleGround(ctx: CanvasRenderingContext2D, px: Px, isle: Isle
 }
 
 /** Every placed thing, back to front so taller ones overlap what's behind them. */
-export function drawIsleItems(ctx: CanvasRenderingContext2D, px: Px, placed: Placed[], t: number) {
+export function drawIsleItems(ctx: CanvasRenderingContext2D, px: Px, placed: Placed[], t: number, homes?: Record<string, HomeLook>) {
   const order = placed.map((p, i) => ({ p, i })).sort((a, b) => {
     const ha = size(ISLE_ITEM[a.p[0]]).h;
     const hb = size(ISLE_ITEM[b.p[0]]).h;
@@ -368,11 +409,14 @@ export function drawIsleItems(ctx: CanvasRenderingContext2D, px: Px, placed: Pla
     const wb = ISLE_ITEM[b.p[0]].walk ? 0 : 1;
     return wa - wb || a.p[2] + ha - (b.p[2] + hb) || a.i - b.i;
   });
-  for (const { p } of order) drawIsleItem(ctx, px, p[0], p[1] * T, p[2] * T, t);
+  for (const { p } of order) drawIsleItem(ctx, px, p[0], p[1] * T, p[2] * T, t, homes ? roofPaint(homes[homeKey(p)]?.roof) : '');
 }
 
-/** Draw one thing with its top-left at (X, Y) in pixels. */
-export function drawIsleItem(ctx: CanvasRenderingContext2D, px: Px, id: string, X: number, Y: number, t: number) {
+/** A roof look's colour, or '' to keep the house's own. */
+export const roofPaint = (id: string | undefined) => lookOf('roof', id).colour;
+
+/** Draw one thing with its top-left at (X, Y) in pixels. A house's roof takes `roof` paint if given. */
+export function drawIsleItem(ctx: CanvasRenderingContext2D, px: Px, id: string, X: number, Y: number, t: number, roof = '') {
   const glow = (cx: number, cy: number, r: number, c: string) => {
     const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
     g.addColorStop(0, c);
@@ -577,18 +621,18 @@ export function drawIsleItem(ctx: CanvasRenderingContext2D, px: Px, id: string, 
       ctx.globalAlpha = 1;
       break;
     case 'shack':
-      house(px, X, Y, 48, 32, '#4a3a2a', '#3a2818', false);
+      house(px, X, Y, 48, 32, '#4a3a2a', roof || '#3a2818', false);
       px(X + 36, Y + 26, 10, 3, '#6b4a2a');
       px(X + 38, Y + 23, 1, 3, '#8a857a');
       px(X + 2, Y + 22, 6, 8, '#2a2018');
       break;
     case 'cottage':
-      house(px, X, Y, 48, 32, '#4b4259', '#5a1622', true);
+      house(px, X, Y, 48, 32, '#4b4259', roof || '#5a1622', true);
       chimney(ctx, px, X + 36, Y, t);
       break;
     case 'windmill': {
       px(X + 8, Y + 10, 16, 22, '#6b5a4a');
-      for (let i = 0; i < 6; i++) px(X + 8 + i, Y + 10 - i, 16 - i * 2, 1, '#3a2818');
+      for (let i = 0; i < 6; i++) px(X + 8 + i, Y + 10 - i, 16 - i * 2, 1, roof || '#3a2818');
       px(X + 13, Y + 24, 6, 8, '#07040b');
       const a = t * 1.2;
       for (let k = 0; k < 4; k++) {
@@ -600,8 +644,8 @@ export function drawIsleItem(ctx: CanvasRenderingContext2D, px: Px, id: string, 
     }
     case 'mausoleum':
       px(X + 4, Y + 12, 40, 20, '#4b4259');
-      px(X + 2, Y + 9, 44, 3, '#5d667a');
-      for (let i = 0; i < 6; i++) px(X + 6 + i * 3, Y + 9 - i, 36 - i * 6, 1, '#5d667a');
+      px(X + 2, Y + 9, 44, 3, roof || '#5d667a');
+      for (let i = 0; i < 6; i++) px(X + 6 + i * 3, Y + 9 - i, 36 - i * 6, 1, roof || '#5d667a');
       for (const cx of [8, 16, 30, 38]) px(X + cx, Y + 13, 3, 18, '#6b6680');
       px(X + 20, Y + 18, 8, 14, '#07040b');
       ctx.globalAlpha = 0.3 + 0.2 * Math.sin(t * 2);
@@ -611,7 +655,7 @@ export function drawIsleItem(ctx: CanvasRenderingContext2D, px: Px, id: string, 
     case 'tower':
       px(X + 8, Y + 4, 16, 28, '#3a3346');
       for (let y = Y + 8; y < Y + 32; y += 5) px(X + 8, y, 16, 1, 'rgba(0,0,0,0.3)');
-      for (let i = 0; i < 9; i++) px(X + 6 + i, Y + 4 - i, 20 - i * 2, 1, '#311854');
+      for (let i = 0; i < 9; i++) px(X + 6 + i, Y + 4 - i, 20 - i * 2, 1, roof || '#311854');
       px(X + 15, Y - 6, 2, 2, '#f2c14e');
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 2.2);
       px(X + 14, Y + 10, 4, 5, '#b07cff');
@@ -635,7 +679,7 @@ export function drawIsleItem(ctx: CanvasRenderingContext2D, px: Px, id: string, 
       break;
     }
     case 'hut':
-      house(px, X, Y, 48, 32, '#5a4a3a', '#2c4a36', true);
+      house(px, X, Y, 48, 32, '#5a4a3a', roof || '#2c4a36', true);
       px(X + 8, Y + 22, 3, 7, '#c9c3b2');
       px(X + 6, Y + 24, 7, 3, '#c9c3b2');
       px(X + 7, Y + 25, 5, 1, '#d23a46');
@@ -849,6 +893,92 @@ export function drawIsleItem(ctx: CanvasRenderingContext2D, px: Px, id: string, 
       px(X + 6, Y + 3, 1, 6, '#e8fbff');
       px(X + 8, Y + 4, 1, 2, '#e8fbff');
       ctx.globalAlpha = 1;
+      break;
+    case 'willow':
+      px(X + 7, Y + 9, 2, 7, '#2a2018');
+      px(X + 3, Y + 1, 10, 4, '#2c4a36');
+      px(X + 1, Y + 3, 14, 3, '#2c4a36');
+      for (let i = 0; i < 7; i++) {
+        const sway = Math.round(Math.sin(t * 1.4 + i) * 0.6);
+        px(X + 1 + i * 2 + sway, Y + 5, 1, 5 + ((i * 3) % 4), i % 2 ? '#3a6a46' : '#24402e');
+      }
+      px(X + 5, Y + 2, 4, 1, '#3a6a46');
+      break;
+    case 'crystals':
+      glow(X + 8, Y + 10, 18, 'rgba(176,124,255,0.25)');
+      px(X + 2, Y + 14, 12, 2, '#2a2433');
+      px(X + 6, Y + 3, 3, 11, '#8a5ad8');
+      px(X + 7, Y + 2, 1, 1, '#c9a6ff');
+      px(X + 3, Y + 8, 2, 6, '#6a3ab0');
+      px(X + 10, Y + 6, 3, 8, '#7a4ac8');
+      px(X + 11, Y + 5, 1, 1, '#c9a6ff');
+      ctx.globalAlpha = 0.4 + 0.4 * Math.sin(t * 2.5 + X);
+      px(X + 7, Y + 4, 1, 6, '#e8dcff');
+      ctx.globalAlpha = 1;
+      break;
+    case 'lanterns': {
+      px(X + 1, Y + 3, 2, 13, '#2a2018');
+      px(X + 29, Y + 3, 2, 13, '#2a2018');
+      for (let i = 0; i < 28; i++) px(X + 2 + i, Y + 3 + Math.round(Math.sin((i / 27) * Math.PI) * 4), 1, 1, '#1a1420');
+      const cols = ['#d23a46', '#f2c14e', '#5fe8c8', '#b07cff'];
+      for (let k = 0; k < 4; k++) {
+        const lx = X + 6 + k * 6;
+        const ly = Y + 4 + Math.round(Math.sin(((lx - X - 2) / 27) * Math.PI) * 4);
+        glow(lx + 1, ly + 3, 8, 'rgba(255,200,110,0.18)');
+        ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3 + k * 1.7);
+        px(lx, ly + 1, 3, 3, cols[k]);
+        ctx.globalAlpha = 1;
+      }
+      break;
+    }
+    case 'raven': {
+      px(X + 7, Y + 7, 2, 9, '#2a2018');
+      px(X + 4, Y + 7, 8, 1, '#2a2018');
+      const look = Math.sin(t * 0.7 + X) > 0.6 ? 1 : 0;
+      px(X + 5, Y + 2, 5, 5, '#141119');
+      px(X + 4 + look * 6, Y + 3, 2, 1, '#3a3044');
+      px(X + (look ? 10 : 4), Y + 3, 1, 1, '#c9a14e');
+      px(X + 6 + (look ? 2 : -1), Y + 2, 1, 1, '#d23a46');
+      px(X + 9 - look * 5, Y + 5, 2, 2, '#141119');
+      break;
+    }
+    case 'well':
+      px(X + 2, Y + 9, 12, 7, '#4b4259');
+      for (const bx of [2, 6, 10]) px(X + bx, Y + 11, 3, 1, '#3a3346');
+      px(X + 3, Y + 9, 10, 2, '#07040b');
+      px(X + 2, Y + 2, 1, 8, '#3a2818');
+      px(X + 13, Y + 2, 1, 8, '#3a2818');
+      px(X + 1, Y + 1, 14, 2, '#5a1622');
+      px(X + 7, Y + 3, 1, 4 + Math.round(Math.sin(t) * 1), '#8a857a');
+      px(X + 6, Y + 7 + Math.round(Math.sin(t) * 1), 3, 2, '#6b4a2a');
+      break;
+    case 'cart':
+      px(X + 3, Y + 6, 24, 6, '#5a4030');
+      px(X + 3, Y + 6, 24, 1, '#6b4a2a');
+      px(X + 4, Y + 1, 22, 5, '#c9a14e');
+      for (const hx of [6, 12, 19]) px(X + hx, Y + 2, 2, 1, '#e8c86e');
+      px(X + 26, Y + 9, 5, 1, '#3a2818');
+      for (const wx of [6, 20]) {
+        px(X + wx, Y + 10, 6, 6, '#2a2018');
+        px(X + wx + 2, Y + 12, 2, 2, '#8a857a');
+      }
+      break;
+    case 'telescope':
+      px(X + 4, Y + 12, 1, 4, '#3a2818');
+      px(X + 11, Y + 12, 1, 4, '#3a2818');
+      px(X + 7, Y + 10, 2, 6, '#3a2818');
+      for (let i = 0; i < 9; i++) px(X + 3 + i, Y + 10 - i, 3, 2, i < 3 ? '#a8781f' : '#c9a14e');
+      px(X + 12, Y + 1, 3, 3, '#5d667a');
+      break;
+    case 'desk':
+      px(X + 1, Y + 5, 14, 3, '#4a3020');
+      px(X + 1, Y + 5, 14, 1, '#6b4a2a');
+      px(X + 2, Y + 8, 2, 7, '#3a2818');
+      px(X + 12, Y + 8, 2, 7, '#3a2818');
+      px(X + 9, Y + 8, 3, 4, '#3a2818');
+      px(X + 3, Y + 3, 5, 2, '#e8dcc4');
+      px(X + 10, Y + 2, 2, 3, '#141119');
+      px(X + 11, Y, 1, 3, '#d8d2c2');
       break;
     case 'sconce':
       glow(X + 8, Y + 5, 20, 'rgba(255,190,90,0.3)');
