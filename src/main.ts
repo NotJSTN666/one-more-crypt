@@ -60,10 +60,14 @@ import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
 import { chatChipHtml, startChat } from './chat';
 import { joinRoom, leaveRace, raceFrame, raceFromLink, raceOn, raceRunEnded, setRaceHost, showRaceMenu, watchLobby } from './race';
 import { inviteAskDue, noteDailyForInvite, showInviteAsk } from './invite-ask';
+import { LANGS, lang, setLang, startTranslating } from './i18n';
 
 const canvas = $<HTMLCanvasElement>('board');
 const renderer = new Renderer(canvas);
 const save = loadSave();
+// The chosen language, swapped in as each screen goes up.
+startTranslating();
+
 // Fill in the Hall's streak from the dailies already played (saves from before streaks were tracked).
 noteStreak(streakStats(save, dailyNumber()));
 noteDeepest(save.bestEndless);
@@ -1294,6 +1298,8 @@ function showSettings(back: () => void, openThemes = false) {
   showOverlay('settings', `
     <h2>⚙️ Settings</h2>
     <p class="sub">Saved on this device.</p>
+    <h3 class="shop-head">Language <small>The whole game changes, and it reloads</small></h3>
+    <div class="lang-row no-tr" role="radiogroup" aria-label="Language">${LANGS.map((l) => `<button class="btn ${l.id === lang() ? 'on' : ''}" data-lang="${l.id}" role="radio" aria-checked="${l.id === lang()}" lang="${l.id}">${l.flag} ${l.name}</button>`).join('')}</div>
     <h3 class="shop-head">Theme <small>${THEMES.length} looks for the whole game</small></h3>
     <details class="theme-select" id="theme-select"${openThemes ? ' open' : ''}>
       <summary aria-label="Choose a theme">${themeOptionHtml(theme(), true)}<i aria-hidden="true">▾</i></summary>
@@ -1314,6 +1320,7 @@ function showSettings(back: () => void, openThemes = false) {
     <a class="btn" href="${PRIVACY_URL}" target="_blank" rel="noopener">🔒 Privacy Policy</a>
     <button class="btn primary" id="back">Back</button>`);
   const again = () => showSettings(back);
+  overlay.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang as Parameters<typeof setLang>[0])));
   on('#set-sound', () => {
     toggleMute();
     again();
@@ -4824,7 +4831,7 @@ async function loadHordeBoard(g: Game, best: boolean) {
         const look = r.outfit_look && LOOK_BY_ID[r.outfit_look] ? r.outfit_look : '';
         const head = r.outfit_head && HEAD_BY_ID[r.outfit_head] ? r.outfit_head : '';
         const aura = auraClass(r.outfit_aura);
-        return `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <img class="board-hero ${aura.cls}" style="${aura.style}" src="${heroPortrait(hero, {}, [], 2, look, head)}" alt="" width="20" height="20" /> ${esc(r.name)} <small>wave ${r.wave}</small></span><b>${r.score.toLocaleString()}</b></li>`;
+        return `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <img class="board-hero ${aura.cls}" style="${aura.style}" src="${heroPortrait(hero, {}, [], 2, look, head)}" alt="" width="20" height="20" /> <span class="no-tr">${esc(r.name)}</span> <small>wave ${r.wave}</small></span><b>${r.score.toLocaleString()}</b></li>`;
       }).join('')
     : '<li class="fine">No one on the board yet. Be the first.</li>';
 }
@@ -5762,7 +5769,7 @@ function showSummon(q: Quest, back: () => void) {
               const head = r.outfit_head && HEAD_BY_ID[r.outfit_head] ? r.outfit_head : '';
               return `<button class="shade" data-k="${k}">
                 <img src="${heroPortrait(r.hero as HeroId, {}, [], 4, look, head)}" alt="" width="48" height="48" />
-                <span><b>${esc(r.name)}</b><small>${esc(HERO_BY_ID[r.hero as HeroId].name)} · Endless floor ${r.floor}</small></span>
+                <span><b class="no-tr">${esc(r.name)}</b><small>${esc(HERO_BY_ID[r.hero as HeroId].name)} · Endless floor ${r.floor}</small></span>
               </button>`;
             })
             .join('')

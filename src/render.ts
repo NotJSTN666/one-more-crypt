@@ -1,6 +1,7 @@
 // Canvas renderer. Reads game state every frame and turns game events into
 // short-lived effects (damage numbers, particles, screen shake).
 
+import { t as tr } from './i18n';
 import { drawAura as drawAuraFx } from './aura';
 import { companionFrames } from './companion-art';
 import { ELITES, type HeroId } from './content';
@@ -692,15 +693,15 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.font = '5px Silkscreen, monospace';
     ctx.fillStyle = '#9a8fa8';
-    ctx.fillText(`ENTERING · ${depthAt(z.to).name.toUpperCase()}`, BOARD_W / 2, BOARD_H - 15);
+    ctx.fillText(tr(`ENTERING · ${depthAt(z.to).name.toUpperCase()}`), BOARD_W / 2, BOARD_H - 15);
     ctx.font = '11px "Pirata One", serif';
-    const fit = Math.min(1, (BOARD_W - 8) / ctx.measureText(z.title).width);
+    const fit = Math.min(1, (BOARD_W - 8) / ctx.measureText(tr(z.title)).width);
     ctx.translate(BOARD_W / 2, BOARD_H - 4);
     ctx.scale(fit, fit);
     ctx.fillStyle = '#000';
-    ctx.fillText(z.title, 0.6, 0.6);
+    ctx.fillText(tr(z.title), 0.6, 0.6);
     ctx.fillStyle = z.color;
-    ctx.fillText(z.title, 0, 0);
+    ctx.fillText(tr(z.title), 0, 0);
     ctx.restore();
   }
 
@@ -724,15 +725,15 @@ export class Renderer {
     ctx.translate(BOARD_W / 2, 11);
     ctx.font = '13px "Pirata One", serif';
     // Long names shrink to fit the board.
-    const fit = Math.min(1, (BOARD_W - 6) / ctx.measureText(b.text).width);
+    const fit = Math.min(1, (BOARD_W - 6) / ctx.measureText(tr(b.text)).width);
     ctx.scale((0.6 + 0.4 * grow) * fit, (0.6 + 0.4 * grow) * fit);
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(-BOARD_W / 2 / fit, -10, BOARD_W / fit, 15);
     ctx.fillStyle = '#000';
-    ctx.fillText(b.text, 1, 3);
+    ctx.fillText(tr(b.text), 1, 3);
     ctx.fillStyle = b.color;
-    ctx.fillText(b.text, 0, 2);
+    ctx.fillText(tr(b.text), 0, 2);
     ctx.restore();
   }
 
@@ -1437,7 +1438,7 @@ export class Renderer {
     const r = g.reaper;
     if ((!r || r.waiting) && g.reaperIn > 0 && g.mode !== 'horde' && g.config.reaper && g.floor >= g.reaperFloor()) {
       const urgent = g.reaperIn <= 3;
-      const text = `DEATH IN ${g.reaperIn}`;
+      const text = tr(`DEATH IN ${g.reaperIn}`);
       const beat = urgent ? 0.6 + 0.4 * Math.sin(this.time * 10) : 0.85;
       ctx.font = `${urgent ? 10 : 8}px Silkscreen, monospace`;
       ctx.textAlign = 'center';
@@ -1957,7 +1958,7 @@ export class Renderer {
       ctx.globalAlpha = a;
       // two lines, clear of where the hero stood
       const ty = cy < BOARD_H / 2 ? cy + TILE * 1.9 : cy - TILE * 2.1;
-      ['DEATH', 'CLAIMS YOU'].forEach((line, i) => {
+      [tr('DEATH'), tr('CLAIMS YOU')].forEach((line, i) => {
         const y = ty + i * 11;
         ctx.fillStyle = '#000';
         for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) ctx.fillText(line, BOARD_W / 2 + ox, y + oy);
@@ -2611,13 +2612,13 @@ export class Renderer {
       const size = Math.round((num ? (big ? 13 : 11) : big ? 10 : 8) * pop);
       ctx.font = `${size}px Silkscreen, monospace`;
       const y = Math.round(f.y - p * 8 - (pop - 1) * 3);
-      const half = ctx.measureText(f.text).width / 2;
+      const half = ctx.measureText(tr(f.text)).width / 2;
       const x = Math.round(Math.min(BOARD_W - half - 1, Math.max(half + 1, f.x)));
       ctx.globalAlpha = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
       ctx.fillStyle = '#000';
-      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) ctx.fillText(f.text, x + ox, y + oy);
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) ctx.fillText(tr(f.text), x + ox, y + oy);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, x, y);
+      ctx.fillText(tr(f.text), x, y);
     }
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';

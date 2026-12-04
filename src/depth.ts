@@ -5,6 +5,7 @@
 // The depths sit over the twenty-floor zones (zones.ts): the Crypt, the first pass of the
 // four deep zones, the second pass, where Death hunts (REAPER_FLOOR), and the top one percent.
 
+import { t as tr } from './i18n';
 import { mulberry32 } from './rng';
 import { ZONES } from './zones';
 import { gradeGround } from './themes';
@@ -185,6 +186,7 @@ export function paintColumn(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
   const text = (t: string, x: number, y: number, col: string, size: number, align: CanvasTextAlign = 'left') => {
     ctx.font = font(size);
     ctx.textAlign = align;
+    t = tr(t);
     ctx.fillStyle = '#000';
     ctx.fillText(t, ox + x * s, oy + y * s + s * 0.5);
     ctx.fillStyle = col;

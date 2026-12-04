@@ -768,7 +768,7 @@ function startNight(back: () => void) {
     const list = document.getElementById('ns-board');
     if (!list) return;
     list.innerHTML = rows?.length
-      ? rows.slice(0, 10).map((r, i) => `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} ${esc(r.name)} <small>${r.seconds >= DAWN ? '🌅 ' : ''}${fmt(r.seconds)} · lv ${r.level}</small></span><b>💀 ${r.kills.toLocaleString()}</b></li>`).join('')
+      ? rows.slice(0, 10).map((r, i) => `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <span class="no-tr">${esc(r.name)}</span> <small>${r.seconds >= DAWN ? '🌅 ' : ''}${fmt(r.seconds)} · lv ${r.level}</small></span><b>💀 ${r.kills.toLocaleString()}</b></li>`).join('')
       : '<li class="fine">No one on the board yet this week. Be the first.</li>';
   }
 
