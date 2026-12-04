@@ -30,6 +30,7 @@ export const NEWS: NewsDay[] = [
       '🎨 Your isle has a new 🎨 Looks tab: lay the whole isle in Autumn Hollow, Midwinter Snow, Ashfields, Moonlit Meadow, Bloodbloom or Glowmoss. Try one on before you buy, and switch back and forth for free once it\'s yours.',
       '🪧 Name your isle: the name goes up on a sign by the jetty, for you and anyone who visits.',
       '🏠 Inside each house, the new 🎨 Room tab changes its wallpaper (seven, from Birchwood to a Night Sky), its floor (flagstones, chequers, red carpet, moss and more) and the paint on its roof outside.',
+      "🗡️ Already played today's Daily? The Daily results film now has a Delve deeper button: one tap opens Endless, Horde, the Night Shift or a Crypt Race.",
       '🌳 New things to build: a Weeping Willow, Grave Crystals, String Lights, a Raven Perch, an Old Well and a Hay Cart outside, and a Telescope and a Writing Desk for inside.',
     ],
   },

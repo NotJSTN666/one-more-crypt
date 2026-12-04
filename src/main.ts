@@ -2140,28 +2140,39 @@ function setDrawerOpen(open: boolean) {
   }
 }
 
-/** "Delve deeper": the other ways to play, one tap from the title. */
-function showDelve() {
+/** The other ways to play: Endless (or the Endless run waiting), Horde, the Night Shift, a race. */
+function delveOptionsHtml(): string {
   const resumable = savedRun();
   const endlessBtn = resumable?.mode === 'endless'
     ? `<button class="btn primary" id="continue">${pxi('play')} Continue Endless<small>${HERO_BY_ID[resumable.hero].name} · floor ${resumable.floor} · ${resumable.player.hp}/${resumable.player.maxHp} HP</small></button>`
     : `<button class="btn" id="endless">${pxi('infinity')} Endless Descent<small>${save.bestEndless ? `Your best: floor ${save.bestEndless}<span class="endless-record"></span>` : 'Choose your hero. No limit, no daily reset.'}</small></button>`;
-  showOverlay('delve', `
-    <button class="btn back-top" id="back">← Back</button>
-    <h2>Delve deeper</h2>
-    <p class="sub">Today's crypt is one try. These are as many as you like.</p>
-    ${endlessBtn}
+  return `${endlessBtn}
     ${hordeButtonHtml()}
     ${nightButtonHtml()}
-    ${PORTAL ? '' : '<button class="btn race-btn" id="race">' + pxi('swords') + ' Crypt Race<span class="new-tag">NEW</span><small>Join a live race against other players · up to four at once</small></button>'}
-  `);
+    ${PORTAL ? '' : '<button class="btn race-btn" id="race">' + pxi('swords') + ' Crypt Race<span class="new-tag">NEW</span><small>Join a live race against other players · up to four at once</small></button>'}`;
+}
+
+/** Each way to play goes where it should; backing out of a hero choice or the Night Shift lands on Delve deeper. */
+function wireDelveOptions() {
+  const resumable = savedRun();
   on('#race', showRaceMenu);
-  on('#back', showTitle);
-  on('#continue', () => resumable && resumeRun(resumable));
+  on('#continue', () => resumable?.mode === 'endless' && resumeRun(resumable));
   on('#endless', () => withTutorialOffer(() => showHeroSelect(() => startRun('endless'), showDelve), showDelve));
   wireHordeButton();
   on('#nightshift', () => (nightIntroSeen() ? showNightShift(showDelve) : showNightIntro()));
   showEndlessRecord();
+}
+
+/** "Delve deeper": the other ways to play, one tap from the title. */
+function showDelve() {
+  showOverlay('delve', `
+    <button class="btn back-top" id="back">← Back</button>
+    <h2>Delve deeper</h2>
+    <p class="sub">Today's crypt is one try. These are as many as you like.</p>
+    ${delveOptionsHtml()}
+  `);
+  on('#back', showTitle);
+  wireDelveOptions();
 }
 
 function showTitle() {
@@ -2552,9 +2563,17 @@ function showRecap(r: Recap, back: () => void) {
     <p class="sub">${esc(r.date)} · ${r.runs} went down · deepest: <b>${esc(r.deepest.name)}</b>, floor ${r.deepest.floor}${r.streak ? ` · longest streak: <b>${esc(r.streak.name)}</b>, ${r.streak.days} days` : ''}</p>
     <video class="recap-video${cut.wide ? ' wide' : ''}" src="${esc(cut.src)}" poster="${esc(cut.poster)}" controls playsinline preload="auto"></video>
     <div class="row grid2">
-      ${played ? '' : `<button class="btn primary" id="recap-daily">${pxi('candle')} Play Daily #${today}</button>`}
+      ${played ? `<button class="btn primary" id="recap-delve">${pxi('sword')} Delve deeper</button>` : `<button class="btn primary" id="recap-daily">${pxi('candle')} Play Daily #${today}</button>`}
       <button class="btn" id="back">Back</button>
-    </div>`);
+    </div>
+    ${played ? `<div class="delve-pop" id="delve-pop" role="dialog" aria-modal="true" aria-labelledby="delve-pop-title" hidden>
+      <div class="delve-pop-card">
+        <button type="button" class="delve-pop-x" id="delve-pop-x" aria-label="Close">✕</button>
+        <h3 id="delve-pop-title">${pxi('sword')} Delve deeper</h3>
+        <p class="sub">Today's Daily is done. These are as many tries as you like.</p>
+        ${delveOptionsHtml()}
+      </div>
+    </div>` : ''}`);
   const video = overlay.querySelector<HTMLVideoElement>('.recap-video')!;
   const wasMuted = isMuted();
   setMuted(true);
@@ -2566,6 +2585,32 @@ function showRecap(r: Recap, back: () => void) {
   };
   on('#back', leave(back));
   on('#recap-daily', leave(() => withTutorialOffer(() => startRun('daily'))));
+  const pop = overlay.querySelector<HTMLElement>('#delve-pop');
+  if (!pop) return;
+  const shut = () => {
+    pop.hidden = true;
+    overlay.querySelector<HTMLElement>('#recap-delve')?.focus();
+  };
+  on('#recap-delve', () => {
+    pop.hidden = false;
+    pop.querySelector<HTMLElement>('.btn')?.focus();
+  });
+  pop.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === pop || t.closest('#delve-pop-x')) return shut();
+    // Picking a mode leaves the film: stop it and give the sound back before the mode opens.
+    if (t.closest('.btn, .link-btn')) {
+      video.pause();
+      setMuted(wasMuted);
+    }
+  }, true);
+  pop.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      shut();
+    }
+  });
+  wireDelveOptions();
 }
 
 /** The sound button from the title screen, for screens where people stay a while. */
