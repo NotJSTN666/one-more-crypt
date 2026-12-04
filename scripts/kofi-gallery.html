@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face { font-family: 'Pixelify Sans'; font-weight: 600; font-display: block; src: url('/scripts/promo/remotion/fonts/PixelifySans-600-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Silkscreen'; font-weight: 400; font-display: block; src: url('/scripts/promo/remotion/fonts/Silkscreen-400-latin.woff2') format('woff2'); }
+      body { margin: 0; background: #000; }
+      #card { position: relative; width: 1080px; height: 1080px; overflow: hidden; background: #07040b; }
+      canvas { position: absolute; inset: 0; }
+      .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(7,4,11,0) 55%, rgba(7,4,11,0.75) 100%); }
+      .plaque { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); width: max-content; max-width: 960px;
+        padding: 18px 28px 20px; background: rgba(12,8,18,0.92); border: 3px solid #3a2f4a; border-radius: 6px;
+        box-shadow: 0 0 0 3px #07040b, 0 10px 40px rgba(0,0,0,0.6); text-align: center; }
+      .kicker { display: inline-block; font: 22px Silkscreen; color: #1a1208; background: #f2c14e; padding: 2px 10px 4px; margin-bottom: 10px; letter-spacing: 1px; }
+      .text { font: 600 40px/1.2 'Pixelify Sans'; color: #f3ead8; }
+      .text b { color: #f2c14e; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div id="card"><canvas width="1080" height="1080"></canvas><div class="vig"></div><div class="plaque"><div class="kicker"></div><div class="text"></div></div></div>
+    <script type="module">
+      // One Ko-fi gallery picture: a square of real play (window.CARD.src, cut at window.CARD.crop =
+      // [x, y, size] or [x, y, width, height]) with a caption plaque. Render them all with: node scripts/make-kofi-gallery.mjs
+      const { src, crop, kicker, text } = window.CARD;
+      await document.fonts.load('600 40px "Pixelify Sans"');
+      await document.fonts.load('22px Silkscreen');
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const ctx = document.querySelector('canvas').getContext('2d');
+      // a square cut fills the card; a wider one fits its width, a little above the middle
+      const [cx, cy, cw, ch = cw] = crop;
+      const k = 1080 / cw;
+      ctx.imageSmoothingEnabled = k > 1 ? false : true;
+      ctx.drawImage(img, cx, cy, cw, ch, 0, ch * k < 1080 ? Math.round((1080 - ch * k) * 0.3) : 0, 1080, ch * k);
+      document.querySelector('.kicker').textContent = kicker;
+      // the caption's own <b> marks the gold words; everything else is plain text
+      const t = document.querySelector('.text');
+      for (const [i, part] of text.split(/\*/).entries()) {
+        const el = i % 2 ? document.createElement('b') : document.createTextNode(part);
+        if (i % 2) el.textContent = part;
+        t.appendChild(el);
+      }
+      window.cardReady = true;
+    </script>
+  </body>
+</html>
