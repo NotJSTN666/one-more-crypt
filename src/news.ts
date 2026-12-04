@@ -24,9 +24,10 @@ export interface NewsDay {
 export const NEWS: NewsDay[] = [
   {
     date: '2026-12-04',
-    title: 'The crypt speaks Spanish, Portuguese and French',
+    title: 'The crypt speaks eight new languages',
     notes: [
-      "🌍 One More Crypt now comes in Español, Português and Français. It starts in your device's language when it's one of these, and you can switch any time in ⚙️ Settings, under Language. The menus, the board, relics, foes, heroes, How to play and the results are translated. The story, the Wardrobe's item names and a few deeper menus are still in English for now.",
+      "🌍 One More Crypt now comes in Español, Português, Français, Deutsch, Italiano, Polski, Türkçe and Bahasa Indonesia. It starts in your device's language when it's one of these, and you can switch any time in ⚙️ Settings, under Language. The menus, the board, relics, foes, heroes, How to play and the results are translated. The story, the Wardrobe's item names and a few deeper menus are still in English for now.",
+      "🔔 After a good run in your first few days, the results screen asks whether you'd like a reminder when tomorrow's crypt opens. Not now puts it away.",
       '🔤 The pixel lettering no longer drops letters from "fi": "first" was showing as "Arst".',
     ],
     go: ['settings'],

@@ -760,7 +760,11 @@ async function noteSource(): Promise<void> {
       history.replaceState(history.state, '', u.toString());
     }
     const sb = await client();
-    await sb.rpc('note_source', { p_device: deviceId(), p_source: source, p_host: host });
+    // the browser's own preferred language, to see which translations would reach the most players
+    const lang = String(navigator.language || '').toLowerCase().slice(0, 12);
+    const { error } = await sb.rpc('note_source', { p_device: deviceId(), p_source: source, p_host: host, p_lang: lang });
+    // (a server not yet updated only knows the call without the language)
+    if (error) await sb.rpc('note_source', { p_device: deviceId(), p_source: source, p_host: host });
   } catch {
     // Stats are best effort.
   }

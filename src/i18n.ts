@@ -5,9 +5,13 @@
 // Lookup, for a piece of text: the exact English; then with its numbers stood in for ({0}, {1}:
 // "Floor 41" finds "Floor {0}"); then without a leading icon or symbol ("📳 Screen shake"); then
 // each part of a "·" list on its own. Anything not in the table stays in English.
+//
+// Spanish, Portuguese and French sit in the one table every player loads. The languages after
+// them each have a file of their own (i18n-de.ts and so on), fetched only by players who chose it;
+// the page waits for it before showing, so nothing flashes up in English first.
 import { NAMES, STRINGS } from './i18n-strings';
 
-export type Lang = 'en' | 'es' | 'pt' | 'fr';
+export type Lang = 'en' | 'es' | 'pt' | 'fr' | 'de' | 'it' | 'pl' | 'tr' | 'id';
 
 /** The languages on offer, each named in itself. */
 export const LANGS: { id: Lang; name: string; flag: string }[] = [
@@ -15,10 +19,23 @@ export const LANGS: { id: Lang; name: string; flag: string }[] = [
   { id: 'es', name: 'Español', flag: '🇪🇸' },
   { id: 'pt', name: 'Português', flag: '🇧🇷' },
   { id: 'fr', name: 'Français', flag: '🇫🇷' },
+  { id: 'de', name: 'Deutsch', flag: '🇩🇪' },
+  { id: 'it', name: 'Italiano', flag: '🇮🇹' },
+  { id: 'pl', name: 'Polski', flag: '🇵🇱' },
+  { id: 'tr', name: 'Türkçe', flag: '🇹🇷' },
+  { id: 'id', name: 'Bahasa Indonesia', flag: '🇮🇩' },
 ];
 
 const KEY = 'omc:lang';
-const COLUMN: Record<Exclude<Lang, 'en'>, number> = { es: 0, pt: 1, fr: 2 };
+const COLUMN: Partial<Record<Lang, number>> = { es: 0, pt: 1, fr: 2 };
+type Table = Record<string, string>;
+const FILES: Partial<Record<Lang, () => Promise<{ default: Table }>>> = {
+  de: () => import('./i18n-de'),
+  it: () => import('./i18n-it'),
+  pl: () => import('./i18n-pl'),
+  tr: () => import('./i18n-tr'),
+  id: () => import('./i18n-id'),
+};
 
 /** The language chosen in Settings, or else the browser's own if it's one of ours, or English. */
 function detect(): Lang {
@@ -36,6 +53,18 @@ function detect(): Lang {
 }
 
 let current: Lang = detect();
+/** English → the chosen language; null in English, and until a language's own file has come. */
+let table: Table | null = null;
+/** Settles once the chosen language's words are here (straight away for most). */
+export const ready: Promise<void> = (() => {
+  const col = COLUMN[current];
+  if (col !== undefined) table = Object.fromEntries(Object.entries(STRINGS).map(([k, r]) => [k, r[col]]));
+  const file = FILES[current];
+  if (!file) return Promise.resolve();
+  return file()
+    .then((m) => void (table = m.default))
+    .catch(() => undefined);
+})();
 
 export const lang = (): Lang => current;
 
@@ -53,20 +82,20 @@ export function setLang(l: Lang) {
 
 const NUM = /\d+(?:[.,]\d{3})*(?:\.\d+)?/g;
 const cache = new Map<string, string | null>();
-let lower: Map<string, Row> | null = null;
+let lower: Map<string, string> | null = null;
 const nameRe: (RegExp | null)[] = [null, null, null];
-type Row = [string, string, string];
+const upper = (s: string) => s.toLocaleUpperCase(current);
 
-/** The row for this English, matching any case when the text is in capitals ("FLOOR 3"). */
-function row(key: string, caps: boolean): Row | undefined {
-  const hit = STRINGS[key];
+/** This English in the chosen language, matching any case when the text is in capitals ("FLOOR 3"). */
+function row(key: string, caps: boolean): string | undefined {
+  const hit = table![key];
   if (hit || !caps) return hit;
-  if (!lower) lower = new Map(Object.entries(STRINGS).map(([k, v]) => [k.toLowerCase(), v]));
+  if (!lower) lower = new Map(Object.entries(table!).map(([k, v]) => [k.toLowerCase(), v]));
   return lower.get(key.toLowerCase());
 }
 
 /** The text with its numbers as {0}, {1} and, if `names`, the names it holds as {a}, {b}. */
-function template(core: string, caps: boolean, names: 0 | 1 | 2, col: number): string | null {
+function template(core: string, caps: boolean, names: 0 | 1 | 2): string | null {
   const nums: string[] = [];
   const found: string[] = [];
   let key = core.replace(NUM, (m) => `{${nums.push(m) - 1}}`);
@@ -79,24 +108,23 @@ function template(core: string, caps: boolean, names: 0 | 1 | 2, col: number): s
   } else if (!nums.length) return null;
   const r = row(key, caps);
   if (!r) return null;
-  return r[col]
+  return r
     .replace(/\{(\d)\}/g, (_, k: string) => nums[Number(k)] ?? '')
     .replace(/\{([a-e])\}/g, (_, k: string) => {
       const n = found[k.charCodeAt(0) - 97] ?? '';
-      const tr = row(n, caps)?.[col] ?? row(n.replace(/^the /i, ''), caps)?.[col] ?? n;
-      return caps ? tr.toUpperCase() : tr;
+      const tr = row(n, caps) ?? row(n.replace(/^the /i, ''), caps) ?? n;
+      return caps ? upper(tr) : tr;
     });
 }
 
 function look(core: string): string | null {
-  if (current === 'en') return null;
+  if (!table) return null;
   const hit = cache.get(core);
   if (hit !== undefined) return hit;
-  const col = COLUMN[current];
   const caps = core === core.toUpperCase() && /[A-Z]{2}/.test(core);
-  let out: string | null = row(core, caps)?.[col] ?? null;
-  if (out == null) out = template(core, caps, 0, col) ?? template(core, caps, 2, col) ?? template(core, caps, 1, col);
-  if (out != null && caps) out = out.toUpperCase();
+  let out: string | null = row(core, caps) ?? null;
+  if (out == null) out = template(core, caps, 0) ?? template(core, caps, 2) ?? template(core, caps, 1);
+  if (out != null && caps) out = upper(out);
   if (out == null) {
     // an icon, arrow or number in front: translate the words after it
     const m = /^([^A-Za-zÀ-ÿ]+)([A-Za-zÀ-ÿ].*)$/s.exec(core);
@@ -121,7 +149,7 @@ function look(core: string): string | null {
   if (out == null) {
     // "New cloak: Bone White": the label in front, and the rest if it's known
     const m = /^([^:·]{2,40}?:)\s+(.+)$/s.exec(core);
-    const head = m && row(m[1], caps)?.[col];
+    const head = m && row(m[1], caps);
     if (m && head) out = `${head} ${look(m[2]) ?? m[2]}`;
   }
   cache.set(core, out);
@@ -130,7 +158,7 @@ function look(core: string): string | null {
 
 /** This English text in the chosen language (unchanged when there's no translation). */
 export function t(s: string): string {
-  if (current === 'en' || !s) return s;
+  if (!table || !s) return s;
   const core = s.trim();
   if (!core || !/[A-Za-z]/.test(core)) return s;
   const out = look(core);
@@ -145,12 +173,17 @@ const ATTRS = ['placeholder', 'title', 'aria-label'];
 const setText = new WeakMap<Node, string>();
 const setAttr = new WeakMap<Element, Record<string, string>>();
 
+/** The pixel font draws every letter as a capital, but Turkish's ı and i (İ in capitals) aren't
+ *  among them: Turkish set in it is written in capitals here, the Turkish way, before it's drawn. */
+const inCapsFont = (el: Element) => current === 'tr' && /Silkscreen/i.test(getComputedStyle(el).fontFamily);
+
 function doText(n: Node) {
   const v = n.nodeValue ?? '';
   if (setText.get(n) === v) return;
   const el = n.parentElement;
   if (!el || el.closest(SKIP)) return;
-  const out = t(v);
+  let out = t(v);
+  if (out !== v && inCapsFont(el)) out = upper(out);
   if (out !== v) {
     setText.set(n, out);
     n.nodeValue = out;
@@ -184,6 +217,22 @@ function walk(root: Node) {
 export function startTranslating() {
   document.documentElement.lang = current;
   if (current === 'en') return;
+  if (!table) {
+    // a language in a file of its own: keep the page hidden until it's here (or a few seconds pass)
+    const root = document.documentElement;
+    root.style.visibility = 'hidden';
+    const show = () => {
+      root.style.visibility = '';
+      if (table) startTranslating();
+    };
+    const late = setTimeout(show, 4000);
+    void ready.then(() => {
+      clearTimeout(late);
+      if (root.style.visibility) show();
+      else if (table) startTranslating();
+    });
+    return;
+  }
   walk(document.body);
   new MutationObserver((records) => {
     for (const r of records) {

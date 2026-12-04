@@ -7651,6 +7651,12 @@ html.calm .delve-pop { animation: none; }
 .tip-moment p { margin: 0 0 10px; font-family: var(--read); font-size: 14px; line-height: 1.4; color: var(--muted); }
 .tip-moment b { color: var(--gold); }
 .tip-moment .btn { margin: 0 auto; }
+/* the reminder offer after a good early run */
+.remind-ask { margin: 14px auto 4px; max-width: 440px; padding: 12px 14px; text-align: center; border: 1px solid rgba(120, 170, 255, 0.35); border-radius: 8px; background: rgba(120, 170, 255, 0.06); }
+.remind-ask p { margin: 0 0 10px; font-family: var(--read); font-size: 14px; line-height: 1.4; color: var(--muted); }
+.remind-ask b { color: var(--text); }
+.remind-ask .btn { margin: 0 auto; }
+.remind-ask .link-btn { display: block; margin: 8px auto 0; }
 /* the support screen's thank-you list */
 .patron-wall { max-width: 440px; margin: 16px auto 6px; padding-top: 12px; border-top: 1px solid rgba(242, 193, 78, 0.25); text-align: center; }
 .patron-wall h3 { margin: 0 0 10px; font-family: var(--read); font-size: 14px; font-weight: 600; color: var(--gold); letter-spacing: 0; text-transform: none; }

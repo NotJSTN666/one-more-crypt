@@ -2,6 +2,8 @@
 // English. Numbers in the English are written {0}, {1} (in order), and a name the game puts in
 // (a foe, a relic, a hero) is {a}, {b}. See i18n.ts for how a piece of text finds its row.
 // Text not here stays in English: wardrobe item names, the story, and the deeper menus.
+// German, Italian, Polish, Turkish and Indonesian have files of their own (i18n-de.ts and so on),
+// keyed by the same English: a new row here wants a line in each of them too.
 
 type Row = [string, string, string];
 
@@ -566,6 +568,9 @@ export const STRINGS: Record<string, Row> = {
   'Thank you to everyone keeping the crypt open': ['Gracias a todos los que mantienen abierta la cripta', 'Obrigado a todos que mantêm a cripta aberta', 'Merci à tous ceux qui gardent la crypte ouverte'],
   'Keep it open too': ['Mantenla abierta tú también', 'Mantenha-a aberta também', 'Garde-la ouverte toi aussi'],
   'See what supporters get': ['Mira lo que reciben los mecenas', 'Veja o que os apoiadores ganham', 'Vois ce que reçoivent les soutiens'],
+  'Nice run!': ['¡Buena partida!', 'Boa partida!', 'Belle partie !'],
+  'Not now': ['Ahora no', 'Agora não', 'Pas maintenant'],
+  "A new crypt opens every day, the same for everyone. Want a nudge when tomorrow's is ready?": ['Cada día se abre una cripta nueva, la misma para todos. ¿Te avisamos cuando esté lista la de mañana?', 'Uma nova cripta abre todo dia, a mesma para todos. Quer um aviso quando a de amanhã estiver pronta?', 'Une nouvelle crypte ouvre chaque jour, la même pour tous. Un petit rappel quand celle de demain est prête ?'],
   'Your best run yet!': ['¡Tu mejor partida hasta ahora!', 'Sua melhor partida até agora!', 'Ta meilleure partie à ce jour !'],
   '{0} days in a row!': ['¡{0} días seguidos!', '{0} dias seguidos!', '{0} jours de suite !'],
   'One More Crypt is free, with no ads. If it made your day, supporters keep the crypt open.': ['One More Crypt es gratis y sin anuncios. Si te alegró el día, los mecenas mantienen abierta la cripta.', 'One More Crypt é grátis e sem anúncios. Se ele alegrou seu dia, os apoiadores mantêm a cripta aberta.', "One More Crypt est gratuit, sans pubs. S'il a égayé ta journée, ce sont les soutiens qui gardent la crypte ouverte."],

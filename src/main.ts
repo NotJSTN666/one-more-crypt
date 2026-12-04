@@ -3344,6 +3344,7 @@ function showDeath(r: RunResult, best: boolean) {
   // Guests are asked for a name when it means something: a personal best, or a challenge board.
   const guest = ONLINE && (!signedIn() || unclaimed());
   const askName = guest && (Boolean(ch) || lastPersonalBest);
+  const remindAsk = ch ? '' : reminderAskHtml(r, daily);
   const claimText = ch ? 'Pick a name to post your run to the challenge board. No email needed.' : `${lastPersonalBest ? 'A new best! ' : ''}You're on ${daily ? "today's" : 'the'} board as ${unclaimed() ? esc(playerName()) : 'a guest'}. Type a name and your runs show under it. No email needed.`;
   // What this run earned, said once here instead of in banners over the result.
   const earned = lastReward
@@ -3380,9 +3381,9 @@ function showDeath(r: RunResult, best: boolean) {
     ${earned.length ? `<p class="earned-feats">${earned.slice(0, 3).map((e) => `<span>${e}</span>`).join('')}${earned.length > 3 ? `<span>+${earned.length - 3} more</span>` : ''}</p>` : ''}
     ${lastWelcome ? seven : ''}
     ${lastMidwinter ? midwinterTrackHtml() : ''}
-    ${ch ? '' : tipMomentHtml(r, daily)}
+    ${ch || remindAsk ? '' : tipMomentHtml(r, daily)}
     ${ch ? challengeResultHtml(r, ch) : ''}
-    ${daily ? `${tomorrowHtml()}${reminderPromptHtml()}${keepGoingHtml()}` : ch ? '<button class="btn primary retry-btn" id="retry-challenge">↻ Retry<small>Same crypt, same hero</small></button>' : `<button class="btn primary retry-btn" id="again">↻ Retry<small>Straight back in as the ${esc(HERO_BY_ID[game.hero].name)}<span class="keys-hint"> · Enter or R</span></small></button>`}
+    ${daily ? `${tomorrowHtml()}${remindAsk || reminderPromptHtml()}${keepGoingHtml()}` : ch ? '<button class="btn primary retry-btn" id="retry-challenge">↻ Retry<small>Same crypt, same hero</small></button>' : `<button class="btn primary retry-btn" id="again">↻ Retry<small>Straight back in as the ${esc(HERO_BY_ID[game.hero].name)}<span class="keys-hint"> · Enter or R</span></small></button>${remindAsk}`}
     ${askName ? claimInlineHtml(claimText) : ''}
     ${keepNameHtml()}
     ${ch ? (PORTAL ? '' : '<button class="btn" id="pass-challenge">' + pxi('letter') + ' Pass it on</button>') : ONLINE && !PORTAL ? '<button class="btn challenge-btn" id="challenge">' + pxi('sword') + ' Challenge a friend</button>' : ''}
@@ -3403,7 +3404,7 @@ function showDeath(r: RunResult, best: boolean) {
       ${nextGoalHtml()}
       ${trialHtml()}
       ${soulRankHtml()}
-      ${daily ? `${ONLINE ? '<p class="podium-tease">🥇 Finish in the top 3 when the day ends to win exclusive headwear and Souls.</p>' : ''}` : reminderPromptHtml()}
+      ${daily ? `${ONLINE ? '<p class="podium-tease">🥇 Finish in the top 3 when the day ends to win exclusive headwear and Souls.</p>' : ''}` : remindAsk ? '' : reminderPromptHtml()}
       ${installNudgeHtml()}
       ${guest && !askName ? claimInlineHtml(claimText) : ''}
       ${discordBtn}
@@ -3500,6 +3501,7 @@ function showDeath(r: RunResult, best: boolean) {
             .then(() => {
               const b = document.getElementById('remind');
               if (b) b.outerHTML = on;
+              document.getElementById('remind-later')?.remove();
               toast('🔔 Reminders on');
             })
             .catch((e) => toast((e as Error).message));
@@ -3507,18 +3509,24 @@ function showDeath(r: RunResult, best: boolean) {
       }
       await enableReminders();
       btn.outerHTML = on;
+      document.getElementById('remind-later')?.remove();
     } catch (e) {
       btn.disabled = false;
       toast((e as Error).message);
     }
   });
   on('#remind-install', () => showInstallHelp(backHere));
+  on('#remind-later', () => {
+    noteRemindAskDismissed();
+    document.querySelector('.remind-ask')?.remove();
+  });
   on('#remind-email', async () => {
     const btn = $('remind-email') as HTMLButtonElement;
     btn.disabled = true;
     try {
       await setEmailReminder(true, timeZone());
       noteEmailReminder(true);
+      document.getElementById('remind-later')?.remove();
       btn.outerHTML = `<p class="fine reminder-on">📧 We'll email ${esc(session.account?.email ?? 'you')} at 8 AM when a new crypt opens. Turn it off in your profile or from any email.</p>`;
     } catch (e) {
       btn.disabled = false;
@@ -4178,6 +4186,47 @@ function reminderPromptHtml(): string {
   if (session.account?.email && !emailReminderOn()) return '<button class="btn remind-cta" id="remind-email">📧 Email me when tomorrow\'s crypt opens<small>8 AM your time. Skipped on days you\'ve played.</small></button>';
   if (remindersNeedInstall()) return '<button class="link-btn" id="remind-install">📲 Install the app to get a reminder when the next crypt opens</button>';
   return '';
+}
+
+// After a good run early on, the reminder offer moves up from the end of the screen into a card of
+// its own: few new players come back the next day without one. "Not now" puts it off for a few
+// days, and after a few of those it stays where it was.
+const REMIND_ASK_KEY = 'omc:remind-ask';
+const REMIND_ASK_RUNS = 15;
+const REMIND_ASK_EVERY_DAYS = 3;
+const REMIND_ASK_TIMES = 3;
+let remindAskFor: RunResult | null = null;
+
+function remindAskState(): { day: number; times: number } {
+  try {
+    const [day, times] = (localStorage.getItem(REMIND_ASK_KEY) ?? '').split(':').map(Number);
+    return { day: day || 0, times: times || 0 };
+  } catch {
+    return { day: 0, times: 0 };
+  }
+}
+
+function noteRemindAskDismissed() {
+  try {
+    localStorage.setItem(REMIND_ASK_KEY, `${dailyNumber()}:${remindAskState().times + 1}`);
+  } catch {
+    // no storage: it just asks again next time
+  }
+}
+
+function reminderAskHtml(r: RunResult, daily: boolean): string {
+  const prompt = reminderPromptHtml();
+  if (!prompt) return '';
+  if (remindAskFor !== r) {
+    // (decided once per run, so coming back to this screen shows the same thing)
+    if (runsPlayed() > REMIND_ASK_RUNS) return '';
+    if (!(daily ? r.floor >= 3 || lastPersonalBest : lastPersonalBest && r.floor >= 3)) return '';
+    const { day, times } = remindAskState();
+    if (times >= REMIND_ASK_TIMES || (day && dailyNumber() - day < REMIND_ASK_EVERY_DAYS)) return '';
+    remindAskFor = r;
+  }
+  const cheer = lastPersonalBest ? 'Your best run yet!' : 'Nice run!';
+  return `<div class="remind-ask"><p><b>${cheer}</b> <span>A new crypt opens every day, the same for everyone. Want a nudge when tomorrow's is ready?</span></p>${prompt}<button class="link-btn" id="remind-later">Not now</button></div>`;
 }
 
 /** App players come back far more often: after a run, suggest installing it. */

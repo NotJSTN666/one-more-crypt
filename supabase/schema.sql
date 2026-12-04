@@ -684,6 +684,46 @@ as $$
 $$;
 revoke all on function public.crypt_sources() from public, anon, authenticated;
 
+-- ---------- visitors' languages ----------
+-- Each visit also notes the browser's preferred language ("de", "pt-br"), to see which
+-- translations would reach the most players. A language code only, nothing personal.
+alter table public.visit_sources add column if not exists lang text not null default '';
+drop function if exists public.note_source(text, text, text);
+create or replace function public.note_source(p_device text, p_source text, p_host text default '', p_lang text default '')
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.visit_sources (device, source, host, first_visit, lang)
+  select p_device,
+    case when lower(p_source) ~ '^[a-z0-9._-]{1,40}$' then lower(p_source) else 'other' end,
+    left(regexp_replace(lower(coalesce(p_host, '')), '[^a-z0-9._-]', '', 'g'), 60),
+    not exists (select 1 from public.visit_sources v where v.device = p_device),
+    case when lower(coalesce(p_lang, '')) ~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then lower(p_lang) else '' end
+  where length(p_device) between 8 and 64
+  on conflict (device, day, source) do nothing;
+$$;
+revoke all on function public.note_source(text, text, text, text) from public;
+grant execute on function public.note_source(text, text, text, text) to anon, authenticated;
+
+-- For the dashboard: this week's visitors and players by the language their browser prefers.
+create or replace function public.crypt_languages()
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(json_agg(r order by r.visitors desc), '[]'::json) from (
+    select split_part(s.lang, '-', 1) as lang, count(distinct s.device) as visitors,
+      count(distinct s.device) filter (where a.played) as players
+    from public.visit_sources s left join public.activity a on a.device = s.device and a.day = s.day
+    where s.day > (now() at time zone 'America/Chicago')::date - 7 and s.lang <> ''
+    group by 1) r;
+$$;
+revoke all on function public.crypt_languages() from public, anon, authenticated;
+
 notify pgrst, 'reload schema';
 
 -- ---------- auras on the leaderboards ----------
