@@ -3612,22 +3612,26 @@ async function shareDepth(r: RunResult, kicker: string, run: ColumnRun, beat: nu
   toast('Picture saved');
 }
 
-/** Now and then after a run (the 5th, then every 10th), a quiet thank-you with the tip jar. Never for patrons. */
+/** No word about the tip jar until a player has finished this many runs. */
+const TIP_AFTER_RUNS = 5;
+
+/** Now and then after a run (the 6th, then every 10th), a quiet thank-you with the tip jar. Never for patrons. */
 function tipNoteHtml(): string {
   const runs = runsPlayed();
-  if (meta.patron || PORTAL || runs < 5 || runs % 10 !== 5) return '';
+  if (meta.patron || PORTAL || runs <= TIP_AFTER_RUNS || runs % 10 !== 6) return '';
   return `<p class="fine tip-note">Thanks for playing. One More Crypt is free with no ads; if you're enjoying it, a <a href="${KOFI_URL}" target="_blank" rel="noopener">❤️ tip on Ko-fi</a> keeps the crypt open.</p>`;
 }
 
 // A word about the tip jar at a happy moment: a new personal best, or a Daily streak reaching a
-// milestone. At most once every few days, never in a player's first runs, never for patrons.
+// milestone. At most once every few days, never in a player's first five runs, never for patrons.
+// (The run count already includes the run that just ended.)
 const TIP_ASKED_KEY = 'omc:tip-asked';
 const TIP_EVERY_DAYS = 5;
 const STREAK_MOMENTS = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
 let tipMomentFor: RunResult | null = null;
 
 function tipMomentHtml(r: RunResult, daily: boolean): string {
-  if (meta.patron || PORTAL || runsPlayed() < 3) return '';
+  if (meta.patron || PORTAL || runsPlayed() <= TIP_AFTER_RUNS) return '';
   const today = dailyNumber();
   if (tipMomentFor !== r) {
     // (decided once per run, so coming back to this screen shows the same thing)
