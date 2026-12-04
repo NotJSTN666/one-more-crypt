@@ -1,0 +1,140 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Silkscreen&display=block" rel="stylesheet" />
+    <style>body { margin: 0; background: #000; } canvas { display: block; width: 1600px; height: 400px; }</style>
+  </head>
+  <body>
+    <canvas id="banner" width="3200" height="800"></canvas>
+    <script type="module">
+      // The Ko-fi page's Midwinter cover: 1600x400 (Ko-fi's 4:1), drawn at 2x. Ko-fi crops it to about the
+      // middle 1000px on a phone, so the words and the heart stay in the centre. window.BG is a screenshot
+      // of a snowy crypt. Render with: node scripts/make-kofi-banner.mjs <crypt.png>
+      import { heroSprite } from '/src/hero.ts';
+      import { drawAura } from '/src/aura.ts';
+      await document.fonts.load('120px "Pirata One"');
+      await document.fonts.load('14px Silkscreen');
+      const bg = new Image();
+      bg.src = window.BG;
+      await bg.decode();
+      const c = document.getElementById('banner');
+      const ctx = c.getContext('2d');
+      ctx.scale(2, 2);
+      const W = 1600, H = 400;
+      ctx.imageSmoothingEnabled = false;
+
+      function glow(x, y, r, color) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+
+      // the snowy crypt, dark, behind everything
+      const k = Math.max(W / bg.width, H / bg.height);
+      ctx.globalAlpha = 0.22;
+      ctx.drawImage(bg, (W - bg.width * k) / 2, (H - bg.height * k) / 2, bg.width * k, bg.height * k);
+      ctx.globalAlpha = 1;
+      const v = ctx.createRadialGradient(W / 2, H * 0.45, 120, W / 2, H * 0.45, W * 0.6);
+      v.addColorStop(0, 'rgba(7,4,11,0.35)');
+      v.addColorStop(1, 'rgba(7,4,11,0.93)');
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, W, H);
+      glow(W / 2, 120, 330, 'rgba(95,178,255,0.15)');
+
+      // icicles hanging along the top
+      let seed = 11;
+      const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+      for (let x = 0; x < W; x += 12) {
+        const len = 4 + Math.floor(rnd() * 4) * 4 + (rnd() < 0.15 ? 16 : 0);
+        ctx.fillStyle = '#cfe9ff';
+        ctx.fillRect(x, 0, 12, 4);
+        ctx.fillStyle = 'rgba(207,233,255,0.85)';
+        ctx.fillRect(x + 4, 4, 4, len);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 4, 4, 2, Math.max(2, len - 4));
+      }
+
+      // words
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(159,232,255,0.8)';
+      ctx.shadowBlur = 14;
+      ctx.font = '34px "Pirata One"';
+      ctx.fillStyle = '#e6f6ff';
+      ctx.fillText('Midwinter', W / 2, 56);
+      ctx.shadowBlur = 0;
+      ctx.font = '112px "Pirata One"';
+      ctx.fillStyle = '#3a0a10';
+      ctx.fillText('One More Crypt', W / 2, 152 + 6);
+      ctx.shadowColor = 'rgba(210,58,70,0.75)';
+      ctx.shadowBlur = 30;
+      ctx.fillStyle = '#d23a46';
+      ctx.fillText('One More Crypt', W / 2, 152);
+      ctx.shadowBlur = 0;
+
+      // a pixel heart, 7 wide, `s` px per pixel, centred on x
+      const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+      function heart(cx, top, s, snow) {
+        HEART.forEach((row, y) => [...row].forEach((ch, x) => {
+          if (ch !== 'X') return;
+          ctx.fillStyle = y === 1 && (x === 1 || x === 2) ? '#ff8a94' : '#d23a46';
+          ctx.fillRect(Math.round(cx - 3.5 * s + x * s), top + y * s, s, s);
+        }));
+        if (snow) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(cx - 3 * s), top - s, 2 * s, s);
+          ctx.fillRect(Math.round(cx + 1 * s), top - s, 2 * s, s);
+          ctx.fillRect(Math.round(cx - 2.5 * s), top, s, s * 0.5);
+        }
+      }
+      ctx.font = '18px Silkscreen';
+      ctx.fillStyle = '#f2c14e';
+      const keep = 'KEEP THE CRYPT OPEN';
+      ctx.fillText(keep, W / 2, 196);
+      const kw = ctx.measureText(keep).width;
+      heart(W / 2 - kw / 2 - 22, 182, 2, false);
+      heart(W / 2 + kw / 2 + 22, 182, 2, false);
+      ctx.font = '13px Silkscreen';
+      ctx.fillStyle = '#e8dcc4';
+      ctx.fillText('A FREE DAILY ROGUELIKE  ·  NO ADS  ·  TIPS KEEP THE SERVERS RUNNING', W / 2, 226);
+
+      // the eight heroes in their winter best, a snowy heart between them
+      const feet = 388, size = 124;
+      const heroes = [
+        ['bellringer', 'midwintermantle', 'santahat', 120],
+        ['ranger', 'holly', 'elfhat', 330],
+        ['rogue', 'carolscarf', 'pipmuffs', 500],
+        ['mage', 'twelfthnight', 'candlewreath', 655],
+        ['knight', 'rimewalker', 'rimecrown', 945, 'silentnight'],
+        ['paladin', 'hearthkeeper', 'giftbow', 1100],
+        ['barbarian', 'firsthearth', 'twelfthcrown', 1270],
+        ['necro', 'krampus', 'frostcrown', 1480],
+      ];
+      glow(W / 2, feet - 50, 260, 'rgba(255,190,110,0.16)');
+      for (const [, , , x, aura] of heroes) if (aura) drawAura(ctx, aura, x, feet, size, 0.4, 'back');
+      for (const [id, look, head, x] of heroes) {
+        const img = heroSprite(id, {}, [], look, head).normal;
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(x - size * 0.28, feet - 3, size * 0.56, 5);
+        ctx.drawImage(img, Math.round(x - size / 2), feet - size, size, size);
+      }
+      for (const [, , , x, aura] of heroes) if (aura) drawAura(ctx, aura, x, feet, size, 0.4, 'front');
+      glow(W / 2, feet - 36, 70, 'rgba(255,90,100,0.35)');
+      heart(W / 2, feet - 60, 8, true);
+
+      // a ledge of snow, and snow falling over it all
+      ctx.fillStyle = '#e6f6ff';
+      for (let x = 0; x < W; x += 16) ctx.fillRect(x, feet + 2, 10, 3);
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 150; i++) {
+        const x = rnd() * W, y = 14 + rnd() * (H - 14), s = rnd() < 0.25 ? 3 : 2;
+        ctx.globalAlpha = 0.5 + rnd() * 0.4;
+        ctx.fillRect(Math.round(x), Math.round(y), s, s);
+      }
+      ctx.globalAlpha = 1;
+      window.bannerReady = true;
+    </script>
+  </body>
+</html>
