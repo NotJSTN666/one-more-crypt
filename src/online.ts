@@ -102,6 +102,7 @@ function describe(err: { code?: string; message?: string } | null | undefined, f
   if (!err) return new OnlineError(fallback);
   if (err.code === '23505') return new OnlineError('That name is already taken.');
   if (err.code === '23514') return new OnlineError('Names are 3–16 letters, numbers or _.');
+  if (err.code === 'email_exists' || /already been registered/i.test(err.message ?? '')) return new OnlineError('That email already has an account.');
   if (/anonymous/i.test(err.message ?? '')) return new OnlineError('Guest sign-in is disabled on the server.');
   if (/rate limit/i.test(err.message ?? '')) return new OnlineError('Too many attempts. Wait a minute and try again.');
   if (/fetch|network/i.test(err.message ?? '')) return new OnlineError('Could not reach the server. Check your connection.');
@@ -212,6 +213,18 @@ export async function verifyLinkCode(email: string, code: string): Promise<Accou
   const { data, error } = await sb.auth.verifyOtp({ email, token: cleanCode(code), type: 'email_change' });
   if (error || !data.user) throw friendly(error, 'That code did not work. Check it, or use the newest email.');
   return toAccount(sb, data.user);
+}
+
+/**
+ * Undo a sign-in that made a new, empty account by mistake (say, an email typed on a second device
+ * while the player's name lives on a guest account on the first). The server only lets go of an
+ * account made in the last day with no name, runs or saves. Frees the email to be added to the guest.
+ */
+export async function forgetNewAccount(): Promise<void> {
+  const sb = await client();
+  const { error } = await sb.rpc('forget_new_account');
+  if (error) throw friendly(error, 'Could not undo that sign-in.');
+  await sb.auth.signOut();
 }
 
 export async function signOut(): Promise<void> {

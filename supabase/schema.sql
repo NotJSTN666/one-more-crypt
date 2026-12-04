@@ -962,3 +962,25 @@ create or replace function public.daily_recap(n int) returns json language sql s
 $$;
 revoke all on function public.daily_recap(int) from public;
 grant execute on function public.daily_recap(int) to anon, authenticated;
+
+-- ---------- undo an accidental new account ----------
+-- A player whose name lives on a guest account in one browser who signs in with email somewhere
+-- else gets a new, empty account, and their name shows as taken. This lets that empty account go
+-- (only one made in the last day with no name, runs, saves or patronage), so the email is free to
+-- be added to the guest from the browser they played in.
+create or replace function public.forget_new_account() returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Not signed in.'; end if;
+  if exists (select 1 from public.profiles where id = me)
+     or exists (select 1 from public.runs where user_id = me)
+     or exists (select 1 from public.saved_runs where user_id = me)
+     or exists (select 1 from public.patrons where user_id = me)
+     or (select created_at from auth.users where id = me) < now() - interval '1 day'
+  then raise exception 'This account is in use, so it stays.'; end if;
+  delete from public.presence where user_id = me;
+  delete from auth.users where id = me;
+end $$;
+revoke all on function public.forget_new_account() from public, anon;
+grant execute on function public.forget_new_account() to authenticated;

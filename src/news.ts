@@ -30,6 +30,7 @@ export const NEWS: NewsDay[] = [
       "💬 Call someone in the crypt chat with @ and their name: names pop up as you type, or tap a name and pick @ Mention. If they're playing, a note pops up at the top of their screen; if not, they're told the next time they open the game, and with reminders on their phone gets a notification too (untick Chat in your profile's reminders to stop those). Messages that mention you are marked in gold.",
       "🔔 After a good run in your first few days, the results screen asks whether you'd like a reminder when tomorrow's crypt opens. Not now puts it away.",
       '🔤 The pixel lettering no longer drops letters from "fi": "first" was showing as "Arst".',
+      "🔒 Playing as a guest and choosing Continue with email now adds the email to the account you're playing on, so your name and runs stay yours. Signed in with email somewhere new and found your guest name taken? The name screen now explains how to get it back.",
     ],
     go: ['settings'],
   },

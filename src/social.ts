@@ -35,6 +35,7 @@ import {
   setName,
   signInWithX,
   signOut,
+  forgetNewAccount,
   submitRun,
   validName,
   verifyEmailCode,
@@ -441,7 +442,7 @@ export async function rankLine(mode: 'daily' | 'endless', dailyNo: number, floor
 
 // ---------- sign-in screens ----------
 
-type Step = 'start' | 'claim' | 'email' | 'code' | 'name';
+type Step = 'start' | 'claim' | 'email' | 'code' | 'link' | 'name';
 
 export function showLogin(back: () => void, step: Step = 'start', email = '') {
   if (ONLINE) save.seenOnlineLogin = true;
@@ -502,9 +503,13 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
   }
 
   if (step === 'email') {
+    // A guest already playing here: the email goes onto this account (name, runs and all), not a
+    // new one. Only an email that already has its own account signs in to that one instead.
+    const guest = session.account?.kind === 'guest';
+    const name = session.account?.name;
     showOverlay('login', `
       <h2>Sign in</h2>
-      <p class="sub">We'll email you a sign-in link and code. No password.</p>
+      <p class="sub">${guest ? `We'll email you a link and code. ${name && !GUEST_NAME.test(name) ? `Your name ${esc(name)} and your runs` : 'Your runs'} come with you. No password.` : "We'll email you a sign-in link and code. No password."}</p>
       <form id="email-form" class="form">
         <input name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
         <button class="btn primary" type="submit">Send sign-in email</button>
@@ -515,6 +520,14 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
       const addr = field(form, 'email');
       formStatus(form, 'Sending…', true);
       try {
+        if (guest) {
+          try {
+            await linkEmail(addr);
+            return showLogin(back, 'link', addr);
+          } catch (e) {
+            if (!/already has an account/.test((e as Error).message)) throw e;
+          }
+        }
         await sendEmailLink(addr);
         showLogin(back, 'code', addr);
       } catch (e) {
@@ -552,11 +565,44 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
     return;
   }
 
+  if (step === 'link') {
+    // The guest's email is on its way: its link or code makes this same account a permanent one.
+    showOverlay('login', `
+      <h2>Check your email</h2>
+      <p class="sub">Sent to ${esc(email)}. Tap the link in the email to keep this account.</p>
+      <p class="fine">If the email shows a code, you can type it here instead. Handy when the link opens in a different browser.</p>
+      <form id="link-code-form" class="form">
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345678" maxlength="14" required />
+        <button class="btn primary" type="submit">Save</button>
+        <p class="form-status" role="status"></p>
+      </form>
+      <button class="link-btn" id="back">Use a different email</button>`);
+    onSubmit('#link-code-form', async (form) => {
+      formStatus(form, 'Checking…', true);
+      try {
+        session.account = await verifyLinkCode(email, field(form, 'code'));
+        toast('🔒 Saved! Sign in with that email on any device to pick up where you left off.');
+        done();
+      } catch (e) {
+        formStatus(form, (e as Error).message);
+      }
+    });
+    on('#back', () => showLogin(back, 'email'));
+    return;
+  }
+
   // step === 'name': signed in but no profile yet
   showOverlay('login', `
     <h2>Choose your name</h2>
     <p class="sub">This is how you'll appear on the leaderboards.</p>
-    ${nameForm(randomName(), 'Save name')}`);
+    ${nameForm(randomName(), 'Save name')}
+    <div class="card fine" id="name-mine" hidden>
+      <p><b>Is it yours?</b> A name picked as a guest stays in the browser you played in, so signing in here made a new, empty account.</p>
+      <p>Tap below, then open the game where you played and add this email under Profile → Keep your progress. From then on this email signs you in to your name anywhere.</p>
+      <button class="btn" id="name-undo">It's mine: undo this sign-in</button>
+      <p class="form-status" role="status"></p>
+    </div>
+    <button class="link-btn" id="name-signout">Sign out</button>`);
   wireDice();
   onSubmit('#name-form', async (form) => {
     formStatus(form, 'Saving…', true);
@@ -566,8 +612,31 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
       void afterSignIn();
       done();
     } catch (e) {
-      formStatus(form, (e as Error).message);
+      const msg = (e as Error).message;
+      formStatus(form, msg);
+      const mine = document.getElementById('name-mine');
+      if (mine && /taken/i.test(msg)) mine.hidden = false;
     }
+  });
+  const leave = () => {
+    session.account = null;
+    onChange();
+    back();
+  };
+  on('#name-undo', async () => {
+    const status = document.querySelector<HTMLElement>('#name-mine .form-status');
+    if (status) status.textContent = 'Undoing…';
+    try {
+      await forgetNewAccount();
+      toast('Undone. Now add the email from the game where you played.');
+      leave();
+    } catch (e) {
+      if (status) status.textContent = (e as Error).message;
+    }
+  });
+  on('#name-signout', async () => {
+    await signOut().catch(() => undefined);
+    leave();
   });
 }
 
