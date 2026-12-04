@@ -1,8 +1,9 @@
 // The showcase trailer: every part of the game in one fast cut. Short clips, each starting on a
 // white flash (cut on the beat), with a line of words for each:
-//   the title with live play behind it, the Daily, relics, the Soul Forge, Crypt Race, the ways to
-//   die, Death on floor 150+, Horde, the Night Shift and its ultimate, the story's world, the
-//   heroes, then the end card.
+//   the title with live play behind it, the Daily, relics, the Soul Forge, the leaderboard, Crypt
+//   Race, the ways to die, Death on floor 150+, Horde, the Night Shift and its ultimate, the story's
+//   world, the heroes, the wardrobe, a dressed-up isle, then the end card. ONLY=a,b picks clips
+//   (they keep this order).
 //
 //   node scripts/tiktok/showcase.mjs wide|tall <out dir>
 //
@@ -44,7 +45,7 @@ const seed = async (extra = {}) => {
     const { ACHIEVEMENTS } = await import('/src/content.ts');
     localStorage.clear();
     localStorage.setItem('cryptfall:v1', JSON.stringify({ seenLogin: true, seenOnlineLogin: true, tutorialDone: true, name: 'Gravekeeper', bestEndless: 31, totals: { runs: 40, bestDaily: 12 } }));
-    for (const [k, v] of [['omc:news-read-day', '2099-01-01'], ['omc:news', 'story-act1'], ['omc:news-bell', '1'], ['omc:ns-intro', '1'], ['omc:news-midwinter-2026', '1'], ['omc:delve-clip', '1'], ['omc:android-test', 'no'], ['omc:invite-ask', '{"no":9}']]) localStorage.setItem(k, v);
+    for (const [k, v] of [['omc:news-read-day', '2099-01-01'], ['omc:news', 'story-act1'], ['omc:news-bell', '1'], ['omc:ns-intro', '1'], ['omc:news-midwinter-2026', '1'], ['omc:delve-clip', '1'], ['omc:android-test', 'no'], ['omc:invite-ask', '{"no":9}'], ['omc:tips-seen', JSON.stringify(['ossuary', 'wardrobe', 'hall', 'grimoire', 'board', 'delve', 'race', 'hollow', 'quests', 'raid', 'heroes'])]]) localStorage.setItem(k, v);
     localStorage.setItem('wardenfall:meta', JSON.stringify({ gifts: ['keepersfavour'],
       heroes: ['knight', 'rogue', 'necro', 'paladin', 'ranger', 'mage', 'barbarian', 'bellringer'], hero: 'knight', souls: 4200, earned: 16000,
       achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 1])), codex: { plasma: 1 }, fusions: { plasma: 1 },
@@ -94,7 +95,7 @@ const stage = async (extra) => {
   await p.waitForTimeout(2600);
   await p.evaluate(() => document.fonts.ready);
   await p.evaluate(() => window.__freeze());
-  await p.addStyleTag({ content: `#toast, #feat, .back-top, .install-bar, .tester-ask, .invite-ask { display: none !important; }
+  await p.addStyleTag({ content: `#toast, #feat, .back-top, .install-bar, .tester-ask, .invite-ask, #sound-hint, .screen-tip { display: none !important; }
     ${shape === 'tall' ? '.ns-pad, .touch-pad, .dpad, #pad, #dpad { visibility: hidden !important; }' : ''}` });
   await p.evaluate((shape) => {
     const st = document.createElement('style');
@@ -251,6 +252,31 @@ if (want('daily')) {
   marks.fuses.push(frame / FPS);
   await click('button[data-i="0"]');
   await hold(3.6);
+  await keepSfx();
+}
+
+// 4b. the leaderboard: styled names (made-up players, served in place of the server's)
+if (want('boards')) {
+  const NAMES = ['Nightgrave', 'Hollowmoth', 'PyreQueen', 'Rimewalker', 'Ashfern', 'Mossbell', 'Tallowtom', 'Sablecat', 'Emberwick', 'Gravedust'];
+  const STYLES = [['starless', 'starfall'], ['reaper', 'shadow'], ['pyre', 'flame'], ['wisp', 'frost'], ['blood', 'drip'], ['moss', ''], ['gold', 'gilded'], ['hex', 'haunted'], ['ember', 'embers'], ['deep', 'glow']];
+  const HEROES = ['rogue', 'knight', 'mage', 'paladin', 'ranger', 'necro', 'barbarian', 'knight', 'rogue', 'mage'];
+  const FLOORS = [41, 37, 33, 30, 28, 26, 23, 21, 19, 17];
+  const rows = NAMES.map((name, i) => ({ user_id: `00000000-0000-0000-0000-00000000000${i}`, name, floor: FLOORS[i], kills: FLOORS[i] * 4, turns: FLOORS[i] * 12, relics: '', killed_by: 'a Ghoul', rank: i + 1,
+    title: i === 0 ? 'podium:1' : null, earned: 5000 * (10 - i), hero: HEROES[i], seconds: 600 + i * 40,
+    outfit_look: i === 0 ? 'lich' : '', outfit_head: i === 0 ? 'champcrown' : '', outfit_aura: i === 0 ? 'voidcrown' : '' }));
+  await p.route('**/rest/v1/leaderboard_daily*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows), headers: { 'access-control-expose-headers': 'content-range', 'content-range': `0-9/41` } }));
+  await p.route('**/rest/v1/profiles*', (r) => {
+    const url = decodeURIComponent(r.request().url());
+    if (!url.includes('style')) return r.fallback();
+    const m = /name=in\.\(([^)]*)\)/.exec(url);
+    const names = m ? m[1].split(',').map((n) => n.replace(/^"|"$/g, '')) : [];
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(names.map((name) => ({ name, style: NAMES.includes(name) ? { ink: STYLES[NAMES.indexOf(name)][0], fx: STYLES[NAMES.indexOf(name)][1] } : null }))) });
+  });
+  await stage({ hero: 'knight' });
+  await press('#leaderboard');
+  await tick(60);
+  await clip('Climb the <b>daily leaderboard</b>. Earn a name that stands out.');
+  await hold(3.4);
   await keepSfx();
 }
 
@@ -434,6 +460,49 @@ if (want('heroes')) {
   const heroes = ['knight', 'rogue', 'necro', 'paladin', 'ranger', 'mage', 'barbarian', 'bellringer'];
   for (let i = 0; i < Math.round(3 * FPS); i++) {
     if (i % 11 === 0) await p.evaluate((h) => { for (const c of document.querySelectorAll('.hero-card')) c.classList.toggle('selected', c.dataset.hero === h); document.querySelector(`.hero-card[data-hero="${h}"]`)?.scrollIntoView({ block: 'nearest' }); }, heroes[(i / 11) % heroes.length]);
+    await shot();
+  }
+  await keepSfx();
+}
+
+// 11b. the wardrobe: the hero up top, trying on cloak after headwear after aura
+if (want('wardrobe')) {
+  await stage({ hero: 'knight' });
+  await press('#wardrobe');
+  await tick(30);
+  await clip('Cloaks, headwear, auras, pets. <b>All just for looks.</b>');
+  const parts = ['look', 'head', 'aura'];
+  const heroes = ['knight', 'knight', 'rogue', 'rogue', 'mage', 'mage', 'necro'];
+  let k = 0;
+  for (let i = 0; i < Math.round(3.8 * FPS); i++) {
+    if (i % 10 === 4) {
+      // (the wardrobe draws itself afresh on each pick; the sections stay shut so the hero fills the view)
+      await p.evaluate(([part, n, hero]) => {
+        const tab = document.querySelector(`.ward-hero[data-hero="${hero}"]:not(.selected)`);
+        if (tab) { tab.click(); return; }
+        const cs = [...document.querySelectorAll(`.look-card[data-part="${part}"]:not([disabled]):not(.equipped)`)].filter((c) => c.dataset.id);
+        cs[(n * 7) % Math.max(1, cs.length)]?.click();
+      }, [parts[k % 3], k, heroes[Math.floor(k / 2) % heroes.length]]);
+      k++;
+      await p.evaluate(() => { for (const d of document.querySelectorAll('.ward-section')) d.open = false; document.querySelector('#overlay')?.scrollTo?.(0, 0); window.scrollTo(0, 0); });
+    }
+    await shot();
+  }
+  await keepSfx();
+}
+
+// 11c. the isle: your own land, built up with Souls
+if (want('isle')) {
+  const isle = { land: 2, stored: {}, at: 1, rooms: {}, name: 'Hollowmere', ground: 'autumn', looks: ['ground:autumn', 'roof:crimson'], homes: { 'cottage@10,3': { roof: 'crimson' } },
+    placed: [['cottage', 10, 3], ['pond', 13, 7], ['lanterns', 7, 3], ['willow', 6, 4], ['pine', 15, 4], ['pine', 16, 6], ['lamp', 9, 6], ['path', 6, 6], ['path', 7, 6], ['path', 8, 6], ['path', 9, 7], ['path', 10, 7], ['path', 11, 7], ['path', 11, 6], ['path', 11, 5],
+      ['grave', 7, 8], ['grave', 8, 8], ['candles', 9, 8], ['fountain', 7, 9], ['crystals', 14, 9], ['glowcaps', 12, 9], ['raven', 15, 7], ['pumpkins', 6, 8], ['bench', 12, 5], ['scarecrow', 5, 7], ['fireflies', 13, 5], ['well', 16, 8]] };
+  await stage({ hero: 'knight', isle });
+  await p.evaluate(() => window.cryptfall.hollow('isle', 6, 6));
+  await tick(60);
+  await clip('Build up <b>your own isle</b>, and visit your friends’.');
+  const keys = ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp'];
+  for (let i = 0; i < Math.round(3.4 * FPS); i++) {
+    if (i % 11 === 0) await p.keyboard.press(keys[Math.floor(i / 11) % keys.length]);
     await shot();
   }
   await keepSfx();
