@@ -26,7 +26,7 @@ import { Renderer } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
-import { ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
+import { patronNames, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
   ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
@@ -1411,10 +1411,41 @@ function showSupport(back: () => void) {
     <p class="fine">Donations are welcome and help keep the crypt open: the servers, the leaderboards and a new crypt every day. Supporters get the Patron of the Crypt title and the rainbow Patron's Prism aura as thanks.</p>
     ${meta.patron ? '<p class="fine">You already support the crypt. Thank you!</p>' : '<p class="fine">Put your name from the game in your Ko-fi message, so the thanks reach your account.</p>'}
     <button class="btn primary" id="kofi-go">${pxi('heart')} Donate on Ko-fi</button>
+    <div class="patron-wall" id="patron-wall"${patronsKnown?.length ? '' : ' hidden'}>${patronWallHtml(patronsKnown ?? [])}</div>
     <button class="btn" id="back">Back</button>`);
   paintBoardNames(overlay);
+  wirePatronWall(back);
   on('#kofi-go', () => window.open(KOFI_URL, '_blank', 'noopener'));
   on('#back', back);
+  // (asked again at most every few minutes; the list shows once it's in, if this screen is still up)
+  if (Date.now() - patronsAskedAt < 5 * 60_000) return;
+  patronsAskedAt = Date.now();
+  void patronNames().then((names) => {
+    if (!names) return;
+    patronsKnown = names;
+    const wall = document.getElementById('patron-wall');
+    if (!wall || screen !== 'support') return;
+    wall.innerHTML = patronWallHtml(names);
+    wall.hidden = !names.length;
+    paintBoardNames(wall);
+    wirePatronWall(back);
+  });
+}
+
+// The thank-you list on the support screen: everyone who has supported, each name a way into their Hall.
+let patronsKnown: string[] | null = null;
+let patronsAskedAt = 0;
+
+function patronWallHtml(names: string[]): string {
+  if (!names.length) return '';
+  return `<h3>${pxi('heart')} Thank you to everyone keeping the crypt open</h3>
+    <p class="patron-names">${names.map((n) => `<button class="patron-name" data-hall="${esc(n)}"><span data-pname="${esc(n)}">${esc(n)}</span></button>`).join('')}</p>`;
+}
+
+function wirePatronWall(back: () => void) {
+  document.querySelectorAll<HTMLButtonElement>('#patron-wall [data-hall]').forEach((b) =>
+    b.addEventListener('click', () => showPublicHall(b.dataset.hall!, () => showSupport(back))),
+  );
 }
 onShowSupport(showSupport);
 $('menu-btn').addEventListener('click', () => showPause());

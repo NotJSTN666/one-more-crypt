@@ -7651,3 +7651,9 @@ html.calm .delve-pop { animation: none; }
 .tip-moment p { margin: 0 0 10px; font-family: var(--read); font-size: 14px; line-height: 1.4; color: var(--muted); }
 .tip-moment b { color: var(--gold); }
 .tip-moment .btn { margin: 0 auto; }
+/* the support screen's thank-you list */
+.patron-wall { max-width: 440px; margin: 16px auto 6px; padding-top: 12px; border-top: 1px solid rgba(242, 193, 78, 0.25); text-align: center; }
+.patron-wall h3 { margin: 0 0 10px; font-family: var(--read); font-size: 14px; font-weight: 600; color: var(--gold); letter-spacing: 0; text-transform: none; }
+.patron-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin: 0; }
+.patron-name { padding: 4px 10px; font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--text); background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; cursor: pointer; }
+.patron-name:hover, .patron-name:focus-visible { border-color: rgba(242, 193, 78, 0.6); }

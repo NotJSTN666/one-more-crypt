@@ -563,6 +563,7 @@ export const STRINGS: Record<string, Row> = {
   'helps keep the crypt open.': ['ayuda a mantener abierta la cripta.', 'ajuda a manter a cripta aberta.', 'aide à garder la crypte ouverte.'],
   'Helps keep the crypt open': ['Ayuda a mantener abierta la cripta', 'Ajuda a manter a cripta aberta', 'Aide à garder la crypte ouverte'],
   Supporter: ['Mecenas', 'Apoiador', 'Soutien'],
+  'Thank you to everyone keeping the crypt open': ['Gracias a todos los que mantienen abierta la cripta', 'Obrigado a todos que mantêm a cripta aberta', 'Merci à tous ceux qui gardent la crypte ouverte'],
   'Keep it open too': ['Mantenla abierta tú también', 'Mantenha-a aberta também', 'Garde-la ouverte toi aussi'],
   'See what supporters get': ['Mira lo que reciben los mecenas', 'Veja o que os apoiadores ganham', 'Vois ce que reçoivent les soutiens'],
   'Your best run yet!': ['¡Tu mejor partida hasta ahora!', 'Sua melhor partida até agora!', 'Ta meilleure partie à ce jour !'],

@@ -609,6 +609,15 @@ create table if not exists public.patrons (
 alter table public.patrons enable row level security;
 drop policy if exists "patrons read own" on public.patrons;
 create policy "patrons read own" on public.patrons for select using (auth.uid() = user_id);
+-- Everyone's names, for the thank-you list on the support screen: only named accounts (not guests),
+-- the first supporters first. Nothing else about them leaves the table.
+create or replace function public.patron_names() returns table (name text) language sql stable security definer set search_path = public as $$
+  select p.name from patrons x join profiles p on p.id = x.user_id
+  where p.name is not null and p.name !~ '^Guest[0-9]{5}$'
+  order by x.added_at
+$$;
+revoke all on function public.patron_names() from public;
+grant execute on function public.patron_names() to anon, authenticated;
 
 -- ---------- traffic sources (for the stats dashboard) ----------
 -- Where visits come from: a tagged link (?ref=reddit), the referring site's name, itch,

@@ -377,6 +377,19 @@ export async function isPatron(userId: string): Promise<boolean> {
   return !error && Boolean(data);
 }
 
+/** Every supporter's name, the first first, for the thank-you list (null when the server can't say). */
+export async function patronNames(): Promise<string[] | null> {
+  if (!ONLINE) return null;
+  try {
+    const sb = await client();
+    const { data, error } = await sb.rpc('patron_names');
+    if (error || !Array.isArray(data)) return null;
+    return (data as { name?: unknown }[]).map((r) => (typeof r?.name === 'string' ? r.name : '')).filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
 /** Another player's name and saved progress, for visiting their Crypt Hall. */
 export async function loadHall(name: string): Promise<{ name: string; meta: Record<string, unknown> } | null> {
   const sb = await client();
