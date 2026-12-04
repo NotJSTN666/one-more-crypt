@@ -1112,6 +1112,40 @@ export async function deleteChat(id: number): Promise<void> {
   if (error) throw friendly(error, 'Could not delete that.');
 }
 
+export interface ChatMention {
+  id: number;
+  chat_id: number;
+  from_user: string;
+  from_name: string;
+  body: string;
+  created_at: string;
+}
+
+/** Messages that @mentioned this account and it hasn't seen yet, oldest first (none when signed out, or the server has no mentions). */
+export async function chatMentions(): Promise<ChatMention[]> {
+  if (!ONLINE) return [];
+  try {
+    const sb = await client();
+    const { data, error } = await sb.rpc('my_mentions');
+    if (error || !Array.isArray(data)) return [];
+    return (data as Record<string, unknown>[])
+      .filter((m) => typeof m?.id === 'number' && typeof m.body === 'string' && typeof m.from_name === 'string')
+      .map((m) => ({ id: m.id as number, chat_id: Number(m.chat_id), from_user: String(m.from_user ?? ''), from_name: m.from_name as string, body: m.body as string, created_at: String(m.created_at ?? '') }));
+  } catch {
+    return [];
+  }
+}
+
+/** This account has seen its mentions (best effort). */
+export async function seenMentions(): Promise<void> {
+  try {
+    const sb = await client();
+    await sb.rpc('seen_mentions');
+  } catch {
+    // they'll show once more next time
+  }
+}
+
 /** New messages as they're sent, by anyone, messages a moderator deleted, and who is typing. Returns how to say you're typing. */
 export async function watchChat(onLine: (line: ChatLine) => void, onTyping: (id: string, name: string) => void, onDelete: (id: number) => void = () => {}): Promise<(id: string, name: string) => void> {
   const sb = await client();

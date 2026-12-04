@@ -863,6 +863,23 @@ revoke all on function public.delete_chat(bigint) from public;
 grant execute on function public.chat_is_mod() to authenticated;
 grant execute on function public.delete_chat(bigint) to authenticated;
 
+-- @mentions in chat: "@Rowley" in a message is noted for that player (up to 5 names a message,
+-- never yourself), so their game can say so when it's next opened, or straight away if it's open.
+-- Only the player mentioned can read theirs, through my_mentions(); deleting the message deletes them.
+create table if not exists public.chat_mentions (id bigserial primary key, user_id uuid not null references public.profiles(id) on delete cascade, chat_id bigint not null references public.chat(id) on delete cascade, from_user uuid not null, from_name text not null, body text not null, created_at timestamptz not null default now(), seen boolean not null default false);
+create index if not exists chat_mentions_unseen on public.chat_mentions (user_id, id) where not seen;
+alter table public.chat_mentions enable row level security;
+create or replace function public.note_chat_mentions() returns trigger language plpgsql security definer set search_path = public as $$ begin insert into chat_mentions (user_id, chat_id, from_user, from_name, body) select distinct p.id, new.id, new.user_id, new.name, new.body from (select (regexp_matches(new.body, '@([A-Za-z0-9_]{3,16})(?![A-Za-z0-9_])', 'g'))[1] as n limit 5) m join profiles p on lower(p.name) = lower(m.n) where p.id <> new.user_id; return new; end $$;
+drop trigger if exists chat_mentions_note on public.chat;
+create trigger chat_mentions_note after insert on public.chat for each row execute function public.note_chat_mentions();
+create or replace function public.my_mentions() returns json language sql stable security definer set search_path = public as $$ select coalesce(json_agg(json_build_object('id', m.id, 'chat_id', m.chat_id, 'from_user', m.from_user, 'from_name', m.from_name, 'body', m.body, 'created_at', m.created_at) order by m.id), '[]'::json) from (select * from chat_mentions where user_id = auth.uid() and not seen and created_at > now() - interval '14 days' order by id desc limit 20) m $$;
+create or replace function public.seen_mentions() returns void language sql security definer set search_path = public as $$ update chat_mentions set seen = true where user_id = auth.uid() and not seen $$;
+revoke all on function public.note_chat_mentions() from public;
+revoke all on function public.my_mentions() from public;
+revoke all on function public.seen_mentions() from public;
+grant execute on function public.my_mentions() to authenticated;
+grant execute on function public.seen_mentions() to authenticated;
+
 -- How many are in the crypt right now, for a phone widget or any outside display: counts only,
 -- from the Census's presence rows (a game checks in about once a minute while it's open).
 -- GET <project>/rest/v1/rpc/players_now?apikey=<publishable key> answers {"online", "playing", "at"}.

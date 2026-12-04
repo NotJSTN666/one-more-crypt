@@ -2,8 +2,10 @@
 // screen (so a run can carry on beside it on a computer), loads the newest messages, and new ones
 // arrive as they're sent. The 💬 button shows a dot when something new came in while it was shut.
 // The server (send_chat) has the final say on what can be posted; chat-filter.ts answers first.
+// "@Name" calls a player: a pop-up tells them if their game is open, or the next time it is.
 import { chatProblem, CHAT_MAX, tidyChat } from './chat-filter';
-import { chatIsMod, chatRecent, deleteChat, OnlineError, sendChat, watchChat, type ChatLine } from './online';
+import { atQuery, bodyHtml, mentions, pickName, suggest } from './chat-mentions';
+import { chatIsMod, chatMentions, chatRecent, deleteChat, OnlineError, seenMentions, sendChat, watchChat, type ChatLine } from './online';
 import { esc } from './ui';
 import { pxi } from './pixel-icons';
 import { sfx } from './audio';
@@ -89,6 +91,12 @@ export async function startChat(h: ChatHost) {
     if (lines.length > 200) lines = lines.slice(-200);
     const fromOther = line.user_id !== host?.me()?.id && !muted().includes(line.user_id);
     if (fromOther) ping();
+    const me = host?.me();
+    if (fromOther && me && mentions(line.body, me.name)) {
+      // (told now, so it isn't told again next time)
+      if (!drawer) showMentionPop(line.name, line.body);
+      void seenMentions();
+    }
     if (drawer) {
       addLine(line);
       markRead();
@@ -102,6 +110,52 @@ export async function startChat(h: ChatHost) {
     paintTyping();
     window.setTimeout(paintTyping, TYPING_MS + 50);
   }, dropLine);
+  void missedMentions();
+}
+
+/** Mentions from while the game was shut: one pop-up for them all. */
+async function missedMentions() {
+  if (!host?.me()) return;
+  const hide = muted();
+  const got = (await chatMentions()).filter((m) => !hide.includes(m.from_user));
+  if (!got.length) return;
+  const last = got[got.length - 1];
+  if (!drawer) showMentionPop(last.from_name, last.body, got.length);
+  void seenMentions();
+}
+
+// ---- the pop-up when someone @mentions you: small, at the top, gone by itself after a while ----
+let pop: HTMLElement | null = null;
+let popTimer = 0;
+
+function hidePop() {
+  window.clearTimeout(popTimer);
+  const p = pop;
+  pop = null;
+  if (!p) return;
+  p.classList.remove('open');
+  window.setTimeout(() => p.remove(), 250);
+}
+
+function showMentionPop(from: string, body: string, count = 1) {
+  if (pop) pop.remove();
+  window.clearTimeout(popTimer);
+  const quote = body.length > 90 ? `${body.slice(0, 88)}…` : body;
+  const p = document.createElement('div');
+  p.className = 'chat-at-pop';
+  p.setAttribute('role', 'status');
+  p.innerHTML = `<button class="chat-at-open">${
+    count > 1 ? `<span class="chat-at-head">💬 ${count} mentions while you were away</span><span class="chat-at-quote no-tr"><b>${esc(from)}:</b> ${bodyHtml(quote, host?.me()?.name)}</span>` : `<span class="chat-at-head">💬 <b class="pname">${esc(from)}</b> mentioned you</span><span class="chat-at-quote no-tr">${bodyHtml(quote, host?.me()?.name)}</span>`
+  }<small>Open chat</small></button><button class="chat-at-x" aria-label="Dismiss">✕</button>`;
+  p.querySelector('.chat-at-open')!.addEventListener('click', () => {
+    hidePop();
+    openChat();
+  });
+  p.querySelector('.chat-at-x')!.addEventListener('click', hidePop);
+  document.body.appendChild(p);
+  pop = p;
+  requestAnimationFrame(() => p.classList.add('open'));
+  popTimer = window.setTimeout(hidePop, count > 1 ? 20000 : 12000);
 }
 
 /** A message a moderator deleted goes from every open chat. */
@@ -217,8 +271,10 @@ const fullTime = (iso: string) => {
 };
 
 function lineHtml(l: ChatLine): string {
-  const mine = l.user_id === host?.me()?.id;
-  return `<li class="chat-line${mine ? ' mine' : ''}" data-id="${l.id}"><button class="chat-name" data-user="${esc(l.user_id)}" data-name="${esc(l.name)}" ${mine ? 'disabled' : ''}>${esc(l.name)}</button><time datetime="${esc(l.created_at)}" title="${esc(fullTime(l.created_at))}">${chatTime(l.created_at)}</time>${mod ? `<button class="chat-del" data-del="${l.id}" aria-label="Delete message" title="Delete for everyone">✕</button>` : ''}<p>${esc(l.body)}</p></li>`;
+  const me = host?.me();
+  const mine = l.user_id === me?.id;
+  const atMe = !mine && Boolean(me && mentions(l.body, me.name));
+  return `<li class="chat-line${mine ? ' mine' : ''}${atMe ? ' at-me' : ''}" data-id="${l.id}"><button class="chat-name" data-user="${esc(l.user_id)}" data-name="${esc(l.name)}" ${mine ? 'disabled' : ''}>${esc(l.name)}</button><time datetime="${esc(l.created_at)}" title="${esc(fullTime(l.created_at))}">${chatTime(l.created_at)}</time>${mod ? `<button class="chat-del" data-del="${l.id}" aria-label="Delete message" title="Delete for everyone">✕</button>` : ''}<p>${bodyHtml(l.body, me?.name)}</p></li>`;
 }
 
 function visible(): ChatLine[] {
@@ -239,11 +295,12 @@ function addLine(l: ChatLine) {
 function footHtml(): string {
   const me = host?.me();
   if (!me) return `<button class="btn primary chat-signin">Sign in to chat</button>`;
-  return `<form class="chat-form"><input class="chat-input" maxlength="${CHAT_MAX}" placeholder="Say something nice…" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="btn primary chat-send" type="submit" aria-label="Send">➤</button></form><p class="chat-status" role="status"></p>`;
+  return `<div class="chat-at-list" hidden></div><form class="chat-form"><input class="chat-input" maxlength="${CHAT_MAX}" placeholder="Say something nice…" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="btn primary chat-send" type="submit" aria-label="Send">➤</button></form><p class="chat-status" role="status"></p>`;
 }
 
 export function openChat() {
   if (!ready || drawer) return;
+  hidePop();
   drawer = document.createElement('aside');
   drawer.className = 'chat-drawer';
   drawer.setAttribute('aria-label', 'Chat');
@@ -252,7 +309,7 @@ export function openChat() {
     <header><h2>💬 Crypt chat</h2><button class="chat-close" aria-label="Close chat">✕</button></header>
     <ul class="chat-list">${shown.length ? shown.map(lineHtml).join('') : '<li class="chat-empty">No one has said anything yet. Say hi!</li>'}</ul>
     <p class="chat-typing" aria-live="polite"></p>
-    <p class="chat-rules">Be kind. No swearing, links or spam. Tap a name to mute them.</p>
+    <p class="chat-rules">Be kind. No swearing, links or spam. Type @ and a name to call someone; tap a name to mention or mute them.</p>
     <div class="chat-foot">${footHtml()}</div>`;
   document.body.appendChild(drawer);
   const list = drawer.querySelector<HTMLElement>('.chat-list')!;
@@ -270,6 +327,16 @@ export function closeChat() {
   if (!d) return;
   d.classList.remove('open');
   window.setTimeout(() => d.remove(), 250);
+}
+
+/** Tapping a name's "@ Mention": add it to what's being typed. */
+function mentionName(name: string) {
+  const input = drawer?.querySelector<HTMLInputElement>('.chat-input');
+  if (!input || !name) return;
+  const v = input.value;
+  input.value = `${v}${v && !v.endsWith(' ') ? ' ' : ''}@${name} `.slice(0, CHAT_MAX);
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
 }
 
 function wire() {
@@ -301,14 +368,27 @@ function wire() {
       }
       return;
     }
+    const act = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-who]');
+    if (act) {
+      const li = act.closest('li');
+      const name = li?.querySelector<HTMLElement>('.chat-name')?.dataset.name ?? '';
+      const id = li?.querySelector<HTMLElement>('.chat-name')?.dataset.user ?? '';
+      li?.querySelector('.chat-who')?.remove();
+      if (act.dataset.who === 'mention') return mentionName(name);
+      if (!id || !window.confirm(`Mute ${name}? You won't see their messages any more.`)) return;
+      setMuted([...muted(), id]);
+      d.querySelectorAll<HTMLElement>('.chat-name').forEach((n) => {
+        if (n.dataset.user === id) n.closest('li')?.remove();
+      });
+      return;
+    }
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.chat-name');
     if (!b || b.disabled) return;
-    const id = b.dataset.user ?? '';
-    if (!id || !window.confirm(`Mute ${b.dataset.name}? You won't see their messages any more.`)) return;
-    setMuted([...muted(), id]);
-    d.querySelectorAll<HTMLElement>('.chat-name').forEach((n) => {
-      if (n.dataset.user === id) n.closest('li')?.remove();
-    });
+    const li = b.closest('li')!;
+    const open = li.querySelector('.chat-who');
+    d.querySelectorAll('.chat-who').forEach((w) => w.remove());
+    if (open) return;
+    li.insertAdjacentHTML('beforeend', `<div class="chat-who">${host?.me() ? '<button class="btn" data-who="mention">@ Mention</button>' : ''}<button class="btn" data-who="mute">🔇 Mute</button></div>`);
   });
   const form = d.querySelector<HTMLFormElement>('.chat-form');
   const input = d.querySelector<HTMLInputElement>('.chat-input');
@@ -337,9 +417,46 @@ function wire() {
       input.focus();
     }
   });
+  const picks = d.querySelector<HTMLElement>('.chat-at-list')!;
+  const paintPicks = () => {
+    const q = atQuery(input.value, input.selectionStart ?? input.value.length);
+    const me = host?.me()?.name.toLowerCase();
+    const hide = muted();
+    // the people in the room, the latest to speak first
+    const names = q ? suggest(q.query, [...lines].reverse().filter((l) => !hide.includes(l.user_id) && l.name.toLowerCase() !== me).map((l) => l.name)) : [];
+    picks.hidden = !names.length;
+    picks.innerHTML = names.map((n) => `<button type="button" class="chat-at-pick" data-name="${esc(n)}">@${esc(n)}</button>`).join('');
+  };
+  const pick = (name: string) => {
+    const caret = input.selectionStart ?? input.value.length;
+    const q = atQuery(input.value, caret);
+    if (!q) return;
+    const done = pickName(input.value, q.start, caret, name);
+    input.value = done.text.slice(0, CHAT_MAX);
+    input.focus();
+    input.setSelectionRange(done.caret, done.caret);
+    paintPicks();
+  };
+  picks.addEventListener('mousedown', (e) => e.preventDefault()); // (keep the keyboard up on a phone)
+  picks.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.chat-at-pick');
+    if (b?.dataset.name) pick(b.dataset.name);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (picks.hidden || (e.key !== 'Tab' && e.key !== 'Enter')) return;
+    const first = picks.querySelector<HTMLElement>('.chat-at-pick')?.dataset.name;
+    if (!first) return;
+    e.preventDefault();
+    pick(first);
+  });
   input.addEventListener('input', () => {
     status.textContent = '';
     if (input.value.trim()) noteTyping();
+    paintPicks();
+  });
+  input.addEventListener('click', paintPicks);
+  form.addEventListener('submit', () => {
+    picks.hidden = true;
   });
   if (window.matchMedia('(pointer: fine)').matches) input.focus();
 }
