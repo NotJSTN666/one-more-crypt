@@ -23,6 +23,14 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-05',
+    title: 'Death grows impatient',
+    notes: [
+      "☠️ Endless: linger on a floor far longer than any fight needs (60 turns, 80 on a boss floor) and Death comes for you early, with a warning 10 turns out. The Leech Ring now only heals while foes remain, so pacing a cleared floor no longer refills your health.",
+    ],
+    go: ['endless'],
+  },
+  {
     date: '2026-12-04',
     title: 'The crypt speaks eight new languages',
     notes: [
