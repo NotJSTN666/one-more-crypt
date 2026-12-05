@@ -1031,10 +1031,14 @@ function unlockMet(u: Unlock): boolean {
 }
 
 /** A hero's own costume piece: earned in a run, or reached through that hero's records. */
+/** Hero costumes that once shared an id with another piece, by their old id (kept in saves). */
+const COSTUME_WAS: Record<string, string> = { necrocrown: 'bonecrown' };
+
 export function costumeUnlocked(id: string): boolean {
   const c = HERO_COSTUMES.find((x) => x.id === id);
   if (!c) return false;
-  if (meta.heroUnlocks[c.hero]?.includes(id)) return true;
+  const got = meta.heroUnlocks[c.hero];
+  if (got?.includes(id) || (COSTUME_WAS[id] && got?.includes(COSTUME_WAS[id]))) return true;
   const st = meta.heroStats[c.hero];
   const need = c.need;
   if ('floor' in need) return Math.max(st?.floor ?? 0, meta.best[c.hero]?.floor ?? 0) >= need.floor;

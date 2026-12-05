@@ -717,7 +717,8 @@ export const HEADS: HeadDef[] = [
   hero('tricorn', 'Tricorn', 'rogue', { floor: 15 }, [...row(0, 3, 8, DARK), ...row(1, 2, 9, DARK), [2, 1, GOLD], [9, 1, GOLD], [5, 0, GOLD]]),
 
   // Necromancer: an army of the dead.
-  hero('bonecrown', 'Bone Crown', 'necro', { run: 'raised', n: 10 }, [...row(1, 3, 8, BONE), [3, 0, BONE], [5, 0, BONE], [6, 0, BONE], [8, 0, BONE], [5, 1, '#7ee081']]),
+  // (ids must be unique across HEADS: 'bonecrown' and 'warpaint' are the shared Night Shift and Horde pieces)
+  hero('necrocrown', "Raiser's Crown", 'necro', { run: 'raised', n: 10 }, [...row(1, 3, 8, BONE), [3, 0, BONE], [5, 0, BONE], [6, 0, BONE], [8, 0, BONE], [5, 1, '#7ee081']]),
   hero('plague', 'Plague Doctor', 'necro', { floor: 10 }, [...row(1, 2, 9, DARK), ...row(0, 4, 7, DARK), [5, 4, '#9fe8ff'], [7, 4, '#9fe8ff'], [8, 5, '#c9c3b2'], [9, 5, '#c9c3b2'], [7, 5, '#c9c3b2']]),
   hero('skull', 'Skull Mask', 'necro', { run: 'allies', n: 3 }, [...row(3, 4, 7, BONE), [4, 4, BONE], [6, 4, BONE], [5, 4, RED], [7, 4, RED], [5, 5, BONE], [6, 5, BONE]]),
 
@@ -740,7 +741,7 @@ export const HEADS: HeadDef[] = [
   // Barbarian: strongest with their back to the wall.
   hero('horns', 'Demon Horns', 'barbarian', { run: 'lowHpKills', n: 10 }, [[2, 0, RED], [3, 1, '#701826'], [3, 2, '#701826'], [9, 0, RED], [8, 1, '#701826'], [8, 2, '#701826']]),
   hero('bearskull', 'Bear Skull', 'barbarian', { floor: 10 }, [...row(1, 3, 8, BONE), ...row(2, 3, 8, '#c9b99a'), [4, 3, BONE], [7, 3, BONE], [3, 0, '#c9b99a'], [8, 0, '#c9b99a']]),
-  hero('warpaint', 'War Paint', 'barbarian', { souls: 1500 }, [[3, 4, RED], [4, 4, RED], [8, 4, RED], [4, 5, RED], [6, 5, RED], [7, 5, RED]]),
+  hero('barbpaint', 'War Paint', 'barbarian', { souls: 1500 }, [[3, 4, RED], [4, 4, RED], [8, 4, RED], [4, 5, RED], [6, 5, RED], [7, 5, RED]]),
   // The Bell Tolls: felling world bosses together.
   { id: 'bellcrown', name: 'Bell Crown', ...raid(2), pixels: [...row(2, 3, 8, '#8a6a2a'), [3, 1, '#c9a24a'], [5, 1, '#c9a24a'], [6, 1, '#c9a24a'], [8, 1, '#c9a24a'], [5, 0, '#fff2c0'], [6, 0, '#5d4a2a'], [4, 2, '#fff2c0'], [7, 2, '#fff2c0']] },
   { id: 'raidhorns', name: "Raider's Helm", ...raid(6), pixels: [...row(1, 3, 8, STEEL), ...row(2, 3, 8, '#9aa3b5'), [5, 3, '#9aa3b5'], [6, 3, '#9aa3b5'], [2, 1, BONE], [1, 0, BONE], [9, 1, BONE], [10, 0, BONE], [5, 0, STEEL], [6, 0, STEEL]] },

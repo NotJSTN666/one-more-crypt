@@ -31,6 +31,7 @@ export const NEWS: NewsDay[] = [
     ],
     fixes: [
       '🔊 On iPhone, the "Tap anywhere for music" note now goes away after your first tap, so it no longer sits over the move arrows, and the music starts more reliably.',
+      "👑 The Necromancer's crown for raising 10 dead in one run (now called the Raiser's Crown) can be worn once earned. It shared a name tag with the Night Shift's Bone Crown, so the Wardrobe wouldn't put it on. The Barbarian's War Paint had the same clash with the Horde's Warpaint Band and is fixed too.",
     ],
     go: ['endless'],
   },
