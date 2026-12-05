@@ -35,6 +35,27 @@ export function loadRecap(): Promise<Recap | null> {
   return latest;
 }
 
+/** The recap's YouTube Short, once one is posted: public/recap-shorts.json maps each Daily to its
+ *  video id ({ "52": "DULBmMIejO8" }). Null when there's none, so the site's own film plays. */
+export async function loadShort(daily: number): Promise<string | null> {
+  try {
+    const res = await fetch('./recap-shorts.json', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return shortId((await res.json()) as unknown, daily);
+  } catch {
+    return null;
+  }
+}
+
+/** A Daily's video id from the shorts list, if it looks like one (11 letters, digits, - or _). */
+export function shortId(list: unknown, daily: number): string | null {
+  const id = list && typeof list === 'object' ? (list as Record<string, unknown>)[String(daily)] : null;
+  return typeof id === 'string' && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
+/** The Short as an embedded player (YouTube's privacy-enhanced domain), starting at once. */
+export const shortEmbed = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`;
+
 /** Worth showing on the title: the recap of yesterday's Daily (or the day before, until tonight's is made). */
 export function recapFresh(r: Recap | null, today: number): r is Recap {
   return Boolean(r) && r!.daily >= today - 2 && r!.daily < today;
