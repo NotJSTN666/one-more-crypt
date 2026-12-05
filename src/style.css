@@ -2361,6 +2361,16 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 .hollow-dpad [data-d='1,0'] { grid-area: 2 / 3; }
 .hollow-dpad [data-d='0,1'] { grid-area: 3 / 2; }
 
+/* Short screens: smaller arrows, so they and the map both fit. */
+@media (max-height: 620px) {
+  .hollow-dpad {
+    grid-template-columns: repeat(3, 60px);
+    grid-template-rows: repeat(3, 42px);
+    gap: 4px;
+    margin-top: 8px;
+  }
+}
+
 /* ---------- your isle: build mode ---------- */
 
 .hollow-top .btn.on,

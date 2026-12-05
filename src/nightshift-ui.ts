@@ -18,7 +18,7 @@ import type { AchievementDef } from './content';
 import {
   dashCooldown, FIELD, MAX_LEVEL, type Night, area, dash, spadeReach, NIGHT_RELIC, NIGHT_RELICS, chooseRelic, frostRadius, levelChoices, newNight, nextBossAt, nightSouls, skullCount, skullOrbit, step, xpToLevel, NIGHT_FUSION, fusionOf, isFusion, nightFeats, isBlessing, NIGHT_BLESSING, NIGHT_BLESSINGS, bl, type NightPick, ASCENDED, ASCEND_TEXT, DAWN, ELITES, NEW_FOES, isBoss as isBossKind, NIGHT_PERKS, chooseDawn, reroll, banish, skipLevel, plainLevel, type RelicKind, NIGHT_EVENTS, NIGHT_PACTS, NO_PACT, ascendedWeapon, isAscend, isPact, type FusionId, type PactId, ALLY_PICK, COMPANIONS, COMPANION_IDS, type CompanionId, NIGHT_RANK_AT, NIGHT_RANK_REWARDS, MAX_NIGHT_RANK, nightRank, companionOpen, shieldCount, shieldOrbit, ULTIMATES, ultHero, ultimate } from './nightshift';
 import { ONLINE, nightBoard, submitNight } from './online';
-import { featCosmetics, seasonDress, soulSurge } from './progression';
+import { featCosmetics, liveHead, seasonDress, soulSurge } from './progression';
 import { claimInlineHtml, keepNameHtml, wireKeepName, ensureGuest, playerName, showLeaderboard, signedIn, unclaimed, wireClaimInline } from './social';
 import { enemyFrames, type Sprite } from './sprites';
 import { calmMotion, esc, on, overlay, showOverlay, toast } from './ui';
@@ -243,7 +243,7 @@ function startNight(back: () => void) {
   // Local development only: the night, for poking at from the console.
   if (import.meta.env.DEV) (window as unknown as { night?: unknown }).night = n;
   const fit = outfitFor(myHero);
-  const hero = heroSprite(myHero, {}, [], fit.look, fit.head);
+  const hero = heroSprite(myHero, {}, [], fit.look, liveHead(fit.head));
   const allyFit = n.companion ? outfitFor(n.companion) : null;
   const allySprite = n.companion && allyFit ? heroSprite(n.companion, {}, [], allyFit.look, allyFit.head) : null;
   const spectreSprite = heroSprite('knight', {}, []);
@@ -1847,7 +1847,7 @@ function startNight(back: () => void) {
     ctx.ellipse(sx(n.x), hy + 13, 8, 3.5, 0, 0, Math.PI * 2);
     ctx.stroke();
     px(hx + 2, hy + 12, 8, 2, 'rgba(0,0,0,0.4)');
-    drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'back');
+    drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'back', fit.head);
     const hurt = n.t < n.hurtUntil && Math.floor(t * 20) % 2 === 0;
     ctx.save();
     ctx.globalAlpha = hurt ? 0.4 : 1;
@@ -1857,7 +1857,7 @@ function startNight(back: () => void) {
       ctx.drawImage(hurt ? hero.white : hero.normal, 0, 0, 12, 12);
     } else ctx.drawImage(hurt ? hero.white : hero.normal, hx, hy, 12, 12);
     ctx.restore();
-    drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'front');
+    drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'front', fit.head);
 
     // whirling skulls: glowing, with a fading trail behind each
     const skulls = skullCount(n);

@@ -8,7 +8,7 @@ import { ELITES, type HeroId } from './content';
 import { ENEMY_INFO, Game, H, HORDE_SPARK, ORBIT_RING, W, isBoss, type EnemyKind, type GameEvent, type MagnetPull, type Pos } from './game';
 import { hashSeed, mulberry32 } from './rng';
 import { heroSprite, relicColor } from './hero';
-import { LOOK_BY_ID, seasonDress, type Outfit } from './progression';
+import { LOOK_BY_ID, liveHead, seasonDress, type Outfit } from './progression';
 import { centralDate } from './daily';
 import { RELIC_BY_ID, type RelicId } from './relics';
 import { SPRITE_SIZE, enemyFrames, sprites } from './sprites';
@@ -1101,13 +1101,13 @@ export class Renderer {
     if (g.phase === 'dead') this.drawDying(dt);
     if (g.phase !== 'dead') {
       const pd = this.smooth(PLAYER_ID, g.player, k);
-      if (this.trail === 'quicksilver') this.lastHeroImg = heroSprite(g.hero, g.relics, g.relicLog, this.outfit.look, this.outfit.head, g.bowDown).white;
+      if (this.trail === 'quicksilver') this.lastHeroImg = heroSprite(g.hero, g.relics, g.relicLog, this.outfit.look, liveHead(this.outfit.head), g.bowDown).white;
       this.drawAfterimages(dt);
       this.drawTrail(pd, dt);
       // The rogue fades when the next step will go unseen.
       const ax = pd.x * TILE + PAD + SPRITE_SIZE / 2;
       const ay = pd.y * TILE + PAD + SPRITE_SIZE;
-      drawAuraFx(this.ctx, this.outfit.aura, ax, ay, SPRITE_SIZE, this.time, 'back');
+      drawAuraFx(this.ctx, this.outfit.aura, ax, ay, SPRITE_SIZE, this.time, 'back', this.outfit.head);
       // Taking the stairs: the hero walks down into them and out of sight.
       const down = (g.phase === 'choose' || g.phase === 'won') && g.player.x === g.stairs.x && g.player.y === g.stairs.y && pd.x === g.player.x && pd.y === g.player.y;
       this.sink = down ? Math.min(1, this.sink + dt / 0.32) : 0;
@@ -1118,9 +1118,9 @@ export class Renderer {
         ctx.clip();
         ctx.translate(0, Math.round(this.sink * (SPRITE_SIZE + 2)));
       }
-      if (this.sink < 1) this.drawSprite(PLAYER_ID, heroSprite(g.hero, g.relics, g.relicLog, this.outfit.look, this.outfit.head, g.bowDown), pd, dt, (g.shadowReady ? 0.55 : 1) * (1 - this.sink * 0.5));
+      if (this.sink < 1) this.drawSprite(PLAYER_ID, heroSprite(g.hero, g.relics, g.relicLog, this.outfit.look, liveHead(this.outfit.head), g.bowDown), pd, dt, (g.shadowReady ? 0.55 : 1) * (1 - this.sink * 0.5));
       if (this.sink > 0) ctx.restore();
-      drawAuraFx(this.ctx, this.outfit.aura, ax, ay, SPRITE_SIZE, this.time, 'front');
+      drawAuraFx(this.ctx, this.outfit.aura, ax, ay, SPRITE_SIZE, this.time, 'front', this.outfit.head);
       this.drawAura(g, pd);
       if (g.phase === 'play' && g.missileReady) this.drawMissileReady(g, pd);
     }

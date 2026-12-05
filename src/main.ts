@@ -21,7 +21,7 @@ import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryH
 import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
 import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
-import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
+import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
 import { Renderer } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
@@ -4768,7 +4768,8 @@ function showGift(item: string) {
   if (canvas) {
     const ctx = canvas.getContext('2d')!;
     const outfit = outfitFor(meta.hero);
-    const sprite = heroSprite(meta.hero, {}, [], outfit.look, gift.head ?? outfit.head).normal;
+    const giftHead = gift.head ?? outfit.head;
+    const sprite = heroSprite(meta.hero, {}, [], outfit.look, liveHead(giftHead)).normal;
     const auraId = gift.aura ?? outfit.aura;
     const start = performance.now();
     const frame = () => {
@@ -4776,10 +4777,10 @@ function showGift(item: string) {
       const t = (performance.now() - start) / 1000;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
-      drawAura(ctx, auraId, 80, 150, 96, t, 'back');
+      drawAura(ctx, auraId, 80, 150, 96, t, 'back', giftHead);
       ctx.globalAlpha = 1;
       ctx.drawImage(sprite, 32, 54, 96, 96);
-      drawAura(ctx, auraId, 80, 150, 96, t, 'front');
+      drawAura(ctx, auraId, 80, 150, 96, t, 'front', giftHead);
       ctx.globalAlpha = 1;
       requestAnimationFrame(frame);
     };

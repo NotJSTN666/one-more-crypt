@@ -20,7 +20,7 @@ import {
 import { buyLand, graveState, meta, nameIsle, outfitFor, pickUpIsleItem, placeIsleItem, receiveGift, saveMeta, useIsleLook } from './meta';
 import { FLOORS, GROUNDS, ISLE_NAME_MAX, ROOFS, WALLS, drawFloorTile, drawGroundExtra, drawWallTile, lookKey, lookOf, type HomeLook, type IsleLook, type LookKind } from './isle-looks';
 import { rude } from './chat-filter';
-import { LOOK_BY_ID, seasonDress } from './progression';
+import { LOOK_BY_ID, liveHead, seasonDress } from './progression';
 import { enemyFrames, onCanvasReset } from './sprites';
 import { npcFigure, type NpcId } from './story';
 import { calmMotion, esc, overlay, screen, showOverlay, staleTap, toast } from './ui';
@@ -668,7 +668,35 @@ export function setHollowSpot(to: string, x: number, y: number) {
   pos.y = y;
 }
 
+/**
+ * On a short phone screen (or with a tip showing above), shrink the map until the arrows below it
+ * fit, so the down arrow is never pushed off the bottom. The map keeps its shape.
+ */
+function fitStage() {
+  const stage = overlay.querySelector<HTMLElement>('.hollow-stage');
+  const pad = overlay.querySelector<HTMLElement>('.hollow-dpad');
+  if (screen !== 'hollow' || !stage || !pad) return;
+  stage.style.maxWidth = '';
+  const room = overlay.clientHeight - parseFloat(getComputedStyle(overlay).paddingBottom || '0');
+  const padBottom = pad.getBoundingClientRect().bottom - overlay.getBoundingClientRect().top + overlay.scrollTop;
+  const over = padBottom - room;
+  if (over <= 0) return;
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  if (!w || !h) return;
+  const fit = Math.max(180, h - over);
+  stage.style.maxWidth = `${Math.floor((fit * w) / h)}px`;
+  stage.style.marginInline = 'auto';
+}
+let fitWatch = false;
+function watchFit() {
+  if (fitWatch) return;
+  fitWatch = true;
+  window.addEventListener('resize', fitStage);
+}
+
 export function showHollow(h: HollowHooks) {
+  watchFit();
   hooks = h;
   // The world past the graveyard is the story's; without it, start back in the graveyard.
   visiting = null;
@@ -758,6 +786,9 @@ function open() {
                 : 'Step through a door to enter. Read the old graves. The road west leads to your isle.'
       }</p>`}
     </div>`);
+  fitStage();
+  // Closing the first-visit tip above the map gives it the room back.
+  overlay.querySelector('.screen-tip-x')?.addEventListener('click', () => requestAnimationFrame(fitStage));
   overlay.querySelector('#hollow-menu')?.addEventListener('click', () => hooks.menu());
   overlay.querySelector('#hollow-back')?.addEventListener('click', () => leaveVisit());
   overlay.querySelector('#isle-build')?.addEventListener('click', () => {
@@ -1276,6 +1307,7 @@ function enterHome(key: string) {
 
 /** Look round someone else's isle. `back` runs when they leave. */
 export function showIsleVisit(h: HollowHooks, name: string, isle: IsleState, back: () => void) {
+  watchFit();
   hooks = h;
   build = null;
   visiting = { name, isle, back, home: { area: areaId, x: pos.x, y: pos.y, outside, room } };
@@ -2078,11 +2110,11 @@ function render(ctx: CanvasRenderingContext2D, t: number) {
 
   // the player
   const fit = outfitFor(meta.hero);
-  const hero = heroSprite(meta.hero, {}, [], fit.look, fit.head).normal;
+  const hero = heroSprite(meta.hero, {}, [], fit.look, liveHead(fit.head)).normal;
   const hx = draw.x * TILE + 2;
   const hy = draw.y * TILE + 1;
   px(hx + 2, hy + 12, 8, 2, 'rgba(0,0,0,0.4)');
-  drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'back');
+  drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'back', fit.head);
   ctx.save();
   if (facing < 0) {
     ctx.translate(hx + 12, hy);
@@ -2090,7 +2122,7 @@ function render(ctx: CanvasRenderingContext2D, t: number) {
     ctx.drawImage(hero, 0, 0, 12, 12);
   } else ctx.drawImage(hero, hx, hy, 12, 12);
   ctx.restore();
-  drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'front');
+  drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'front', fit.head);
   // A cloak's faint motes, unless a proper aura is on.
   const aura = fit.aura ? null : LOOK_BY_ID[fit.look]?.aura;
   if (aura) {

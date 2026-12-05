@@ -32,6 +32,8 @@ export const NEWS: NewsDay[] = [
     fixes: [
       '🔊 On iPhone, the "Tap anywhere for music" note now goes away after your first tap, so it no longer sits over the move arrows, and the music starts more reliably.',
       "👑 The Necromancer's crown for raising 10 dead in one run (now called the Raiser's Crown) can be worn once earned. It shared a name tag with the Night Shift's Bone Crown, so the Wardrobe wouldn't put it on. The Barbarian's War Paint had the same clash with the Horde's Warpaint Band and is fixed too.",
+      "😇 The Paladin's Halo now floats above your head as a glowing ring of light, with a glint running round it, in the crypt, the story and the Wardrobe. It used to sit flat on top of the hood.",
+      '🗺️ In the story, on a short phone screen (or with the first-visit tip showing), the map now shrinks to fit so the down arrow is never cut off the bottom, and the arrows are a little smaller on short screens.',
     ],
     go: ['endless'],
   },

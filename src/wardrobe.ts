@@ -8,7 +8,7 @@ import { heroPortrait } from './hero';
 import { auraClass, drawAura } from './aura';
 import { racePrizeOwned, wearRacePrize, auraUnlocked, equipOutfit, headUnlocked, heroUnlocked, lookUnlocked, meta, outfitFor, setPet } from './meta';
 import { petName } from './story';
-import { AURAS, AURA_BY_ID, HEADS, HERO_CLOAKS, LOOKS, LOOK_BY_ID, HEAD_BY_ID } from './progression';
+import { AURAS, AURA_BY_ID, HEADS, HERO_CLOAKS, LOOKS, LOOK_BY_ID, HEAD_BY_ID, liveHead } from './progression';
 import { esc, on, overlay, screen, showOverlay } from './ui';
 import { COMPANIONS } from './companions';
 import { FINISHERS, TRAILS, type RacePrize } from './race-prizes';
@@ -197,16 +197,16 @@ function livePreview(hero: HeroId, look: string, head: string, aura: string) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d')!;
   const img = new Image();
-  img.src = heroPortrait(hero, {}, [], 8, look, head);
+  img.src = heroPortrait(hero, {}, [], 8, look, liveHead(head));
   const start = performance.now();
   const frame = (now: number) => {
     if (!canvas.isConnected || screen !== 'wardrobe') return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
     const t = (now - start) / 1000;
-    drawAura(ctx, aura, 75, 128, 96, t, 'back');
+    drawAura(ctx, aura, 75, 128, 96, t, 'back', head);
     if (img.complete) ctx.drawImage(img, 27, 32, 96, 96);
-    drawAura(ctx, aura, 75, 128, 96, t, 'front');
+    drawAura(ctx, aura, 75, 128, 96, t, 'front', head);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

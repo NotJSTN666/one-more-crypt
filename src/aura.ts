@@ -2,7 +2,7 @@
 // time alone (no particle state), so the same drawing serves runs, the Hollow, the isle
 // and the Hall's statues at any size.
 
-import { AURA_BY_ID, type AuraDef } from './progression';
+import { AURA_BY_ID, FLOATING_HEADS, type AuraDef } from './progression';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -40,7 +40,8 @@ function bodyGlow(ctx: Ctx, cx: number, cy: number, r: number, color: string, st
  * Draw an aura around a hero whose sprite is `w` wide, centred on `cx` with its feet at
  * `feet`. Call once with 'back' before drawing the hero and once with 'front' after.
  */
-export function drawAura(ctx: Ctx, id: string | undefined, cx: number, feet: number, w: number, t: number, layer: 'back' | 'front') {
+export function drawAura(ctx: Ctx, id: string | undefined, cx: number, feet: number, w: number, t: number, layer: 'back' | 'front', head = '') {
+  if (FLOATING_HEADS.has(head)) floatingHalo(ctx, cx, feet, w, t, layer);
   const a = id ? AURA_BY_ID[id] : undefined;
   if (!a) return;
   const k = Math.max(1, Math.round(w / 12));
@@ -529,6 +530,36 @@ function scythe(px: Px, footX: number, feet: number, w: number, k: number, sway:
 }
 
 /** n things circling the hero; x and y are -1..1, and `front` says whether they pass in front. */
+/**
+ * The Paladin's Halo: a ring of light floating a little above the head, bobbing gently, with a
+ * glint running round it. Its far side is drawn behind the hero and its near side in front.
+ */
+function floatingHalo(ctx: Ctx, cx: number, feet: number, w: number, t: number, layer: 'back' | 'front') {
+  const k = Math.max(1, Math.round(w / 12));
+  const hy = feet - w * 1.13 + Math.round(Math.sin(t * 1.8) * k * 0.6);
+  const rx = w * 0.3;
+  const ry = Math.max(k, w * 0.075);
+  ctx.save();
+  if (layer === 'back') {
+    const g = ctx.createRadialGradient(cx, hy, 0, cx, hy, rx * 1.7);
+    g.addColorStop(0, `rgba(255, 242, 192, ${0.4 + 0.1 * Math.sin(t * 2.4)})`);
+    g.addColorStop(1, 'rgba(255, 242, 192, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - rx * 1.7, hy - rx * 1.7, rx * 3.4, rx * 3.4);
+  }
+  const dots = Math.max(16, Math.round((2 * Math.PI * rx) / k));
+  const glint = (t * 0.7) % 1;
+  for (let i = 0; i < dots; i++) {
+    const ang = (i / dots) * Math.PI * 2;
+    if ((Math.sin(ang) >= 0) !== (layer === 'front')) continue;
+    const near = Math.abs(((i / dots - glint + 1.5) % 1) - 0.5) < 0.06;
+    ctx.globalAlpha = Math.sin(ang) < 0 ? 0.8 : 1;
+    ctx.fillStyle = near ? '#ffffff' : Math.sin(ang) < 0 ? '#e8b84a' : '#fff2c0';
+    ctx.fillRect(Math.round(cx + Math.cos(ang) * rx - k / 2), Math.round(hy + Math.sin(ang) * ry - k / 2), k, k);
+  }
+  ctx.restore();
+}
+
 function orbit(t: number, n: number, speed: number, each: (i: number, x: number, y: number, front: boolean) => void) {
   for (let i = 0; i < n; i++) {
     const ang = t * speed + (i * Math.PI * 2) / n;

@@ -794,6 +794,14 @@ export const HEADS: HeadDef[] = [
 
 export const HEAD_BY_ID = Object.fromEntries(HEADS.map((h) => [h.id, h])) as Record<string, HeadDef>;
 
+/**
+ * Headwear drawn as a moving effect floating above the hero (in aura.ts) wherever heroes are
+ * animated; their pixels stand in only on still pictures (portraits, leaderboards, cards).
+ */
+export const FLOATING_HEADS = new Set(['halo']);
+/** The head to bake into a sprite that is drawn with drawAura(…, head): floating ones are left off. */
+export const liveHead = (head: string) => (FLOATING_HEADS.has(head) ? '' : head);
+
 /** Each hero's own cloak, earned by mastering them. Worn like any look. */
 export interface HeroCloak extends LookDef {
   hero: HeroId;
