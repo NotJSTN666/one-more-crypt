@@ -266,7 +266,41 @@ export interface RunConfig {
    * minutes, not an hour.
    */
   hunt?: boolean;
+  /**
+   * Endless Heat, 1 to HEAT_MAX (log version 22 and later, where the header carries it): each
+   * level adds one more rule on top of the ones below it. See HEATS.
+   */
+  heat?: number;
 }
+
+// ---------- Heat ----------
+// Opt-in Endless difficulty for players who've outgrown it: each level stacks one more rule on
+// the ones below, pays more Souls, and has its own leaderboard. Heat 1 opens at floor
+// HEAT_UNLOCK_FLOOR in Endless; each next level by reaching HEAT_NEXT_FLOOR on the one before.
+
+export interface HeatDef {
+  level: number;
+  name: string;
+  emoji: string;
+  desc: string;
+}
+
+export const HEATS: HeatDef[] = [
+  { level: 1, name: 'Thick Hides', emoji: '🛡️', desc: 'Foes have a quarter more health.' },
+  { level: 2, name: 'Restless Death', emoji: '💀', desc: 'Death walks from floor 100, not 150.' },
+  { level: 3, name: 'Gilded Dead', emoji: '👑', desc: 'Far more foes are elites.' },
+  { level: 4, name: 'Sharp Teeth', emoji: '🦷', desc: 'Foes hit 1 harder.' },
+  { level: 5, name: 'Thin Blood', emoji: '🩸', desc: 'All healing is halved.' },
+];
+export const HEAT_MAX = HEATS.length;
+/** Reaching this floor in Endless opens Heat 1. */
+export const HEAT_UNLOCK_FLOOR = 150;
+/** Reaching this floor on a Heat opens the next one. */
+export const HEAT_NEXT_FLOOR = 100;
+/** Extra Souls a run pays, per Heat level (a fifth more each). */
+export const HEAT_SOULS = 0.2;
+/** Where Death walks from at Heat 2 and up. */
+export const HEAT_REAPER_FLOOR = 100;
 
 /** Something the Grave Magnet pulled, and where from. */
 export interface MagnetPull extends Pos {
@@ -441,6 +475,11 @@ const MISSILE_LOG_VERSION = 20;
  * so a later version must keep this rule for every run logged with it.
  */
 const HUNT_LOG_VERSION = 21;
+/**
+ * Adds Endless Heat: the header carries one more field, the Heat level. From here the Hunt
+ * follows the run's mode (the Daily's) rather than the version.
+ */
+const HEAT_LOG_VERSION = 22;
 /** The Hunt: Death walks from this floor, and foes grow much tougher past HUNT_FROM. */
 export const HUNT_REAPER_FLOOR = 60;
 export const HUNT_FROM = 30;
@@ -492,10 +531,10 @@ export const HORDE_SPARK = 3;
 /** The chance a held wave leaves a chest, shrine or fountain in the arena. */
 const HORDE_DROP_CHANCE = 0.4;
 /** Turns on a floor before Death rises: plenty at first, one fewer every 4 floors, none from floor 250. */
-export function reaperDelay(floor: number, hunt = false): number {
+export function reaperDelay(floor: number, hunt = false, from = REAPER_FLOOR): number {
   // In the Hunt he comes from floor 60, and one turn sooner every 2 floors (none left by floor 110).
   if (hunt) return Math.max(0, 25 - Math.floor((floor - HUNT_REAPER_FLOOR) / 2));
-  return Math.max(0, 25 - Math.floor((floor - REAPER_FLOOR) / 4));
+  return Math.max(0, 25 - Math.floor((floor - from) / 4));
 }
 /** One input character per Soul Forge option. */
 const FORGE_KEYS = 'bcdefghijklm';
@@ -726,6 +765,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.heat) return `#${HEAT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat}|`;
     if (this.config.hunt) return `#${HUNT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|`;
     if (this.config.missile) return `#${MISSILE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|`;
     if (this.config.lean) return `#${LEAN_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|`;
@@ -750,7 +790,7 @@ export class Game {
   private enterFloor(floor: number) {
     this.floor = floor;
     this.reaper = null;
-    this.reaperIn = this.reaperDue() ? reaperDelay(floor, this.config.hunt) + 3 * this.boons.dusk : 0;
+    this.reaperIn = this.reaperDue() ? reaperDelay(floor, this.config.hunt, this.reaperFloor()) + 3 * this.boons.dusk : 0;
     if (this.reaperDue()) this.events.push({ t: 'reaper', turns: this.reaperIn });
     // He's there from the start, waiting in the corner farthest from where you arrive.
     if (this.reaperDue() && this.config.lurk) this.reaper = { ...this.farCorner(), frozen: 0, waiting: this.reaperIn > 0 };
@@ -920,6 +960,9 @@ export class Game {
       boss.dmg = ENEMY_INFO[kind].dmg + cycle + (story ? Math.floor(Math.max(0, f - 5) / 3) : 0);
       if (story?.boss?.hp) boss.maxHp = boss.hp = story.boss.hp;
       if (story?.boss?.dmg) boss.dmg = story.boss.dmg;
+      // Heat 1 and 4 reach the bosses too.
+      if (this.heatAt(1)) boss.maxHp = boss.hp += Math.floor(boss.hp / 4);
+      if (this.heatAt(4)) boss.dmg += 1;
       for (let i = 0; i < Math.min(tier, 4); i++) {
         const s = this.randomFreeTile(rng, 3);
         if (s) this.makeEnemy(i % 2 ? 'archer' : 'ghoul', s.x, s.y);
@@ -943,7 +986,9 @@ export class Game {
     const pool = roster.filter((p) => f >= p.from);
     const count = Math.min(MAX_ENEMIES - 1, 2 + Math.floor(f / 2));
     // In the Hunt, past floor 30 more and more of them are elites.
-    const eliteChance = this.config.hunt && f > HUNT_FROM ? Math.min(0.8, 0.35 + 0.015 * (f - HUNT_FROM)) : f >= 3 ? Math.min(0.35, 0.06 + 0.025 * f) : 0;
+    let eliteChance = this.config.hunt && f > HUNT_FROM ? Math.min(0.8, 0.35 + 0.015 * (f - HUNT_FROM)) : f >= 3 ? Math.min(0.35, 0.06 + 0.025 * f) : 0;
+    // Heat 3: far more of them are elites.
+    if (this.heatAt(3) && f >= 3) eliteChance = Math.min(0.65, eliteChance + 0.15);
     for (let i = 0; i < count; i++) {
       const spot = this.randomFreeTile(rng, 3);
       if (!spot) break;
@@ -1100,15 +1145,18 @@ export class Game {
     const hunted = this.config.hunt && scaled ? Math.max(0, this.floor - HUNT_FROM) : 0;
     const hpBonus = scaled ? Math.floor(((this.floor - 1) / 4 + late) * (1 + 0.05 * hunted) + info.hp * 0.05 * hunted) : 0;
     const dmgBonus = scaled ? Math.floor((this.floor - 1) / 6) + Math.floor(late / 3) + Math.floor(hunted / 3) : 0;
+    // Heat 1: a quarter more health on every foe (bosses too); Heat 4: they hit 1 harder.
+    const hide = this.heatAt(1) && kind !== 'thrall' && kind !== 'hound' ? Math.floor((info.hp + hpBonus) / 4) : 0;
+    const teeth = this.heatAt(4) && kind !== 'thrall' && kind !== 'hound' ? 1 : 0;
     const e: Enemy = {
       id: this.nextId++,
       kind,
       x,
       y,
-      hp: info.hp + hpBonus,
-      maxHp: info.hp + hpBonus,
+      hp: info.hp + hpBonus + hide,
+      maxHp: info.hp + hpBonus + hide,
       // Early Brutes hit a little softer, so one bad bump on floor 4 isn't the end.
-      dmg: info.dmg + dmgBonus - (this.config.mercy && kind === 'brute' && this.floor < 6 ? 1 : 0),
+      dmg: info.dmg + dmgBonus + teeth - (this.config.mercy && kind === 'brute' && this.floor < 6 ? 1 : 0),
       burn: 0,
       burnDmg: 0,
       frozen: 0,
@@ -1792,6 +1840,8 @@ export class Game {
   }
 
   private heal(amount: number) {
+    // Heat 5: all healing halved (rounded up, so a heal of 1 still heals).
+    if (this.heatAt(5)) amount = Math.ceil(amount / 2);
     const before = this.player.hp;
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + amount);
     const healed = this.player.hp - before;
@@ -2154,9 +2204,14 @@ export class Game {
     return Boolean(this.config.reaper) && this.floor >= this.reaperFloor();
   }
 
-  /** The floor Death walks from: 150, or 60 in the Hunt. */
+  /** The floor Death walks from: 150, or 60 in the Hunt, or 100 from Heat 2. */
   reaperFloor(): number {
-    return this.config.hunt ? HUNT_REAPER_FLOOR : REAPER_FLOOR;
+    return this.config.hunt ? HUNT_REAPER_FLOOR : this.heatAt(2) ? HEAT_REAPER_FLOOR : REAPER_FLOOR;
+  }
+
+  /** Whether this run's Heat has reached `level` (Endless only). */
+  heatAt(level: number): boolean {
+    return (this.config.heat ?? 0) >= level;
   }
 
   /** Death rises in the far corner when his time comes, then walks straight at you through the walls. */
@@ -3019,7 +3074,8 @@ export class Game {
     const fair = Number(m[1]) >= FAIR_LOG_VERSION;
     const lean = Number(m[1]) >= LEAN_LOG_VERSION;
     const missile = Number(m[1]) >= MISSILE_LOG_VERSION;
-    const hunt = Number(m[1]) >= HUNT_LOG_VERSION;
+    // Version 21 was only ever the Daily's Hunt; from version 22 the run's mode says.
+    const hunt = Number(m[1]) === HUNT_LOG_VERSION || (Number(m[1]) > HUNT_LOG_VERSION && mode === 'daily');
     const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
@@ -3027,6 +3083,13 @@ export class Game {
     if (isle) {
       if (Number(isle[1]) || !boons) config.vigor = Number(isle[1]);
       rest = rest.slice(isle[0].length);
+    }
+    // Version 22 adds the Heat level after it (0 for none).
+    const heat = Number(m[1]) >= HEAT_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;
+    if (heat) {
+      const level = Math.min(HEAT_MAX, Number(heat[1]));
+      if (level > 0) config.heat = level;
+      rest = rest.slice(heat[0].length);
     }
     return { config, inputs: rest };
   }

@@ -5,7 +5,8 @@ import { relicIcon } from './relic-icons';
 import { sfx } from './audio';
 import { ACHIEVEMENTS, COMBOS, HEROES, HERO_BY_ID, type AchievementDef, type ComboDef, type HeroId } from './content';
 import { heroPortrait } from './hero';
-import { PYRE_GOAL, PYRE_SHARE, RELIC_COSTS, type UnlockNote, buyHero, buyItem, buyPet, claimPyreHound, giftables, notePyre, pyreEvent, pyreGiven, spendSouls, lookUnlocked, openSeasons, outfitFor, buyRelic, heroUnlocked, meta, relicDiscovered, saveMeta } from './meta';
+import { PYRE_GOAL, PYRE_SHARE, RELIC_COSTS, type UnlockNote, buyHero, buyItem, buyPet, claimPyreHound, giftables, notePyre, pyreEvent, pyreGiven, spendSouls, lookUnlocked, openSeasons, outfitFor, buyRelic, heroUnlocked, meta, relicDiscovered, saveMeta, setHeat } from './meta';
+import { HEATS, HEAT_MAX, HEAT_NEXT_FLOOR, HEAT_SOULS } from './game';
 import { AURAS, DECOR, DUNCE_AT, HEADS, LEGENDARY, LOOKS, MASTERY_SOULS, SEASONS, SHAME, isMarket, masteryRank, marketPiece, seasonOf, shopPrice, type AuraDef } from './progression';
 import { dailyNumber } from './daily';
 import { auraClass } from './aura';
@@ -43,7 +44,28 @@ function masteryLine(souls: number): string {
   return `<span class="mastery"><b>${stars}</b> Mastery ${rank}/${top}${next ? ` · ${(next - souls).toLocaleString()} more Souls to rank ${rank + 1}${prize}` : ' · mastered'}</span>`;
 }
 
-export function showHeroSelect(onPick: (hero: HeroId) => void, back: () => void, sub = "Endless Descent · relics you've unlocked join the pool") {
+const ENDLESS_SUB = "Endless Descent · relics you've unlocked join the pool";
+
+/** Endless Heat: a row of levels to pick from (once Heat 1 is open), and what the chosen one adds. */
+function heatPickerHtml(): string {
+  const h = meta.heat;
+  if (h.open < 1) return '';
+  const chips = Array.from({ length: HEAT_MAX + 1 }, (_, i) => {
+    const locked = i > h.open;
+    return `<button type="button" class="heat-chip${i === h.on ? ' on' : ''}" data-heat="${i}" ${locked ? 'disabled' : ''} aria-pressed="${i === h.on}" aria-label="${i ? `Heat ${i}` : 'No Heat'}${locked ? ' (locked)' : ''}">${locked ? '🔒' : i ? `🔥${i}` : 'Off'}</button>`;
+  }).join('');
+  const rules = HEATS.slice(0, h.on).map((d) => `<li>${d.emoji} <b>${d.name}</b>: ${d.desc}</li>`).join('');
+  const next = h.open < HEAT_MAX ? `Reach floor ${HEAT_NEXT_FLOOR} on Heat ${h.open} to open Heat ${h.open + 1}.` : 'Every Heat is open.';
+  const best = h.on && h.best[h.on] ? ` Your best on Heat ${h.on}: floor ${h.best[h.on]}.` : '';
+  return `<div class="heat-pick">
+      <div class="heat-head">🔥 Heat <small>${h.on ? `+${Math.round(HEAT_SOULS * 100 * h.on)}% Souls · its own leaderboard` : 'Harder Endless runs for more Souls'}</small></div>
+      <div class="heat-chips" role="group" aria-label="Heat">${chips}</div>
+      ${h.on ? `<ul class="heat-rules">${rules}</ul>` : ''}
+      <p class="fine">${next}${best}</p>
+    </div>`;
+}
+
+export function showHeroSelect(onPick: (hero: HeroId) => void, back: () => void, sub = ENDLESS_SUB) {
   const cards = HEROES.map((h) => {
     const owned = heroUnlocked(h.id);
     return `<button class="hero-card ${owned ? '' : 'locked'} ${meta.hero === h.id ? 'selected' : ''}" data-hero="${h.id}" ${owned ? '' : 'disabled'}>
@@ -59,6 +81,7 @@ export function showHeroSelect(onPick: (hero: HeroId) => void, back: () => void,
   showOverlay('heroes', `
     <h2>Choose your hero</h2>
     <p class="sub">${sub}</p>
+    ${sub === ENDLESS_SUB ? heatPickerHtml() : ''}
     <div class="hero-list">${cards}</div>
     <div class="row">
       <button class="btn" id="wardrobe">🎨 Wardrobe</button>
@@ -70,6 +93,14 @@ export function showHeroSelect(onPick: (hero: HeroId) => void, back: () => void,
       meta.hero = b.dataset.hero as HeroId;
       saveMeta();
       onPick(meta.hero);
+    }),
+  );
+  overlay.querySelectorAll<HTMLButtonElement>('.heat-chip:not([disabled])').forEach((b) =>
+    b.addEventListener('click', () => {
+      setHeat(Number(b.dataset.heat));
+      const top = overlay.scrollTop;
+      showHeroSelect(onPick, back, sub);
+      overlay.scrollTop = top;
     }),
   );
   on('#ossuary', () => showOssuary(() => showHeroSelect(onPick, back, sub)));

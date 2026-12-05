@@ -59,6 +59,8 @@ export interface BoardRow {
   outfit_aura?: string | null;
   /** Seconds of active play (missing for older runs). */
   seconds?: number | null;
+  /** The Heat board only: the Heat level of the run. */
+  heat?: number | null;
 }
 
 export interface Board {
@@ -341,11 +343,20 @@ export async function dailyBelow(dailyNo: number, rank: number): Promise<number>
   return count ?? 0;
 }
 
-export type EndlessPeriod = 'all' | 'week' | 'day';
+/** 'heat' is the Heat board: everyone's best Heat run, highest Heat first. */
+export type EndlessPeriod = 'all' | 'week' | 'day' | 'heat';
 
 /** Each player's best endless run: of all time, this week (from Monday) or today, Central Time. */
 export async function endlessBoard(userId: string | null, limit = 50, period: EndlessPeriod = 'all'): Promise<Board> {
   if (period === 'all') return board('leaderboard_endless', (q) => q, userId, limit);
+  if (period === 'heat') {
+    try {
+      return await board('leaderboard_heat', (q) => q, userId, limit);
+    } catch (e) {
+      if (/leaderboard_heat|relation|schema cache/i.test((e as Error).message)) throw new OnlineError('The Heat board is still being set up. Check back soon.');
+      throw e;
+    }
+  }
   const sb = await client();
   const top = sb.rpc('endless_board', { p_period: period }, { count: 'exact' }).order('rank').order('name').limit(limit);
   const mine = userId ? sb.rpc('endless_board', { p_period: period }).eq('user_id', userId).maybeSingle() : null;

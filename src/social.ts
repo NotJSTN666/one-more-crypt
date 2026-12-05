@@ -1067,6 +1067,7 @@ const PERIODS: [EndlessPeriod, string][] = [
   ['all', 'All time'],
   ['week', 'This week'],
   ['day', 'Today'],
+  ['heat', '🔥 Heat'],
 ];
 
 export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BOARD_FIRST, period: EndlessPeriod = 'all') {
@@ -1089,12 +1090,12 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
     </div>
     ${
       tab === 'endless' || tab === 'night'
-        ? `<div class="subtabs" role="tablist" aria-label="Period">${PERIODS.filter(([p]) => tab === 'endless' || p !== 'day').map(
+        ? `<div class="subtabs" role="tablist" aria-label="Period">${PERIODS.filter(([p]) => tab === 'endless' || (p !== 'day' && p !== 'heat')).map(
             ([p, label]) => `<button role="tab" data-period="${p}" aria-selected="${p === period}">${label}</button>`,
           ).join('')}</div>`
         : ''
     }
-    <p class="fine">${tab === 'horde' ? `Today's Horde #${today}: everyone's best score. ` : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${tab === 'endless' && period !== 'all' ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.</p>
+    <p class="fine">${tab === 'horde' ? `Today's Horde #${today}: everyone's best score. ` : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${tab === 'endless' && period === 'heat' ? 'Endless on Heat: everyone\'s best run, highest Heat first, then deepest. ' : tab === 'endless' && period !== 'all' ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.</p>
     <div id="board-body" class="board"><p class="sub">Summoning the dead…</p></div>
     ${signedIn() && !unclaimed() ? '' : `<button class="btn" id="join">${unclaimed() ? `Claim your name<small>You're on the boards as ${esc(playerName())}</small>` : 'Claim a name to join'}</button>`}
     <button class="btn primary" id="back">Back</button>`);
@@ -1270,7 +1271,7 @@ function nightBoardHtml(rows: NightRow[], period: 'all' | 'week'): string {
 
 function boardHtml(b: Board, uid: string | null, tab: Tab, canShowMore: boolean, champs: Set<string>, period: EndlessPeriod = 'all'): string {
   if (!b.rows.length) {
-    const none = tab !== 'endless' ? 'Nobody has fallen yet today. Be the first.' : period === 'day' ? 'No endless runs yet today. Be the first.' : period === 'week' ? 'No endless runs yet this week. Be the first.' : 'No endless runs yet.';
+    const none = tab !== 'endless' ? 'Nobody has fallen yet today. Be the first.' : period === 'heat' ? 'No Heat runs yet. Reach floor 150 in Endless to open Heat 1.' : period === 'day' ? 'No endless runs yet today. Be the first.' : period === 'week' ? 'No endless runs yet this week. Be the first.' : 'No endless runs yet.';
     return `<p class="sub">${none}</p>`;
   }
   const row = (r: BoardRow) => `
@@ -1278,7 +1279,7 @@ function boardHtml(b: Board, uid: string | null, tab: Tab, canShowMore: boolean,
       <span class="rank">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : `#${r.rank}`}</span>
       <img class="board-hero ${auraClass(r.outfit_aura).cls}" style="${auraClass(r.outfit_aura).style}" src="${boardPortrait(r)}" alt="" width="24" height="24" />
       <span class="who"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${champs.has(r.user_id) ? ' <span class="reigning" title="Reigning champion: won yesterday\'s Daily Descent">👑</span>' : ''}${titleName(r.title) ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(titleName(r.title))}</em>` : ''}<small>${iconsFromEmoji(String(r.relics ?? ''))}</small></span>
-      <span class="depth">F${r.floor}<small>${r.kills} kills${r.seconds ? ` · ⏱ ${playTime(r.seconds)}` : ''}</small></span>
+      <span class="depth">${r.heat ? `<b class="heat-tag">🔥${Number(r.heat)}</b> ` : ''}F${r.floor}<small>${r.kills} kills${r.seconds ? ` · ⏱ ${playTime(r.seconds)}` : ''}</small></span>
     </li>`;
   const meOutside = b.me && !b.rows.some((r) => r.user_id === b.me!.user_id);
   return `

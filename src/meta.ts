@@ -4,7 +4,7 @@
 import { COMPANION_BY_ID, INVITE_COMPANIONS, SHOP_COMPANIONS } from './companions';
 import { ALL_PRIZES, LAURELS, RACE_PRIZES, type RacePrize } from './race-prizes';
 import { ACHIEVEMENT_BY_ID, COMBOS, DAILY_TOTALS, HEROES, HERO_BY_ID, dailyHero, type AchievementDef, type ComboDef, type HeroId } from './content';
-import { Game, REAPER_FLOOR, TITHE_SOULS, UNDEAD, basePool, fullPool, type Mode, type RunConfig } from './game';
+import { Game, HEATS, HEAT_MAX, HEAT_NEXT_FLOOR, HEAT_SOULS, HEAT_UNLOCK_FLOOR, REAPER_FLOOR, TITHE_SOULS, UNDEAD, basePool, fullPool, type Mode, type RunConfig } from './game';
 import { cleanGraveState, newGraveState, type GraveState } from './graveshift';
 import { isLook, lookKey, lookOf, tidyIsleName, type LookKind } from './isle-looks';
 import { ISLE_ITEM, LAND, cleanIsle, emptyIsle, fits, homeKey, homeOf, islePerks, itemAt, layout, owned, type IsleState } from './isle';
@@ -135,6 +135,21 @@ export interface Meta {
   rival: string;
   /** Months (YYYY-MM, Central Time) you finished a run in, for the community goal. */
   playedMonths: string[];
+  /** Endless Heat: the level chosen (0 for none), the highest opened, and the best floor reached on each (by level). */
+  heat: HeatState;
+}
+
+export interface HeatState {
+  on: number;
+  open: number;
+  best: number[];
+}
+
+function cleanHeat(h: Partial<HeatState> | undefined): HeatState {
+  const level = (v: unknown) => Math.max(0, Math.min(HEAT_MAX, Math.floor(Number(v) || 0)));
+  const open = level(h?.open);
+  const best = Array.from({ length: HEAT_MAX + 1 }, (_, i) => Math.max(0, Math.floor(Number(Array.isArray(h?.best) ? h!.best[i] : 0) || 0)));
+  return { on: Math.min(level(h?.on), open), open, best };
 }
 
 export interface RaidProgress {
@@ -191,7 +206,7 @@ function empty(): Meta {
     podiums: {}, podiumChecked: 0, bought: [], streak: { best: 0, count: 0, last: 0 },
     bounties: { day: 0, ids: [], progress: [], done: [] },
     weekly: {}, weeklyChecked: '',
-    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '' }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [],
+    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '' }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [], heat: cleanHeat(undefined),
   };
 }
 
@@ -254,6 +269,7 @@ function load(): Meta {
     m.pets = ids(m.pets).filter((p) => Boolean(COMPANION_BY_ID[p]));
     m.hallHidden = ids(m.hallHidden);
     m.nightShrine = cleanShrine(m.nightShrine);
+    m.heat = cleanHeat(m.heat);
     m.grave = m.grave ? cleanGraveState(m.grave, Date.now()) : null;
     m.story = m.story?.v === STORY_V ? { ...emptyStory(), ...m.story } : { ...emptyStory(), choices: m.story?.choices ?? {}, bond: m.story?.bond ?? 0 };
     return m;
@@ -334,6 +350,11 @@ export function mergeMeta(other: Partial<Meta> | null | undefined): boolean {
   meta.nightShrine = { vigor: Math.max(meta.nightShrine.vigor, shr.vigor), reroll: Math.max(meta.nightShrine.reroll, shr.reroll), banish: Math.max(meta.nightShrine.banish, shr.banish), arsenal: meta.nightShrine.arsenal || shr.arsenal, start: meta.nightShrine.start || shr.start, ...Object.fromEntries((['blade', 'banner', 'bond', 'charm', 'oath'] as const).map((k) => [k, Math.max(meta.nightShrine[k] ?? 0, shr[k] ?? 0)])), ...(meta.nightShrine.hero ?? shr.hero) !== undefined ? { hero: meta.nightShrine.hero ?? shr.hero } : {}, ...(meta.nightShrine.companion ?? shr.companion) !== undefined ? { companion: meta.nightShrine.companion ?? shr.companion } : {} };
   meta.dailyTotal = Math.max(meta.dailyTotal ?? 0, Math.floor(Number(other.dailyTotal) || 0));
   meta.trialsDone = Math.max(meta.trialsDone ?? 0, Math.floor(Number(other.trialsDone) || 0));
+  {
+    // Heat: the most opened and each level's best, from either device; the level chosen stays this device's.
+    const oh = cleanHeat(other.heat);
+    meta.heat = cleanHeat({ on: meta.heat.on, open: Math.max(meta.heat.open, oh.open), best: meta.heat.best.map((b, i) => Math.max(b, oh.best[i] ?? 0)) });
+  }
   meta.rival ||= typeof other.rival === 'string' ? other.rival.slice(0, 24) : '';
   meta.playedMonths = [...new Set([...(meta.playedMonths ?? []), ...ids(other.playedMonths)])].sort().slice(-24);
   // Grave Shift is one plot: whichever device changed it last wins.
@@ -632,11 +653,41 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
+  const heat = mode === 'endless' ? Math.min(meta.heat.on, meta.heat.open) : 0;
   const config: RunConfig = { hero, pool: basePool(meta.relics.filter((id) => UNLOCKABLE_RELICS.includes(id))), forge: true, mercy: true, depths: true, boons: true, reaper: true, deep: true, lurk: true, volley: true, fair: true, lean: true, missile: true };
   // The isle's buildings help in Endless (never the Daily).
   const { vigor } = islePerks(meta.isle);
   if (vigor) config.vigor = vigor;
+  if (heat) config.heat = heat;
   return config;
+}
+
+// ---------- Heat ----------
+
+/** Open Heat 1 for a player whose Endless best already reached it (before Heat existed, or on another device). */
+export function noteHeatFloor(floor: number): boolean {
+  if (floor < HEAT_UNLOCK_FLOOR || meta.heat.open >= 1) return false;
+  meta.heat.open = 1;
+  saveMeta();
+  return true;
+}
+
+/** The Heat level to play at next Endless run (0 for none), as far as it's open. */
+export function setHeat(level: number) {
+  meta.heat.on = Math.max(0, Math.min(meta.heat.open, Math.floor(level)));
+  saveMeta();
+}
+
+/** After an Endless run: each Heat's best floor, and the next Heat opened. */
+function heatUnlocks(game: Game): UnlockNote[] {
+  if (game.mode !== 'endless') return [];
+  const h = game.config.heat ?? 0;
+  meta.heat.best[h] = Math.max(meta.heat.best[h] ?? 0, game.floor);
+  const opens = h === 0 ? (game.floor >= HEAT_UNLOCK_FLOOR ? 1 : 0) : game.floor >= HEAT_NEXT_FLOOR ? Math.min(HEAT_MAX, h + 1) : 0;
+  if (opens <= meta.heat.open) return [];
+  meta.heat.open = opens;
+  const def = HEATS[opens - 1];
+  return [{ icon: '🔥', title: `Heat ${opens} is open: ${def.name}`, detail: `${def.desc} Pick it when you choose your hero. Each Heat pays ${Math.round(HEAT_SOULS * 100)}% more Souls.` }];
 }
 
 // ---------- achievements ----------
@@ -828,6 +879,8 @@ export function runSouls(game: Game): [string, number][] {
   if (game.stats.elites) lines.push([`${game.stats.elites} elites`, game.stats.elites * 3]);
   if (bosses) lines.push([`${bosses} boss${bosses > 1 ? 'es' : ''}`, bosses * 20]);
   if (game.mode === 'daily') lines.push(['Daily bonus', Math.round(lines.reduce((sum, [, n]) => sum + n, 0) * 0.5)]);
+  const heat = game.config.heat ?? 0;
+  if (heat) lines.push([`🔥 Heat ${heat}`, Math.round(lines.reduce((sum, [, n]) => sum + n, 0) * HEAT_SOULS * heat)]);
   return lines;
 }
 
@@ -886,7 +939,7 @@ export function finishRunMeta(game: Game, streak: number): RunReward {
     if (!meta.seasons.includes(tag)) meta.seasons.push(tag);
   }
   const shame = noteShame(game);
-  const unlocks = [...shame, ...progressUnlocks(game)];
+  const unlocks = [...shame, ...heatUnlocks(game), ...progressUnlocks(game)];
   saveMeta();
   return { souls, lines, achievements, unlocks };
 }

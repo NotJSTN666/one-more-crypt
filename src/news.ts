@@ -28,11 +28,12 @@ export const NEWS: NewsDay[] = [
     notes: [
       "🌍 One More Crypt now comes in Español, Português, Français, Deutsch, Italiano, Polski, Türkçe and Bahasa Indonesia. It starts in your device's language when it's one of these, and you can switch any time in ⚙️ Settings, under Language. The menus, the board, relics, foes, heroes, How to play and the results are translated. The story, the Wardrobe's item names and a few deeper menus are still in English for now.",
       "💬 Call someone in the crypt chat with @ and their name: names pop up as you type, or tap a name and pick @ Mention. If they're playing, a note pops up at the top of their screen; if not, they're told the next time they open the game, and with reminders on their phone gets a notification too (untick Chat in your profile's reminders to stop those). Messages that mention you are marked in gold.",
+      "🔥 Endless Heat, for players who've outgrown Endless: reach floor 150 and Heat 1 opens on the hero screen. Each level adds a rule on top of the last (tougher foes, Death from floor 100, more elites, harder hits, then halved healing), pays 20% more Souls, and goes on its own 🔥 Heat leaderboard under Endless. Reach floor 100 on a Heat to open the next.",
       "🔔 After a good run in your first few days, the results screen asks whether you'd like a reminder when tomorrow's crypt opens. Not now puts it away.",
       '🔤 The pixel lettering no longer drops letters from "fi": "first" was showing as "Arst".',
       "🔒 Playing as a guest and choosing Continue with email now adds the email to the account you're playing on, so your name and runs stay yours. Signed in with email somewhere new and found your guest name taken? The name screen now explains how to get it back.",
     ],
-    go: ['settings'],
+    go: ['endless', 'settings'],
   },
   {
     date: '2026-12-03',

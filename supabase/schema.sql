@@ -984,3 +984,31 @@ begin
 end $$;
 revoke all on function public.forget_new_account() from public, anon;
 grant execute on function public.forget_new_account() to authenticated;
+
+-- ---------- Endless Heat board ----------
+-- Endless runs on Heat (log version 22 and later carry the Heat level after the isle's max HP:
+-- #22|hero|relics|vigor|heat|...). Each player's best: highest Heat first, then deepest. Heat runs
+-- also count on the plain Endless boards, where they're simply harder.
+create or replace view public.leaderboard_heat with (security_invoker = on) as
+select b.*,
+  rank() over (order by b.heat desc, b.floor desc, b.kills desc, b.turns asc) as rank,
+  left(p2.meta->>'title', 40) as title,
+  case when jsonb_typeof(p2.meta->'earned') = 'number' then least(greatest((p2.meta->>'earned')::numeric, 0), 1000000000)::bigint else 0 end as earned,
+  left(coalesce(p2.meta->'outfits'->b.hero->>'look', p2.meta->>'look'), 24) as outfit_look,
+  left(p2.meta->'outfits'->b.hero->>'head', 24) as outfit_head,
+  left(p2.meta->'outfits'->b.hero->>'aura', 24) as outfit_aura
+from (
+  select distinct on (h.user_id) h.user_id, p.name, h.heat, h.floor, h.kills, h.turns, h.relics, h.killed_by, h.created_at, h.hero, h.seconds
+  from (
+    select r.*,
+      least(5, (substring(r.log from '^#[0-9]+\|[a-z]+\|[a-z,]*\|[0-9]+\|([0-9]+)\|'))::int) as heat,
+      substring(r.log from '^#[0-9]+\|([a-z]+)\|') as hero
+    from public.runs r
+    where r.mode = 'endless' and r.log ~ '^#(2[2-9]|[3-9][0-9]|[1-9][0-9]{2,})\|'
+  ) h
+  join public.profiles p on p.id = h.user_id
+  where h.heat > 0
+  order by h.user_id, h.heat desc, h.floor desc, h.kills desc, h.turns asc
+) b
+join public.profiles p2 on p2.id = b.user_id;
+grant select on public.leaderboard_heat to anon, authenticated;

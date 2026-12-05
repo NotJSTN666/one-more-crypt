@@ -14,8 +14,8 @@ import { liveNews, unreadNews, type NewsGo } from './news';
 import { TRIAL_SOULS, trialProgressText, weekTrial } from './trials';
 import { ACHIEVEMENT_BY_ID, DAILY_TOTALS, ELITES, FEATURES, HERO_BY_ID, HEROES, dailyHero, hordeHero, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
-import { BOON_BY_ID, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
-import { deepestFloor, podiumCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
+import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
+import { deepestFloor, podiumCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
 import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
@@ -72,6 +72,8 @@ startTranslating();
 // Fill in the Hall's streak from the dailies already played (saves from before streaks were tracked).
 noteStreak(streakStats(save, dailyNumber()));
 noteDeepest(save.bestEndless);
+// Heat opens at floor 150 in Endless, for runs from before it existed too.
+noteHeatFloor(save.bestEndless);
 setMuted(save.muted);
 
 /** Under the share button after a run, and on the title once the daily is done: the community server. */
@@ -1640,6 +1642,19 @@ function updateHud(reset = false) {
     build.setAttribute('aria-label', 'Your build and the last few turns');
     build.addEventListener('click', () => showBuild('build'));
     bar.appendChild(build);
+    // An Endless run on Heat: its level, and what it adds when tapped.
+    if (game.config.heat) {
+      const heat = document.createElement('button');
+      heat.className = 'relic-chip heat-run-chip';
+      heat.textContent = '🔥';
+      const level = document.createElement('span');
+      level.className = 'count';
+      level.textContent = String(game.config.heat);
+      heat.appendChild(level);
+      heat.setAttribute('aria-label', `Heat ${game.config.heat}`);
+      heat.addEventListener('click', () => toast(`🔥 Heat ${game.config.heat}: ${HEATS.slice(0, game.config.heat).map((d) => d.name).join(', ')}`));
+      bar.appendChild(heat);
+    }
     // Next: the hero's own timed perk, when it has one.
     if (PERK_CHIP[game.hero] && game.perkTimer()) {
       const perk = document.createElement('button');
@@ -6279,7 +6294,7 @@ setRaceHost({
   newCrypt: () => {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     const hero = HEROES[Math.floor(Math.random() * HEROES.length)].id;
-    const { vigor: _vigor, ...rules } = runConfig('endless', 0);
+    const { vigor: _vigor, heat: _heat, ...rules } = runConfig('endless', 0);
     return { seed, head: new Game('endless', seed, 0, { ...rules, hero, pool: fullPool() }).header() };
   },
   start: (seed, head) => {
