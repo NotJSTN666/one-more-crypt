@@ -136,6 +136,8 @@ export type GameEvent =
   | { t: 'timestop' }
   /** Death draws near (`turns` until he rises), rises, or takes a step. */
   | { t: 'reaper'; turns: number }
+  /** Endless, before Death walks: you've lingered, and he rises in `turns` unless you go. */
+  | { t: 'stir'; turns: number }
   | { t: 'reaperrise'; x: number; y: number }
   | { t: 'reaperstep'; x: number; y: number }
   /** Horde: a wave pours in through the gates, or the last of one falls. */
@@ -233,6 +235,11 @@ export interface RunConfig {
   boons?: boolean;
   /** Death comes for you from REAPER_FLOOR on (log version 9 and later). */
   reaper?: boolean;
+  /**
+   * Endless, before Death walks: linger on a floor long past what any fight needs and he rises
+   * anyway; and the Leech Ring only mends while foes remain (log version 23 and later).
+   */
+  linger?: boolean;
   /** The deep boons, and vaults that hold boons once the relics run out (log version 10 and later). */
   deep?: boolean;
   /** Death stands in his corner from a floor's first turn, waiting, rather than appearing later (log version 11 and later). */
@@ -480,6 +487,16 @@ const HUNT_LOG_VERSION = 21;
  * follows the run's mode (the Daily's) rather than the version.
  */
 const HEAT_LOG_VERSION = 22;
+/**
+ * Lingering (Endless): Death rises on any floor you stay on too long, and the Leech Ring stops on
+ * a cleared floor. Logged with the Heat field (0 for none), so it reads like version 22.
+ */
+const LINGER_LOG_VERSION = 23;
+/** Turns on a floor before Death comes for a lingerer, before his own floors (99.9% of floors take fewer). */
+export const LINGER_TURNS = 60;
+export const LINGER_BOSS_TURNS = 80;
+/** The countdown shows this many turns before he rises. */
+export const LINGER_WARN = 10;
 /** The Hunt: Death walks from this floor, and foes grow much tougher past HUNT_FROM. */
 export const HUNT_REAPER_FLOOR = 60;
 export const HUNT_FROM = 30;
@@ -765,6 +782,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.linger) return `#${LINGER_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.heat) return `#${HEAT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat}|`;
     if (this.config.hunt) return `#${HUNT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|`;
     if (this.config.missile) return `#${MISSILE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|`;
@@ -790,10 +808,11 @@ export class Game {
   private enterFloor(floor: number) {
     this.floor = floor;
     this.reaper = null;
-    this.reaperIn = this.reaperDue() ? reaperDelay(floor, this.config.hunt, this.reaperFloor()) + 3 * this.boons.dusk : 0;
-    if (this.reaperDue()) this.events.push({ t: 'reaper', turns: this.reaperIn });
-    // He's there from the start, waiting in the corner farthest from where you arrive.
-    if (this.reaperDue() && this.config.lurk) this.reaper = { ...this.farCorner(), frozen: 0, waiting: this.reaperIn > 0 };
+    const lingering = this.lingerFloor();
+    this.reaperIn = this.reaperDue() ? (lingering ? (this.isBossFloor() ? LINGER_BOSS_TURNS : LINGER_TURNS) : reaperDelay(floor, this.config.hunt, this.reaperFloor())) + 3 * this.boons.dusk : 0;
+    if (this.reaperDue() && !lingering) this.events.push({ t: 'reaper', turns: this.reaperIn });
+    // He's there from the start, waiting in the corner farthest from where you arrive (on his own floors).
+    if (this.reaperDue() && !lingering && this.config.lurk) this.reaper = { ...this.farCorner(), frozen: 0, waiting: this.reaperIn > 0 };
     const rng = mulberry32(hashSeed(this.seed, 'floor', floor));
     this.generateLayout(rng);
     const thralls = this.allies;
@@ -2201,7 +2220,19 @@ export class Game {
 
   private reaperDue(): boolean {
     if (this.mode === 'horde') return this.horde.wave >= this.hordeDeathWave();
-    return Boolean(this.config.reaper) && this.floor >= this.reaperFloor();
+    return Boolean(this.config.reaper) && (this.floor >= this.reaperFloor() || this.lingerFloor());
+  }
+
+  /** Endless, before Death's own floors: he only comes if you linger. */
+  private lingerFloor(): boolean {
+    return Boolean(this.config.linger && this.config.reaper) && this.mode === 'endless' && this.floor < this.reaperFloor();
+  }
+
+  /** Turns until Death rises, while that's worth showing (0 when it isn't). */
+  deathCountdown(): number {
+    if (this.mode === 'horde' || !this.reaperDue() || this.reaperIn <= 0 || (this.reaper && !this.reaper.waiting)) return 0;
+    if (this.lingerFloor() && this.reaperIn > LINGER_WARN) return 0;
+    return this.reaperIn;
   }
 
   /** The floor Death walks from: 150, or 60 in the Hunt, or 100 from Heat 2. */
@@ -2220,6 +2251,7 @@ export class Game {
     const p = this.player;
     if (!this.reaper || this.reaper.waiting) {
       if (this.reaperIn > 0) this.reaperIn--;
+      if (this.reaperIn === LINGER_WARN && this.lingerFloor()) this.events.push({ t: 'stir', turns: this.reaperIn });
       if (this.reaperIn > 0) return;
       // Rising where he waited, or (before log version 11) in the corner farthest from you now.
       // If you stand on his square as he rises, he rises in the far corner instead.
@@ -2576,7 +2608,8 @@ export class Game {
         this.damageEnemy(t, 3, 'bolt');
       }
     }
-    if (this.r('leech') && this.turns % 5 === 0) this.heal(this.r('leech'));
+    // With lingering, the ring only mends while there's still a fight (no pacing a cleared floor to heal).
+    if (this.r('leech') && this.turns % 5 === 0 && (!this.config.linger || this.alive.length)) this.heal(this.r('leech'));
     if (this.r('hourglass') && this.turns % 8 === 0 && this.alive.length) {
       this.events.push({ t: 'timestop' });
       for (const e of this.alive) e.frozen = Math.max(e.frozen, 1);
@@ -3076,7 +3109,8 @@ export class Game {
     const missile = Number(m[1]) >= MISSILE_LOG_VERSION;
     // Version 21 was only ever the Daily's Hunt; from version 22 the run's mode says.
     const hunt = Number(m[1]) === HUNT_LOG_VERSION || (Number(m[1]) > HUNT_LOG_VERSION && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}) };
+    const linger = Number(m[1]) >= LINGER_LOG_VERSION && mode === 'endless';
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

@@ -870,6 +870,7 @@ function processEvents() {
     if (ev.t === 'drop') renderer.banner(ev.kind === 'chest' ? 'A CHEST APPEARS' : ev.kind === 'shrine' ? 'A SHRINE RISES' : 'A FOUNTAIN SPRINGS UP', '#f2c14e');
     if (ev.t === 'wavecleared') renderer.banner(`WAVE ${ev.wave} HELD +${ev.bonus}`, '#7ee081');
     if (ev.t === 'reaper' && game.floor === game.reaperFloor()) renderer.banner('DEATH WALKS THESE FLOORS', '#d3b0ff');
+    if (ev.t === 'stir') renderer.banner('DEATH STIRS', '#d3b0ff');
     if (ev.t === 'boon') renderer.banner(`${BOON_BY_ID[ev.id].name.toUpperCase()}`, '#b07cff');
     if (ev.t === 'fuse') {
       const def = RELIC_BY_ID[ev.id];
@@ -1837,6 +1838,8 @@ function updateTip() {
     tip.innerHTML = `🛡️ Wave <b>${h.wave}</b>${game.alive.length ? '' : ` · next in <b>${h.next}</b>`} · <b style="color:${mult > 1 ? '#f2c14e' : 'inherit'}">×${mult}</b> · <b>${h.score.toLocaleString()}</b> pts${game.reaper ? ' · ☠️ Death walks' : ''}`;
   } else if (game.reaper?.waiting) tip.innerHTML = `☠️ Death waits in the corner. He walks in <b>${game.reaperIn} turn${game.reaperIn === 1 ? '' : 's'}</b>. Don't touch him.`;
   else if (game.reaper) tip.innerHTML = game.stairsOpen ? '☠️ <b>Death is coming.</b> Run for the stairs!' : '☠️ <b>Death is coming.</b> His touch is the end. Clear the floor and reach the stairs.';
+  else if (game.deathCountdown() > 0 && game.floor < game.reaperFloor())
+    tip.innerHTML = `☠️ <b>Death stirs.</b> You've lingered: he rises in <b>${game.reaperIn} turn${game.reaperIn === 1 ? '' : 's'}</b>. ${game.stairsOpen ? 'Take the stairs.' : 'Finish the floor and go.'}`;
   else if (game.config.reaper && game.floor >= game.reaperFloor() && game.reaperIn > 0)
     tip.innerHTML = `☠️ Death rises in <b>${game.reaperIn} turn${game.reaperIn === 1 ? '' : 's'}</b>. Be gone before he does.`;
   else if (game.config.reaper && game.floor >= game.reaperFloor() - 5 && game.floor < game.reaperFloor()) tip.innerHTML = `You hear footsteps behind you… <b>Death walks from floor ${game.reaperFloor()}.</b>`;

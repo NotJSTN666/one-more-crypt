@@ -681,6 +681,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   const { vigor } = islePerks(meta.isle);
   if (vigor) config.vigor = vigor;
   if (heat) config.heat = heat;
+  if (mode === 'endless') config.linger = true;
   return config;
 }
 

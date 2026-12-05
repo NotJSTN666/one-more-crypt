@@ -1436,7 +1436,7 @@ export class Renderer {
     if (this.quiet || g.phase === 'dead') return;
     const ctx = this.ctx;
     const r = g.reaper;
-    if ((!r || r.waiting) && g.reaperIn > 0 && g.mode !== 'horde' && g.config.reaper && g.floor >= g.reaperFloor()) {
+    if (g.deathCountdown() > 0) {
       const urgent = g.reaperIn <= 3;
       const text = tr(`DEATH IN ${g.reaperIn}`);
       const beat = urgent ? 0.6 + 0.4 * Math.sin(this.time * 10) : 0.85;
