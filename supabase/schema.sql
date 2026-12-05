@@ -1050,4 +1050,15 @@ as $$
 $$;
 grant execute on function public.heat_board(date) to anon, authenticated;
 
+-- The recap film's YouTube Short for each Daily. The Crypt Census saves a pasted link here;
+-- the game's "Daily results" plays it in place of the site's copy. Anyone may read it.
+create table if not exists public.recap_shorts (
+  daily_no int primary key,
+  video_id text not null check (video_id ~ '^[A-Za-z0-9_-]{11}$'),
+  added_at timestamptz not null default now()
+);
+alter table public.recap_shorts enable row level security;
+drop policy if exists "recap shorts are public" on public.recap_shorts;
+create policy "recap shorts are public" on public.recap_shorts for select to anon, authenticated using (true);
+
 notify pgrst, 'reload schema';

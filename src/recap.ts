@@ -3,6 +3,8 @@
 // streaks). The video is made each night just after midnight Central by scripts/recap and
 // published beside the site as recap/latest.json and the video it names.
 
+import { recapShortRows } from './online';
+
 export interface Recap {
   daily: number;
   /** e.g. "Nov 30 2026" */
@@ -35,23 +37,20 @@ export function loadRecap(): Promise<Recap | null> {
   return latest;
 }
 
-/** The recap's YouTube Short, once one is posted: public/recap-shorts.json maps each Daily to its
- *  video id ({ "52": "DULBmMIejO8" }). Null when there's none, so the site's own film plays. */
+/** The recap's YouTube Short, once one is posted (the Crypt Census saves it to the recap_shorts
+ *  table). Null when there's none, so the site's own film plays. */
 export async function loadShort(daily: number): Promise<string | null> {
-  try {
-    const res = await fetch('./recap-shorts.json', { cache: 'no-store' });
-    if (!res.ok) return null;
-    return shortId((await res.json()) as unknown, daily);
-  } catch {
-    return null;
-  }
+  return shortId(await recapShortRows(daily));
 }
 
-/** A Daily's video id from the shorts list, if it looks like one (11 letters, digits, - or _). */
-export function shortId(list: unknown, daily: number): string | null {
-  const id = list && typeof list === 'object' ? (list as Record<string, unknown>)[String(daily)] : null;
+/** The video id from recap_shorts' rows, if it looks like one (11 letters, digits, - or _). */
+export function shortId(rows: unknown): string | null {
+  const id = Array.isArray(rows) && rows[0] && typeof rows[0] === 'object' ? (rows[0] as Record<string, unknown>).video_id : null;
   return typeof id === 'string' && /^[\w-]{11}$/.test(id) ? id : null;
 }
+
+/** The Short on YouTube itself, for the "Watch on YouTube" link under the player. */
+export const shortUrl = (id: string) => `https://www.youtube.com/shorts/${id}`;
 
 /** The Short as an embedded player (YouTube's privacy-enhanced domain), starting at once. */
 export const shortEmbed = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`;

@@ -50,7 +50,7 @@ import { paintBoardNames, claimInlineHtml, wireClaimInline, keepNameHtml, wireKe
 import { loadSave, recordDaily, streakStats, WARD_EVERY, writeSave, type RunResult } from './storage';
 import { flameView, runStreakFlame } from './streak-flame';
 import { playScene } from './cutscenes';
-import { loadRecap, loadShort, recapCut, recapFresh, shortEmbed, type Recap } from './recap';
+import { loadRecap, loadShort, recapCut, recapFresh, shortEmbed, shortUrl, type Recap } from './recap';
 import { paintGraveyardStrip, startTitleBackdrop, stripTorches } from './graveyard';
 import { turnNote } from './turn-note';
 import { FallRecord, fellWhy, turnWords } from './death-recap';
@@ -2669,7 +2669,7 @@ function showRecap(r: Recap, back: () => void, short: string | null = null) {
     <h2>Daily #${r.daily}</h2>
     <p class="sub">${esc(r.date)} · ${r.runs} went down · deepest: <b>${esc(r.deepest.name)}</b>, floor ${r.deepest.floor}${r.streak ? ` · longest streak: <b>${esc(r.streak.name)}</b>, ${r.streak.days} days` : ''}</p>
     ${short
-      ? `<iframe class="recap-video recap-short" src="${esc(shortEmbed(short))}" title="Daily #${r.daily} results" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+      ? `<iframe class="recap-video recap-short" src="${esc(shortEmbed(short))}" title="Daily #${r.daily} results" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>${PORTAL ? '' : `<a class="link-btn recap-yt" href="${esc(shortUrl(short))}" target="_blank" rel="noopener">▶ Watch on YouTube</a>`}`
       : `<video class="recap-video${cut.wide ? ' wide' : ''}" src="${esc(cut.src)}" poster="${esc(cut.poster)}" controls playsinline preload="auto"></video>`}
     <div class="row grid2">
       ${played ? `<button class="btn primary" id="recap-delve">${pxi('sword')} Delve deeper</button>` : `<button class="btn primary" id="recap-daily">${pxi('candle')} Play Daily #${today}</button>`}

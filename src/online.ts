@@ -567,6 +567,17 @@ export function noteRun(mode: 'daily' | 'endless' | 'title' | 'tutorial', event:
   }
 }
 
+/** recap_shorts' row for a Daily ([] when no Short is posted yet, or offline). */
+export async function recapShortRows(daily: number): Promise<unknown> {
+  if (!ONLINE) return [];
+  try {
+    const res = await fetch(`${URL}/rest/v1/recap_shorts?daily_no=eq.${Math.trunc(daily)}&select=video_id`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
+    return res.ok ? await res.json() : [];
+  } catch {
+    return [];
+  }
+}
+
 let lastPing = 0;
 
 /** What the player is up to, for the live "who's playing" list on the stats dashboard. */
