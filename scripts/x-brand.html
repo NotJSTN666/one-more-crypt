@@ -15,6 +15,8 @@
     <canvas id="itch" width="630" height="500"></canvas>
     <canvas id="facebook" width="1640" height="856"></canvas>
     <canvas id="play" width="1024" height="500"></canvas>
+    <canvas id="ytavatar" width="800" height="800"></canvas>
+    <canvas id="ytbanner" width="2560" height="1440"></canvas>
     <script type="module">
       // Profile picture and cover images for X, Discord, itch.io and Instagram.
       // Regenerate with: node scripts/make-x-brand.mjs
@@ -629,6 +631,103 @@
         const ctx = document.getElementById('play').getContext('2d');
         const crop = Math.round((1640 * 500) / 1024);
         ctx.drawImage(big, 0, (856 - crop) / 2, 1640, crop, 0, 0, 1024, 500);
+      }
+      // ---------- YouTube profile picture (800x800): the avatar's doorway, the knight drawn larger,
+      // since YouTube shows it small and round ----------
+      {
+        const ctx = document.getElementById('ytavatar').getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        const { c, px } = grid(80, 80);
+        bricks(px, 0, 0, 80, 80, 4);
+        archway(px, 40, 34, 22, 74, 44);
+        px(36, 6, 8, 9, '#4f4559');
+        px(36, 6, 8, 1, '#6b6078');
+        px(39, 8, 2, 1, '#c9a24a');
+        px(38, 9, 4, 3, '#c9a24a');
+        px(37, 12, 6, 1, '#f2c14e');
+        px(39, 13, 2, 1, '#c9a24a');
+        torch(px, 8, 38);
+        torch(px, 69, 38);
+        flags(px, 0, 74, 80, 6, 2);
+        ctx.drawImage(c, 0, 0, 800, 800);
+        light(ctx, 95, 360, 160, 'rgba(255,150,60,A)', 0.42);
+        light(ctx, 705, 360, 160, 'rgba(255,150,60,A)', 0.42);
+        light(ctx, 400, 440, 320, 'rgba(210,40,60,A)', 0.34);
+        stand(ctx, knight, 165, 770, 470, { glow: 'rgba(255,60,80,0.95)' });
+        embers(ctx, 150, 500, 600, 22, 7, 0.25);
+        vignette(ctx, 800, 800, 400, 420, 300, 560, 0.85);
+      }
+
+      // ---------- YouTube banner (2560x1440). TVs show it all; computers show the middle
+      // 2560x423 band; phones only the middle 1546x423, so the title and the knight live there ----------
+      {
+        const W = 2560, H = 1440;
+        const ctx = document.getElementById('ytbanner').getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        const { c, px } = grid(640, 360);
+        const FLOOR = 216; // grid row the floor starts on (canvas y 864)
+        bricks(px, 0, 0, 640, 360, 41);
+        for (let x = 6; x < 640; x += 46) {
+          px(x, 0, 7, FLOOR, '#2f2838');
+          px(x, 0, 1, FLOOR, '#40374b');
+          px(x + 6, 0, 1, FLOOR, '#16111c');
+          for (const y of [40, 120]) px(x - 1, y, 9, 2, '#3a3245');
+        }
+        for (let x = 19; x < 640; x += 46) {
+          for (const y0 of [60, 150]) {
+            // the lower row stays out from behind the title and its lines
+            if (y0 === 150 && x > 180 && x < 450) continue;
+            px(x, y0, 20, 26, '#0b0710');
+            for (let i = 0; i < 6; i++) px(x + i, y0 - Math.floor((6 - i) / 2), 20 - i * 2, 1, '#0b0710');
+            px(x + 9, y0 + 19, 2, 5, '#e8dcc4');
+            px(x + 9, y0 + 17, 1, 2, '#ffd23f');
+            px(x + 4, y0 + 23, 3, 3, '#d8cfb8');
+            px(x + 4, y0 + 24, 1, 1, '#1a1420');
+            px(x + 6, y0 + 24, 1, 1, '#1a1420');
+          }
+        }
+        banner(px, 102, 0, 12, 150);
+        banner(px, 526, 0, 12, 150);
+        chain(px, 60, 0, 110);
+        chain(px, 590, 0, 96);
+        torch(px, 200, 150);
+        torch(px, 440, 150);
+        torch(px, 40, 150);
+        torch(px, 600, 150);
+        flags(px, 0, FLOOR, 640, 360 - FLOOR, 5);
+        ctx.drawImage(c, 0, 0, W, H);
+        for (const x of [164, 804, 1764, 2404]) light(ctx, x, 600, 230, 'rgba(255,150,60,A)', 0.3);
+        light(ctx, 2200, 760, 420, 'rgba(120,200,80,A)', 0.18);
+        light(ctx, 2260, 600, 300, 'rgba(150,90,255,A)', 0.14);
+        light(ctx, 1280, 720, 700, 'rgba(210,40,60,A)', 0.1);
+        mist(ctx, 1700, 2560, 780, 140, 41, 0.18);
+        // the dead on the right, Death looming at the back
+        stand(ctx, reaper, 2090, 900, 380, { flip: true, shade: 'rgba(14,6,24,0.72)' });
+        light(ctx, 2290, 640, 150, 'rgba(176,124,255,A)', 0.18);
+        stand(ctx, foe('bat'), 2440, 640, 76, { flip: true });
+        stand(ctx, foe('ghoul'), 2400, 912, 112, { flip: true });
+        stand(ctx, foe('wraith'), 2050, 880, 110, { flip: true });
+        stand(ctx, foe('ghoul'), 1745, 900, 108, { flip: true });
+        stand(ctx, foe('monk'), 1840, 892, 116, { flip: true });
+        stand(ctx, foe('abbot'), 1915, 922, 190, { flip: true, glow: 'rgba(155,227,106,0.7)' });
+        // the heroes on the left, the crowned knight out front where phones still see him
+        cast.filter((h) => !h.lead).forEach((h, i) => stand(ctx, heroImg(h), 40 + i * 96, 892 + (i % 2) * 16, 118, { aura: h.aura, t: 0.4 + i * 0.37 }));
+        stand(ctx, knight, 600, 924, 190, { glow: 'rgba(255,60,80,0.95)' });
+        embers(ctx, 0, W, 1000, 120, 17, 0.25);
+        vignette(ctx, W, H, 1280, 700, 500, 1500, 0.75);
+        // fade the parts only a TV shows, so the band reads as the picture
+        for (const [y0, y1] of [[0, 520], [1440, 920]]) {
+          const g = ctx.createLinearGradient(0, y0, 0, y1);
+          g.addColorStop(0, 'rgba(7,4,11,0.75)');
+          g.addColorStop(1, 'rgba(7,4,11,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0));
+        }
+        bigTitle(ctx, 1280, 640, 150);
+        flourish(ctx, 1280, 668, 380);
+        caption(ctx, 'ONE CRYPT A DAY. HOW DEEP CAN YOU GO?', 1280, 718, 28, '#e8dcc4');
+        modes(ctx, 1280, 742, 19, 16, MODES5);
+        caption(ctx, 'FREE IN YOUR BROWSER · ONEMORECRYPT.COM', 1280, 838, 24, '#f2c14e');
       }
       window.brandReady = true;
     </script>
