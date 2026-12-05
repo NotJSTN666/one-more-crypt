@@ -6497,8 +6497,17 @@ const soundHint = document.createElement('div');
 soundHint.id = 'sound-hint';
 soundHint.innerHTML = `${pxi('sound')} ${matchMedia('(pointer: coarse)').matches ? 'Tap anywhere for music' : 'Click anywhere or press a key for music'}`;
 document.body.appendChild(soundHint);
+// It goes after the first tap, click or key press even if the browser still holds the sound
+// back (some iPhone browsers do), so it never sits over the board or the move arrows.
+let soundAsked = false;
 function updateSoundHint() {
-  soundHint.hidden = audioRunning() || isMuted() || !isMusicEnabled();
+  soundHint.hidden = soundAsked || audioRunning() || isMuted() || !isMusicEnabled();
+}
+for (const ev of ['pointerdown', 'touchend', 'keydown']) {
+  window.addEventListener(ev, () => {
+    soundAsked = true;
+    updateSoundHint();
+  }, { capture: true, once: true });
 }
 onAudioState(updateSoundHint);
 updateSoundHint();

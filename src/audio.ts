@@ -34,7 +34,8 @@ export function unlockAudio() {
     ctx = new AC();
     ctx.addEventListener('statechange', () => stateListeners.forEach((cb) => cb()));
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  // (iPhone browsers can leave it 'interrupted' rather than 'suspended'; resume either)
+  if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => undefined);
   startMusic();
 }
 

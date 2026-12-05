@@ -29,6 +29,9 @@ export const NEWS: NewsDay[] = [
       "☠️ Endless: linger on a floor far longer than any fight needs (60 turns, 80 on a boss floor) and Death comes for you early, with a warning 10 turns out. The Leech Ring now only heals while foes remain, so pacing a cleared floor no longer refills your health.",
       "👕 One More Crypt merch is here: embroidered tees, hoodies, hats and beanies, and a pixel skull sticker. Every order helps keep the crypt open, free and with no ads. Tap the 👕 at the top of the title, or visit shop.onemorecrypt.com.",
     ],
+    fixes: [
+      '🔊 On iPhone, the "Tap anywhere for music" note now goes away after your first tap, so it no longer sits over the move arrows, and the music starts more reliably.',
+    ],
     go: ['endless'],
   },
   {
