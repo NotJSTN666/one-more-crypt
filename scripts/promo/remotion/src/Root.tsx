@@ -22,6 +22,7 @@ const PromoRoot = () => (
 
 /** The merch launch video, vertical; render with --props='{"code":false}' for the cut without the launch code. */
 const MerchRoot = () => (
+  <>
   <Composition
     id="Merch"
     component={Merch}
@@ -32,6 +33,18 @@ const MerchRoot = () => (
     defaultProps={{ code: true } as MerchProps}
     calculateMetadata={({ props }) => ({ durationInFrames: merchFrames(props.code) })}
   />
+  {/* the same film, 16:9 for Discord and X */}
+  <Composition
+    id="MerchWide"
+    component={Merch}
+    fps={30}
+    width={1920}
+    height={1080}
+    durationInFrames={merchFrames(true)}
+    defaultProps={{ code: true, wide: true } as MerchProps}
+    calculateMetadata={({ props }) => ({ durationInFrames: merchFrames(props.code) })}
+  />
+  </>
 );
 
 export const Root = () => (
