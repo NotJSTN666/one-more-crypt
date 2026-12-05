@@ -495,7 +495,7 @@ const T: Record<string, string> = {
   "Show when I'm online": "Tampilkan saat aku online",
   "A green dot by your name on the leaderboards while you play": "Titik hijau di samping namamu di papan peringkat saat kamu bermain",
   "More ways to play beyond the Daily. Endless: your hero and relics, as deep as you dare. Horde: one arena a day, wave after wave. The Night Shift: survive the night while your relics fight for you.": "Lebih banyak cara bermain selain Harian. Tanpa Akhir: pahlawan dan relikmu, sedalam yang kamu berani. Gerombolan: satu arena sehari, gelombang demi gelombang. Shift Malam: bertahan sampai pagi sementara relikmu bertarung untukmu.",
-  "Today's crypt is one try. These are as many as you like.": "Kripta hari ini cuma satu kali coba. Yang ini sepuasnya.",
+  "Free play: no daily limit, so play as many runs as you like.": "Main bebas: tanpa batas harian, main sebanyak yang kamu mau.",
   "Your best: floor {0}": "Terbaikmu: lantai {0}",
   "Hold the crypt as the Mage": "Pertahankan kripta sebagai Penyihir",
   "unlimited tries": "percobaan tanpa batas",

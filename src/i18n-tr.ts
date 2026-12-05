@@ -495,7 +495,7 @@ const T: Record<string, string> = {
   "Show when I'm online": "Çevrimiçi olduğumu göster",
   "A green dot by your name on the leaderboards while you play": "Oynarken sıralamalarda adının yanında yeşil bir nokta",
   "More ways to play beyond the Daily. Endless: your hero and relics, as deep as you dare. Horde: one arena a day, wave after wave. The Night Shift: survive the night while your relics fight for you.": "Günlük'ün ötesinde daha fazla oyun yolu. Sonsuz: kahramanın ve kalıntıların, cesaret ettiğin kadar derine. Orda: günde bir arena, dalga dalga. Gece Nöbeti: kalıntıların senin için savaşırken geceyi atlat.",
-  "Today's crypt is one try. These are as many as you like.": "Bugünün mahzeni tek deneme. Bunlar istediğin kadar.",
+  "Free play: no daily limit, so play as many runs as you like.": "Serbest oyun: günlük sınır yok, istediğin kadar oyna.",
   "Your best: floor {0}": "En iyin: kat {0}",
   "Hold the crypt as the Mage": "Mahzeni Büyücü olarak savun",
   "unlimited tries": "sınırsız deneme",

@@ -534,7 +534,7 @@ export const STRINGS: Record<string, Row> = {
     'Mais jeitos de jogar além da Diária. Infinito: seu herói e suas relíquias, até onde tiver coragem. Horda: uma arena por dia, onda após onda. O Turno da Noite: sobreviva à noite enquanto suas relíquias lutam por você.',
     "D'autres façons de jouer en plus du Quotidien. Sans fin : ton héros et tes reliques, aussi loin que tu l'oses. Horde : une arène par jour, vague après vague. Le Quart de nuit : survis à la nuit pendant que tes reliques se battent pour toi.",
   ],
-  "Today's crypt is one try. These are as many as you like.": ['La cripta de hoy es un solo intento. Estos, todos los que quieras.', 'A cripta de hoje é uma tentativa só. Estes, quantas quiser.', "La crypte du jour, c'est un seul essai. Ici, autant que tu veux."],
+  "Free play: no daily limit, so play as many runs as you like.": ['Juego libre: sin límite diario, juega tantas partidas como quieras.', 'Jogo livre: sem limite diário, jogue quantas partidas quiser.', 'Jeu libre : pas de limite par jour, joue autant de parties que tu veux.'],
   'Your best: floor {0}': ['Tu mejor marca: piso {0}', 'Seu recorde: andar {0}', 'Ton record : étage {0}'],
   'Hold the crypt as the Mage': ['Defiende la cripta como la Maga', 'Defenda a cripta como a Maga', 'Tiens la crypte en Mage'],
   'unlimited tries': ['intentos ilimitados', 'tentativas ilimitadas', 'essais illimités'],

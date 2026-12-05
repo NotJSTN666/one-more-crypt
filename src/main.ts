@@ -2275,7 +2275,7 @@ function showDelve() {
   showOverlay('delve', `
     <button class="btn back-top" id="back">← Back</button>
     <h2>Delve deeper</h2>
-    <p class="sub">Today's crypt is one try. These are as many as you like.</p>
+    <p class="sub">Free play: no daily limit, so play as many runs as you like.</p>
     ${delveOptionsHtml()}
   `);
   on('#back', showTitle);

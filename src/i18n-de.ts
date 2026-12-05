@@ -495,7 +495,7 @@ const T: Record<string, string> = {
   "Show when I'm online": "Zeigen, wenn ich online bin",
   "A green dot by your name on the leaderboards while you play": "Ein grüner Punkt neben deinem Namen in den Bestenlisten, während du spielst",
   "More ways to play beyond the Daily. Endless: your hero and relics, as deep as you dare. Horde: one arena a day, wave after wave. The Night Shift: survive the night while your relics fight for you.": "Mehr Spielarten neben dem Tagesabstieg. Endlos: dein Held und deine Relikte, so tief du dich traust. Horde: eine Arena am Tag, Welle um Welle. Die Nachtschicht: Überlebe die Nacht, während deine Relikte für dich kämpfen.",
-  "Today's crypt is one try. These are as many as you like.": "Die Gruft von heute hat einen Versuch. Diese hier so viele du willst.",
+  "Free play: no daily limit, so play as many runs as you like.": "Freies Spiel: kein Tageslimit, spiel so viele Runden, wie du willst.",
   "Your best: floor {0}": "Dein Bestwert: Ebene {0}",
   "Hold the crypt as the Mage": "Halte die Gruft als Magierin",
   "unlimited tries": "unbegrenzte Versuche",
