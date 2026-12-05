@@ -25,6 +25,7 @@ export const EMOJI_ICON: Record<string, PixelIcon> = {
   '💬': 'chat',
   '🔒': 'lock',
   '🎩': 'tophat',
+  '👕': 'shirt',
   '🪙': 'coin',
   '👻': 'ghost',
   '🥇': 'gold',

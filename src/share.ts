@@ -69,6 +69,10 @@ export function canMessage(): boolean {
 export const followXHtml = PORTAL ? '' : `<a class="follow-x" href="https://x.com/${X_HANDLE}" target="_blank" rel="noopener">𝕏 Follow @${X_HANDLE}</a>`;
 
 export const KOFI_URL = 'https://ko-fi.com/onemorecrypt';
+/** The merch shop (Fourthwall). Never linked on game portals. */
+export const SHOP_URL = 'https://shop.onemorecrypt.com/';
+/** The shop's launch code: the link applies it at checkout. Shown until PROMO_UNTIL. */
+export const PROMO = { code: 'FIRSTFLOOR', off: 15, uses: 10, url: 'https://shop.onemorecrypt.com/promo/FIRSTFLOOR', until: Date.UTC(2026, 11, 7, 17) };
 export const DISCORD_URL = 'https://discord.gg/V454sdbTQH';
 
 /** The community server: results, deep runs, bugs and ideas. */
@@ -76,6 +80,7 @@ export const discordHtml = `<a class="follow-x discord" href="${DISCORD_URL}" ta
 
 /** The tip jar: free, no ads, tips keep the domain and servers running. */
 export const kofiHtml = PORTAL ? '' : `<a class="follow-x kofi" href="${KOFI_URL}" target="_blank" rel="noopener">❤️ Keep the crypt open</a>`;
+export const merchHtml = PORTAL ? '' : `<a class="follow-x merch" id="foot-merch" href="${SHOP_URL}" target="_blank" rel="noopener">👕 Merch</a>`;
 
 export async function copyText(text: string): Promise<boolean> {
   try {

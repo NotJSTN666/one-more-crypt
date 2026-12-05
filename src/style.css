@@ -7784,3 +7784,23 @@ html.calm .delve-pop { animation: none; }
   color: var(--gold);
   font-weight: normal;
 }
+
+/* The Merch tile spans the grid's width, under the rest. */
+.tile.merch-tile { grid-column: 1 / -1; min-height: 0; flex-direction: row; gap: 10px; padding-block: 10px; }
+.tile.merch-tile small { margin-left: auto; }
+
+/* The Merch chip gives way on the narrowest phones, so a signed-in player's top row (with chat
+   and the streak candle) stays on one line; Merch is still in More and the footer there. */
+@media (max-width: 380px) {
+  .account-chip.merch-chip { display: none; }
+}
+
+/* The merch pop-up: the launch code as a coupon, then what's in the shop. */
+.merch-promo { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 360px; margin: 14px auto 6px; padding: 14px 18px; border: 2px dashed var(--gold); border-radius: 8px; background: rgba(242, 193, 78, 0.08); }
+.merch-promo .mp-off { font-family: var(--gothic); font-size: 40px; line-height: 1; color: #ff5a66; text-shadow: 0 2px 0 #000; }
+.merch-promo .mp-code { font-family: var(--pixel); font-size: 14px; letter-spacing: 1px; color: var(--text); }
+.merch-promo .mp-code b { color: var(--gold); font-size: 18px; }
+.merch-promo small { font-family: var(--read); font-size: 13px; color: var(--muted); text-align: center; }
+.merch-list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; max-width: 360px; margin: 10px auto 14px; padding: 0; text-align: left; font-family: var(--read); font-size: 14px; color: var(--text); }
+.merch-list li { display: flex; align-items: center; gap: 6px; }
+.merch-list .pxi { width: 20px; height: 20px; flex: none; }

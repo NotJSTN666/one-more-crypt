@@ -724,6 +724,25 @@ const ART = {
     '................',
     '................',
   ],
+  // 👕 Merch: a dark tee with the skull on its chest
+  shirt: [
+    '................',
+    '....kkk..kkk....',
+    '..kkTTTkkTTTkk..',
+    '.kTTTTTTTTTTTTk.',
+    'kTTTTTTTTTTTTTTk',
+    'kTTTkTbbbbTkTTTk',
+    '.kkkkTbkkbTkkkk.',
+    '....kTbrbrTk....',
+    '....kTbbbbTk....',
+    '....kTTbbTTk....',
+    '....kTTTTTTk....',
+    '....kTTTTTTk....',
+    '....kTTTTTTk....',
+    '....kTTTTTTk....',
+    '....kkkkkkkk....',
+    '................',
+  ],
   // 🪙 coin: Obols, gold
   coin: [
     '................',

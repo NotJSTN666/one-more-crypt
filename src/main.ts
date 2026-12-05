@@ -41,7 +41,7 @@ import { showWardrobe } from './wardrobe';
 import { IMPACT, animateReveal, playFusion, tintOf } from './fusefx';
 import { howToHtml, startHowTo } from './howto';
 import { RELIC_COACH, TUTORIAL } from './tutorial';
-import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, discordHtml, followXHtml, kofiHtml, playTime, shareText, siteUrl } from './share';
+import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, discordHtml, followXHtml, kofiHtml, merchHtml, SHOP_URL, PROMO, playTime, shareText, siteUrl } from './share';
 import { installMode, onInstallChange, promptInstall, setupInstall } from './install';
 import { bountiesHtml, bountyList, progressBounties } from './bounties';
 import { enableReminders, loadReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, timeZone } from './push';
@@ -1391,7 +1391,35 @@ function showSettings(back: () => void, openThemes = false) {
 // The title screen's ❤️ button: a word about donations, then on to Ko-fi if they like.
 document.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest?.('#title-kofi')) showSupport(showTitle);
+  if ((e.target as HTMLElement).closest?.('#title-merch, #foot-merch')) {
+    e.preventDefault();
+    showMerch(showTitle);
+  }
 });
+
+/** The merch shop: what's in it, the launch code while it runs, and a button straight there. */
+function showMerch(back: () => void) {
+  const promo = Date.now() < PROMO.until;
+  showOverlay('merch', `
+    <h2>${pxi('shirt')} Merch</h2>
+    <p class="sub">Official One More Crypt gear, embroidered and made to order.</p>
+    ${promo ? `<div class="merch-promo">
+      <span class="mp-off">${PROMO.off}% off</span>
+      <span class="mp-code">Code <b class="no-tr">${PROMO.code}</b></span>
+      <small>For the first ${PROMO.uses} orders. The button below puts the code in for you.</small>
+    </div>` : ''}
+    <ul class="merch-list">
+      <li>${pxi('shirt')} Embroidered tee</li>
+      <li>${pxi('cloak')} Embroidered hoodie</li>
+      <li>${pxi('tophat')} Skull dad hat</li>
+      <li>${pxi('snowflake')} Embroidered beanie</li>
+      <li>${pxi('skull')} Pixel skull sticker</li>
+    </ul>
+    <button class="btn primary" id="merch-go">${pxi('shirt')} ${promo ? `Shop with ${PROMO.off}% off` : 'Visit the shop'}</button>
+    <button class="btn" id="back">Back</button>`);
+  on('#merch-go', () => window.open(promo ? PROMO.url : SHOP_URL, '_blank', 'noopener'));
+  on('#back', back);
+}
 
 function showSupport(back: () => void) {
   // What a supporter gets, shown on their own hero and name: the rainbow aura and the title.
@@ -2357,10 +2385,11 @@ function showTitle() {
         ${ONLINE ? titleTile('invite', pxi('friends'), 'Bring a friend', meta.invite.friends ? `${meta.invite.friends} brought` : `You both get ${INVITE_SOULS} Souls`) : ''}
         ${titleTile('feedback', pxi('chat'), 'Feedback', 'Bugs & ideas')}
         ${titleTile('help', pxi('help'), 'How to play', 'The basics')}
+        ${PORTAL ? '' : titleTile('merch', pxi('shirt'), 'Merch', 'Embroidered tees, hoodies & hats', 'merch-tile')}
       </div>
       </div>
     </details>
-    <div class="foot-links">${followXHtml}${discordHtml}${kofiHtml}${PORTAL ? '' : `<a class="follow-x" href="./guide/" target="_blank" rel="noopener">${pxi('book')} Guide</a>`}<a class="follow-x privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener">${pxi('lock')} Privacy</a></div>
+    <div class="foot-links">${followXHtml}${discordHtml}${kofiHtml}${merchHtml}${PORTAL ? '' : `<a class="follow-x" href="./guide/" target="_blank" rel="noopener">${pxi('book')} Guide</a>`}<a class="follow-x privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener">${pxi('lock')} Privacy</a></div>
     ${PORTAL ? '' : `<div class="listing-badges">${document.getElementById('listing-badges')?.innerHTML ?? ''}</div>`}
     ${testerOffer(PORTAL) ? '<button type="button" class="follow-x testers-link" id="title-testers">' + pxi('phone') + ' Android testers needed</button>' : ''}
   `);
@@ -2452,6 +2481,7 @@ function showTitle() {
   on('#help', () => showHelp(showTitle));
   on('#wardrobe', () => showWardrobe(showTitle));
   on('#feedback', () => showFeedback(showTitle));
+  on('#merch', () => showMerch(showTitle));
   on('#install', () => {
     if (installMode() === 'ios') return showInstallHelp(showTitle);
     void promptInstall().then((ok) => {
@@ -2744,6 +2774,7 @@ function accountChip(lead = ''): string {
     + (ONLINE ? `<button class="account-chip mute-chip" id="title-board" aria-label="Leaderboards">${pxi('trophy')}</button>` : '')
     + `<button class="account-chip mute-chip" id="title-settings" aria-label="Settings">${pxi('gear')}</button>`
     + (PORTAL ? '' : `<button class="account-chip mute-chip kofi-chip ${calmMotion() ? 'still' : ''}" id="title-kofi" aria-label="Support One More Crypt"><span class="kofi-heart" aria-hidden="true">${pxi('heart')}</span></button>`)
+    + (PORTAL ? '' : `<button class="account-chip mute-chip merch-chip" id="title-merch" aria-label="Merch shop">${pxi('shirt')}</button>`)
     // Install, up top beside the sound, wherever the browser can add the game to the home screen.
     + (installMode() ? `<button class="account-chip install-chip" id="install" aria-label="Install the app">📲 Install</button>` : '');
   const name = playerName();
