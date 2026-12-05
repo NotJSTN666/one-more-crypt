@@ -1086,7 +1086,7 @@ as $$
   insert into public.merch_taps (device, source, opened, went)
   select p_device, p_from, p_event = 'open', p_event = 'go'
   where p_event in ('open', 'go')
-    and p_from in ('chip', 'tile', 'footer', 'tiktok', 'discord', 'x', 'youtube', 'instagram', 'reddit', 'bio', 'other')
+    and p_from in ('chip', 'tile', 'footer', 'tiktok', 'discord', 'x', 'youtube', 'instagram', 'reddit', 'kofi', 'bio', 'other')
     and length(coalesce(p_device, '')) between 8 and 64
   on conflict (device, day, source) do update set
     last_seen = now(),

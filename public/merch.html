@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://onemorecrypt.com/og.png?v=5">
 <meta name="twitter:card" content="summary_large_image">
 <!-- The link to put in posts and bios: onemorecrypt.com/merch?ref=tiktok (or discord, x, youtube,
-     instagram, reddit, bio). It counts the click for the Crypt Census (note_merch in
+     instagram, reddit, kofi, bio). It counts the click for the Crypt Census (note_merch in
      supabase/schema.sql, no personal data), then goes straight on to the shop, with the launch code
      while it runs (keep in step with PROMO in src/share.ts). Link previews don't run the script, so
      they aren't counted. -->
@@ -35,7 +35,7 @@
     var SHOP_URL = 'https://shop.onemorecrypt.com/';
     var dest = Date.now() < PROMO_UNTIL ? PROMO_URL : SHOP_URL;
     document.getElementById('go').href = dest;
-    var REFS = ['tiktok', 'discord', 'x', 'youtube', 'instagram', 'reddit', 'bio'];
+    var REFS = ['tiktok', 'discord', 'x', 'youtube', 'instagram', 'reddit', 'kofi', 'bio'];
     var ref = '';
     try { ref = (new URLSearchParams(location.search).get('ref') || '').toLowerCase(); } catch (e) {}
     if (REFS.indexOf(ref) < 0) ref = 'other';
