@@ -42,6 +42,7 @@ function bodyGlow(ctx: Ctx, cx: number, cy: number, r: number, color: string, st
  */
 export function drawAura(ctx: Ctx, id: string | undefined, cx: number, feet: number, w: number, t: number, layer: 'back' | 'front', head = '') {
   if (FLOATING_HEADS.has(head)) floatingHalo(ctx, cx, feet, w, t, layer);
+  if (head === 'skullhalo') skullOrbit(ctx, cx, feet, w, t, layer);
   const a = id ? AURA_BY_ID[id] : undefined;
   if (!a) return;
   const k = Math.max(1, Math.round(w / 12));
@@ -556,6 +557,33 @@ function floatingHalo(ctx: Ctx, cx: number, feet: number, w: number, t: number, 
     ctx.globalAlpha = Math.sin(ang) < 0 ? 0.8 : 1;
     ctx.fillStyle = near ? '#ffffff' : Math.sin(ang) < 0 ? '#e8b84a' : '#fff2c0';
     ctx.fillRect(Math.round(cx + Math.cos(ang) * rx - k / 2), Math.round(hy + Math.sin(ang) * ry - k / 2), k, k);
+  }
+  ctx.restore();
+}
+
+/**
+ * The Halo of Skulls: three little skulls circling the head. The ones passing behind are drawn on
+ * the back layer and dimmed, the ones in front over the hero. Shared by the board, the Wardrobe and
+ * every other place the hero is shown, so it looks the same everywhere.
+ */
+function skullOrbit(ctx: Ctx, cx: number, feet: number, w: number, t: number, layer: 'back' | 'front') {
+  const k = w / 12;
+  const top = feet - w;
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const a = t * 2.2 + (i * Math.PI * 2) / 3;
+    const behind = Math.sin(a) < 0;
+    if (behind !== (layer === 'back')) continue;
+    const sx = Math.round(cx - k + Math.cos(a) * 8 * k);
+    const sy = Math.round(top + k + Math.sin(a) * 2.5 * k);
+    const u = Math.max(1, Math.round(k));
+    ctx.globalAlpha = behind ? 0.55 : 1;
+    ctx.fillStyle = '#e8dcc4';
+    ctx.fillRect(sx, sy, 3 * u, 2 * u);
+    ctx.fillRect(sx + u, sy + 2 * u, u, u);
+    ctx.fillStyle = '#d23a46';
+    ctx.fillRect(sx, sy + u, u, u);
+    ctx.fillRect(sx + 2 * u, sy + u, u, u);
   }
   ctx.restore();
 }

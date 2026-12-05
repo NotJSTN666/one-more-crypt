@@ -717,10 +717,22 @@ function updateWatch() {
 const better = (a: Result, b: Result) => (a.floor !== b.floor ? a.floor > b.floor : a.kills > b.kills);
 const level = (a: Result, b: Result) => a.floor === b.floor && a.kills === b.kills;
 
+/**
+ * Where a ghost will stand when the clock runs out. Its run is a recording, so it can be played
+ * ahead: "See the result now" judges it on its whole race, not on the floor it had reached so far.
+ */
+function ghostEnd(r: Race, v: Rival): Result {
+  const reach = Math.min(v.log.length, Math.floor(RACE_MS / v.ghostEvery!));
+  const g = new Game('endless', r.seed, 0, Game.parseLog(r.head).config);
+  for (let i = 0; i < reach && !fell(g); i++) g.applyInput(v.log[i]);
+  return { floor: g.floor, kills: g.kills, dead: fell(g) };
+}
+
 function finish() {
   const r = race;
   if (!r || !host || !r.mine || r.phase === 'over') return;
   r.phase = 'over';
+  for (const v of r.rivals) if (v.ghostEvery && !v.done) v.done = ghostEnd(r, v);
   const mine = r.mine;
   const rows = [{ name: 'You', res: mine, me: true }, ...r.rivals.map((v) => ({ name: v.name, res: standing(v), me: false }))].sort((a, b) => (better(a.res, b.res) ? -1 : better(b.res, a.res) ? 1 : 0));
   // My place: one more than the number who did better. Sharing first place is a draw.

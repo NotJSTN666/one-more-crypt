@@ -4,12 +4,12 @@ import { relicIcon } from './relic-icons';
 
 import { sfx } from './audio';
 import { ACHIEVEMENTS, COMBOS, HEROES, HERO_BY_ID, type AchievementDef, type ComboDef, type HeroId } from './content';
-import { heroPortrait } from './hero';
+import { heroPortrait, heroSprite } from './hero';
 import { PYRE_GOAL, PYRE_SHARE, RELIC_COSTS, type UnlockNote, buyHero, buyItem, buyPet, claimPyreHound, giftables, notePyre, pyreEvent, pyreGiven, spendSouls, lookUnlocked, openSeasons, outfitFor, buyRelic, heroUnlocked, meta, relicDiscovered, saveMeta, setHeat } from './meta';
 import { HEATS, HEAT_MAX, HEAT_NEXT_FLOOR, HEAT_SOULS } from './game';
 import { AURAS, DECOR, DUNCE_AT, HEADS, LEGENDARY, LOOKS, MASTERY_SOULS, SEASONS, SHAME, isMarket, masteryRank, marketPiece, seasonOf, shopPrice, type AuraDef } from './progression';
 import { dailyNumber } from './daily';
-import { auraClass } from './aura';
+import { auraClass, drawAura } from './aura';
 import { ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, RELICS, RELIC_BY_ID, UNLOCKABLE_RELICS, type RelicId } from './relics';
 import { $, esc, on, overlay, screen, showOverlay, toast } from './ui';
 import { showWardrobe } from './wardrobe';
@@ -170,7 +170,7 @@ export function showOssuary(back: () => void, tab: OssuaryTab = 'unlocks') {
       const head = part === 'head' ? id : fit.head;
       const legendary = LEGENDARY.includes(id);
       return `<div class="shop-item ${owned ? 'owned' : ''} ${legendary ? 'legendary' : ''}">
-        <img src="${heroPortrait(hero, {}, [], 4, look, head)}" alt="" width="40" height="40" />
+        ${head === 'skullhalo' ? `<img src="${skullPortrait(hero, look)}" alt="" width="60" height="60" style="margin:-10px" />` : `<img src="${heroPortrait(hero, {}, [], 4, look, head)}" alt="" width="40" height="40" />`}
         <span class="shop-info"><span class="name">${esc(name)}${legendary ? ' <em class="legend-tag">Legendary</em>' : ''}</span><span class="desc">${part === 'look' ? 'Cloak' : 'Headwear'} for any hero${legendary ? (part === 'look' ? ', trailing embers in the crypt' : ', with skulls that circle you in the crypt') : ''}.</span></span>
         ${owned ? '<span class="owned-tag">Owned</span>' : buy(`data-item="${id}" data-cost="${cost}"`, cost)}
       </div>`;
@@ -575,4 +575,22 @@ function next() {
   void el.offsetWidth; // restart the animation
   el.classList.add('show');
   window.setTimeout(next, 2600);
+}
+
+/**
+ * The Halo of Skulls' shop card shows its skulls too, caught mid-circle, as it's worn in the crypt.
+ * The picture is half again as wide as a portrait so the skulls fit; the hero stays the same size.
+ */
+function skullPortrait(hero: HeroId, look: string): string {
+  const S = 4;
+  const c = document.createElement('canvas');
+  c.width = c.height = 18 * S;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  // (t = 0.238: a skull either side of the face and one passing behind, above the head)
+  const t = 0.238;
+  drawAura(ctx, undefined, 9 * S, 15 * S, 12 * S, t, 'back', 'skullhalo');
+  ctx.drawImage(heroSprite(hero, {}, [], look, 'skullhalo').normal, 3 * S, 3 * S, 12 * S, 12 * S);
+  drawAura(ctx, undefined, 9 * S, 15 * S, 12 * S, t, 'front', 'skullhalo');
+  return c.toDataURL();
 }
