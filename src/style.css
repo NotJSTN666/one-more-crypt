@@ -7799,6 +7799,56 @@ html.calm .delve-pop { animation: none; }
 .tile.merch-tile { grid-column: 1 / -1; min-height: 0; flex-direction: row; gap: 10px; padding-block: 10px; }
 .tile.merch-tile small { margin-left: auto; }
 
+/* The Merch chip at the top of the title: a gold glow that swells and fades, and now and then a
+   shine sweeping across, so it's noticed. Calm motion keeps a steady glow and no movement. */
+.account-chip.merch-chip {
+  position: relative;
+  border-color: #b8892e;
+  color: var(--gold);
+  animation: merch-glow 2.6s ease-in-out infinite;
+}
+
+.account-chip.merch-chip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 242, 192, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: merch-shine 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.account-chip.merch-chip:hover,
+.account-chip.merch-chip:focus-visible {
+  border-color: #ffd23f;
+}
+
+@keyframes merch-glow {
+  0%, 100% { box-shadow: 0 0 3px 0 rgba(242, 193, 78, 0.25); }
+  50% { box-shadow: 0 0 16px 3px rgba(242, 193, 78, 0.7), inset 0 0 6px rgba(242, 193, 78, 0.3); }
+}
+
+/* One sweep, then a long rest. */
+@keyframes merch-shine {
+  0%, 70% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); }
+}
+
+html.calm .account-chip.merch-chip,
+html.calm .account-chip.merch-chip::after {
+  animation: none;
+}
+
+html.calm .account-chip.merch-chip {
+  box-shadow: 0 0 8px 1px rgba(242, 193, 78, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-chip.merch-chip,
+  .account-chip.merch-chip::after { animation: none; }
+  .account-chip.merch-chip { box-shadow: 0 0 8px 1px rgba(242, 193, 78, 0.45); }
+}
+
 /* The Merch chip gives way on the narrowest phones, so a signed-in player's top row (with chat
    and the streak candle) stays on one line; Merch is still in More and the footer there. */
 @media (max-width: 380px) {
