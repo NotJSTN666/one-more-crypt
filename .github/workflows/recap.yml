@@ -6,6 +6,8 @@ name: Daily recap film
 
 on:
   schedule:
+    # GitHub often skips these on a quiet repo, so a scheduled task also starts this workflow by hand
+    # at 00:22 Central every night, with if_missing=true; whichever comes second finds the film up.
     # 00:10 Central: 06:10 UTC in winter (CST), 05:10 UTC in summer (CDT). Both fire; the check
     # below lets through the one that lands after midnight Central (it may run late). GitHub can
     # drop a scheduled run altogether, so three more follow; each skips the filming once the
@@ -20,6 +22,10 @@ on:
       daily:
         description: 'Daily number to film (empty: yesterday)'
         required: false
+      if_missing:
+        description: 'Skip when that Daily''s film is already up (the nightly start sends this)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: read
@@ -72,7 +78,7 @@ jobs:
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
           # a later scheduled run, once this Daily's film is already up: nothing left to do
           live=$(curl -s https://onemorecrypt.com/recap/latest.json | node -e "let s='';process.stdin.on('data',(d)=>(s+=d)).on('end',()=>{try{console.log(JSON.parse(s).daily??0)}catch{console.log(0)}})")
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$live" = "$(basename "$dir")" ]; then
+          if { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.if_missing }}" = "true" ]; } && [ "$live" = "$(basename "$dir")" ]; then
             echo "Daily #$live's film is already up."
             runs=0
           fi
