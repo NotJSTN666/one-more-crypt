@@ -29,6 +29,7 @@ export const NEWS: NewsDay[] = [
       "☠️ Endless: linger on a floor far longer than any fight needs (60 turns, 80 on a boss floor) and Death comes for you early, with a warning 10 turns out. The Leech Ring now only heals while foes remain, so pacing a cleared floor no longer refills your health.",
       "👕 One More Crypt merch is here: embroidered tees, hoodies, hats and beanies, and a pixel skull sticker. Every order helps keep the crypt open, free and with no ads. Tap the 👕 at the top of the title, or visit shop.onemorecrypt.com.",
       "💥 Two new feats for the giant numbers late in Endless: Cataclysm for 1,000 damage in one hit (500 Souls) and World Ender for 2,000 (1,000 Souls). Each is a title to wear too.",
+      "👻 Race the ghost you want: every Endless run you finish signed in now has a race code, shown under More from this run with a Copy button. Type a code into ⚔️ Crypt Race to race that exact run. If you've set a rival, Crypt Race has a button to race their deepest run, and every player's Crypt Hall (open one from a leaderboard) has a Race their ghost button.",
     ],
     fixes: [
       '🔊 On iPhone, the "Tap anywhere for music" note now goes away after your first tap, so it no longer sits over the move arrows, and the music starts more reliably.',

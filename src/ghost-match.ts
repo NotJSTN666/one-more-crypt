@@ -18,3 +18,17 @@ export function ghostOrder<T extends { floor: number }>(all: T[], best: number, 
     .sort((a, b) => (a.near === b.near ? (a.near ? a.d - b.d || a.r - b.r : a.r - b.r) : a.near ? -1 : 1))
     .map((k) => k.g);
 }
+
+/**
+ * A race code: an Endless run's seed in letters and digits (seeds are random per run, so it picks
+ * out that one run). Shown after an Endless run; typed in the race menu to race that run's ghost.
+ */
+export const raceCode = (seed: number) => (seed >>> 0).toString(36).toUpperCase();
+
+/** The seed a typed race code stands for, or null if it can't be one (spaces, dashes and case don't matter). */
+export function codeSeed(code: string): number | null {
+  const s = code.trim().toLowerCase().replace(/[^0-9a-z]/g, '');
+  if (!s || s.length > 7) return null;
+  const n = parseInt(s, 36);
+  return Number.isFinite(n) && n <= 0xffffffff ? n : null;
+}

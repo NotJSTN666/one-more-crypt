@@ -17,8 +17,8 @@
 
 import { HERO_BY_ID } from './content';
 import { Game } from './game';
-import { ghostOrder } from './ghost-match';
-import { ONLINE, raceGhosts, raceLink, type RaceLink } from './online';
+import { codeSeed, ghostOrder } from './ghost-match';
+import { ONLINE, ghostBySeed, ghostsOf, raceGhosts, raceLink, type RaceGhost, type RaceLink } from './online';
 import { Renderer } from './render';
 import { copyText, siteUrl } from './share';
 import { esc, hideOverlay, on, overlay, showOverlay, toast } from './ui';
@@ -49,6 +49,8 @@ export interface RaceHost {
   prizes(): { laurels: number; list: { emoji: string; name: string; what: string; at: number; owned: boolean }[] };
   showTitle(): void;
   backToMenu(): void;
+  /** The player picked as this player's rival ('' for none), whose ghost the menu offers. */
+  rival(): string;
   /** This player's deepest Endless floor (0 if none), to pick a ghost near their level. */
   bestEndless(): number;
 }
@@ -160,6 +162,12 @@ export function showRaceMenu() {
     <p class="sub">Up to four players, the same crypt, the same random hero, at the same time. You see each other play. Deepest floor in five minutes wins.</p>
     <button class="btn primary" id="race-join-open">⚔️ Join a race<small>Jump in with whoever is waiting. It starts when everyone is ready, or when four are in.</small></button>
     <button class="btn" id="race-ghost">👻 Race a ghost<small>A real player's run, played back beside you. Always ready.</small></button>
+    ${host.rival() ? `<button class="btn" id="race-rival">🎯 Race ${esc(host.rival())}'s ghost<small>Your rival's deepest Endless run, played back beside you</small></button>` : ''}
+    <form class="race-join" id="race-ghost-code">
+      <input id="race-ghost-input" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RACE CODE" aria-label="Race code" />
+      <button class="btn" type="submit">👻 Race it</button>
+    </form>
+    <p class="fine race-code-hint">Every Endless run gets a race code (under More from this run, after it ends). Type one here to race that run's ghost.</p>
     <details class="race-private">
       <summary>Race a friend privately</summary>
       <button class="btn" id="race-open">🚪 Open a private room<small>Get a link and send it to a friend</small></button>
@@ -176,6 +184,14 @@ export function showRaceMenu() {
   on('#race-join-open', () => void joinLobby());
   on('#race-open', () => void openRoom());
   on('#race-ghost', () => void startGhostRace());
+  on('#race-rival', () => void raceGhostOf(host!.rival()));
+  overlay.querySelector<HTMLFormElement>('#race-ghost-code')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const typed = overlay.querySelector<HTMLInputElement>('#race-ghost-input')?.value ?? '';
+    const seed = codeSeed(typed);
+    if (seed === null) toast('Type the race code from the end of an Endless run.');
+    else void startGhostRace({ seed });
+  });
   overlay.querySelector<HTMLFormElement>('#race-join')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const code = (overlay.querySelector<HTMLInputElement>('#race-code')?.value ?? '').trim().toUpperCase();
@@ -408,18 +424,30 @@ export async function joinRoom(code: string) {
 // ---------- a ghost ----------
 
 /** Race a recorded run by a real player. */
-async function startGhostRace() {
+/** Race the ghost of one player's deepest Endless run (a rival's, or from their Hall). */
+export function raceGhostOf(name: string) {
+  return startGhostRace({ name });
+}
+
+/**
+ * Race a ghost: by default one near the player's level; or a particular run, by its race code
+ * (`seed`); or a particular player's deepest run (`name`).
+ */
+async function startGhostRace(want: { seed?: number; name?: string } = {}) {
   if (!host) return;
   leaveRace();
   const r = (race = blank('', 'ghost', 'ghost'));
   showOverlay('race', '<h2>👻 Race a ghost</h2><p class="race-wait"><i></i>Waking a ghost…</p><button class="btn" id="back">Back</button>');
   on('#back', showRaceMenu);
-  const all = await raceGhosts();
+  let all: RaceGhost[];
+  if (want.seed !== undefined) all = await ghostBySeed(want.seed).then((g) => (g ? [g] : []));
+  else if (want.name) all = await ghostsOf(want.name);
+  // Nearest the player's own level first (a touch past their best Endless floor), so it's a close race.
+  else all = ghostOrder(await raceGhosts(), host.bestEndless());
   if (race !== r) return;
   // Only a run this version of the game replays to the floor it was recorded at will do.
-  let pick: (typeof all)[number] | null = null;
-  // Nearest the player's own level first (a touch past their best Endless floor), so it's a close race.
-  for (const g of ghostOrder(all, host.bestEndless()).slice(0, 12)) {
+  let pick: RaceGhost | null = null;
+  for (const g of all.slice(0, 12)) {
     try {
       if (Game.replay('endless', g.seed, 0, g.log).floor === g.floor) {
         pick = g;
@@ -430,7 +458,13 @@ async function startGhostRace() {
     }
   }
   if (!pick) {
-    showOverlay('race', '<h2>👻 Race a ghost</h2><p class="sub">No ghost answered. Try again in a moment, or join the open race.</p><button class="btn primary" id="back">Back</button>');
+    const why =
+      want.seed !== undefined
+        ? (all.length ? 'That run was played on an older version of the crypt, so its ghost can\'t walk it any more.' : 'No Endless run has that race code. Check it and try again (the run has to have been saved online).')
+        : want.name
+          ? `${esc(want.name)} has no Endless run that can be raced yet.`
+          : 'No ghost answered. Try again in a moment, or join the open race.';
+    showOverlay('race', `<h2>👻 Race a ghost</h2><p class="sub">${why}</p><button class="btn primary" id="back">Back</button>`);
     on('#back', showRaceMenu);
     return;
   }

@@ -756,6 +756,42 @@ export async function raceGhosts(): Promise<RaceGhost[]> {
   }
 }
 
+const GHOST_COLS = 'user_id, seed, floor, kills, turns, log, seconds';
+const asGhost = (r: Record<string, unknown>, name: string): RaceGhost => ({
+  name, seed: Number(r.seed), log: String(r.log), floor: Number(r.floor) || 1, kills: Number(r.kills) || 0, turns: Number(r.turns) || 0, seconds: Number(r.seconds) || 0,
+});
+const raceable = (r: Record<string, unknown>) => typeof r.log === 'string' && (r.log as string).startsWith('#');
+
+/** The Endless run with this seed (what a race code stands for), with its player's name. Null if there's none. */
+export async function ghostBySeed(seed: number): Promise<RaceGhost | null> {
+  if (!ONLINE || !Number.isFinite(seed)) return null;
+  try {
+    const sb = await client();
+    const { data } = await sb.from('runs').select(GHOST_COLS).eq('mode', 'endless').eq('seed', seed).order('floor', { ascending: false }).limit(1);
+    const row = (data ?? [])[0] as Record<string, unknown> | undefined;
+    if (!row || !raceable(row)) return null;
+    const res = await sb.from('profiles').select('name').eq('id', String(row.user_id)).limit(1);
+    return asGhost(row, ((res.data ?? [])[0] as { name?: string } | undefined)?.name || 'A fallen hero');
+  } catch {
+    return null;
+  }
+}
+
+/** A player's Endless runs that can be raced, deepest first (their rival or Hall's "Race their ghost"). */
+export async function ghostsOf(name: string): Promise<RaceGhost[]> {
+  if (!ONLINE || !name) return [];
+  try {
+    const sb = await client();
+    const who = await sb.from('profiles').select('id, name').eq('name', name).limit(1);
+    const p = (who.data ?? [])[0] as { id: string; name: string } | undefined;
+    if (!p) return [];
+    const { data } = await sb.from('runs').select(GHOST_COLS).eq('user_id', p.id).eq('mode', 'endless').gte('floor', 2).gt('seconds', 30).order('floor', { ascending: false }).limit(15);
+    return ((data ?? []) as Record<string, unknown>[]).filter(raceable).map((r) => asGhost(r, p.name));
+  } catch {
+    return [];
+  }
+}
+
 // ---------- the Soul Pyre ----------
 
 export interface PyreState {

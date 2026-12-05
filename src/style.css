@@ -7865,3 +7865,10 @@ html.calm .account-chip.merch-chip {
 .merch-list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; max-width: 360px; margin: 10px auto 14px; padding: 0; text-align: left; font-family: var(--read); font-size: 14px; color: var(--text); }
 .merch-list li { display: flex; align-items: center; gap: 6px; }
 .merch-list .pxi { width: 20px; height: 20px; flex: none; }
+
+/* A run's race code, under More from this run, and the box to type one in the race menu. */
+.race-code-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: 10px 0; font-size: 14px; }
+.race-code-line b { font-family: var(--pixel, monospace); letter-spacing: 0.15em; color: var(--gold, #f2c14e); font-size: 16px; }
+.race-code-line .btn { width: auto; margin: 0; padding: 4px 12px; font-size: 12px; }
+.race-code-line small { flex-basis: 100%; text-align: center; color: var(--dim, #a89cb8); }
+.race-code-hint { margin-top: -4px; }

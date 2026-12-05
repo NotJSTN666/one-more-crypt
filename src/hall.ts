@@ -18,6 +18,7 @@ import { equipTitle, meta, setAllHallShown, setHallShown, setRival, titleUnlocke
 import { showWardrobe } from './wardrobe';
 import { namePickerHtml, namePreviewHtml, wireNamePicker } from './name-picker';
 import { ONLINE, loadHall } from './online';
+import { raceGhostOf } from './race';
 import {
   AURA_BY_ID, FEAT_DECOR, FEAT_DECOR_BY_ID, RAID_DECOR, RAID_DECOR_BY_ID, BESTIARY_KINDS, BESTIARY_TITLES, DECOR_BY_ID, TITLE_FX, titleFxClass, HEAD_BY_ID, LOOK_BY_ID, TITLES, TITLE_BY_ID, TITLE_TIER, bestiaryTiers, rankFor, rankProgress,
   type BestRun, type BestRuns, type TitleFx,
@@ -1811,6 +1812,7 @@ export function showPublicHall(name: string, back: () => void, tab: 'trophies' |
     <div class="tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
     ${tab === 'bestiary' ? bestiaryBody(d) : trophiesBody(d)}
     ${isleVisitor && (d.isle.placed.length || d.isle.land) ? `<button class="btn" id="hall-isle">🏝️ Visit ${esc(d.name)}'s Isle</button>` : ''}
+    ${ONLINE && !PORTAL ? `<button class="btn" id="hall-ghost">👻 Race ${esc(d.name)}'s ghost<small>Their deepest Endless run, played back beside you</small></button>` : ''}
     <button class="btn" id="hall-rival">${meta.rival === d.name ? `🎯 ${esc(d.name)} is your rival<small>Tap to stop comparing</small>` : `🎯 Make ${esc(d.name)} your rival<small>See how you compare on the title screen</small>`}</button>
     <button class="btn" id="hall-image">🖼️ Save image</button>
     <button class="btn primary" id="back">Back</button>`);
@@ -1820,6 +1822,7 @@ export function showPublicHall(name: string, back: () => void, tab: 'trophies' |
   overlay.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
     b.addEventListener('click', () => showPublicHall(d.name, back, b.dataset.tab as typeof tab, d)),
   );
+  on('#hall-ghost', () => void raceGhostOf(d.name));
   on('#hall-rival', () => {
     setRival(meta.rival === d.name ? '' : d.name);
     toast(meta.rival ? `🎯 ${d.name} is your rival` : 'Rival dropped');

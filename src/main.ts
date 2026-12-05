@@ -1,4 +1,5 @@
 import './style.css';
+import { raceCode as runRaceCode } from './ghost-match';
 import { relicIcon, boonIcon, iconCanvas, iconsFromEmoji } from './relic-icons';
 import { startEmojiIcons } from './emoji-icons';
 import { installPixelIcons, pxi } from './pixel-icons';
@@ -3451,6 +3452,8 @@ function showDeath(r: RunResult, best: boolean) {
     ? [...lastReward.achievements.map((f) => `🏅 ${esc(f.name)}`), ...lastReward.unlocks.map((u) => `${u.icon} ${esc(u.title)}`)]
     : [];
   const seven = welcomeTrackHtml();
+  // An Endless run saved online can be raced by its code (its seed).
+  const raceable = ONLINE && !PORTAL && !ch && game.mode === 'endless' && signedIn() && r.floor >= 2;
   // The page, top to bottom: how it went, what it earned, the one thing to do next, then the
   // doors out. Everything else about the run folds away under "More from this run".
   showOverlay('death', `
@@ -3498,6 +3501,7 @@ function showDeath(r: RunResult, best: boolean) {
       ${r.relics ? `<div class="strip relic-strip" style="font-size:18px">${game.relicLog.length ? [...new Set(game.relicLog)].map((id) => relicIcon(id, RELIC_BY_ID[id].emoji)).join('') : iconsFromEmoji(r.relics)}</div>` : ''}
       ${r.combos ? `<p class="combo-line">${esc(r.combos)}</p>` : ''}
       ${boonLine()}
+      ${raceable ? `<p class="race-code-line">👻 Race code <b class="no-tr">${runRaceCode(game.seed)}</b><button class="btn mini" id="copy-race-code">Copy</button><small>Anyone can race this run's ghost: ⚔️ Race, then type the code.</small></p>` : ''}
       ${lastReward ? `<div class="souls-earned"><b>+${lastReward.souls} Souls</b><span>${lastReward.lines.map(([k, v]) => `${esc(k)} +${v}`).join(' · ')}</span></div>` : ''}
       ${earned.length > 3 ? `<p class="earned-feats">${earned.map((e) => `<span>${e}</span>`).join('')}</p>` : ''}
       ${lastWelcome ? '' : seven}
@@ -3549,6 +3553,7 @@ function showDeath(r: RunResult, best: boolean) {
     const hero = HERO_BY_ID[game.hero].name.toUpperCase();
     void shareDepth(r, daily ? `DAILY #${game.dailyNo} · THE ${hero}` : `ENDLESS · THE ${hero}`, depth(), daily ? lastBeat : null);
   });
+  on('#copy-race-code', async () => toast((await copyText(runRaceCode(game!.seed))) ? 'Race code copied' : 'Copy failed'));
   on('#copy', async () => toast((await copyText(shareText(r, lastLabel, beat()) + (PORTAL ? '' : '\n' + siteUrl()))) ? 'Copied!' : 'Copy failed'));
   // After the Daily, Endless is a new choice (pick a hero); after Endless, Retry is straight back in.
   on('#again', () => (daily ? showHeroSelect(() => startRun('endless'), backHere) : quickRestart()));
@@ -6418,6 +6423,7 @@ setRaceHost({
   },
   backToMenu: () => showTitle(),
   bestEndless: () => save.bestEndless,
+  rival: () => meta.rival ?? '',
 });
 // onemorecrypt.com/?race=CODE joins a friend's race room.
 const raceCode = raceFromLink();
