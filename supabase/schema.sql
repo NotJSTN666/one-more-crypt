@@ -1012,3 +1012,42 @@ from (
 ) b
 join public.profiles p2 on p2.id = b.user_id;
 grant select on public.leaderboard_heat to anon, authenticated;
+
+-- ---------- Heat board by week ----------
+-- Each player's best Heat run in the week starting Monday p_week (Central), highest Heat
+-- first, then deepest. The Heat tab shows this week's; the top 3 of a finished week win prizes.
+create or replace function public.heat_board(p_week date)
+returns table (user_id uuid, name text, heat int, floor int, kills int, turns int, relics text, killed_by text, created_at timestamptz, hero text, seconds int, rank bigint, title text, earned bigint, outfit_look text, outfit_head text, outfit_aura text)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with best as (
+    select distinct on (h.user_id) h.*
+    from (
+      select r.user_id, r.floor, r.kills, r.turns, r.relics, r.killed_by, r.created_at, r.seconds,
+        least(5, (substring(r.log from '^#[0-9]+\|[a-z]+\|[a-z,]*\|[0-9]+\|([0-9]+)\|'))::int) as heat,
+        substring(r.log from '^#[0-9]+\|([a-z]+)\|') as hero
+      from public.runs r
+      where r.mode = 'endless'
+        and r.log ~ '^#(2[2-9]|[3-9][0-9]|[1-9][0-9]{2,})\|'
+        and r.created_at >= (p_week::timestamp at time zone 'America/Chicago')
+        and r.created_at < ((p_week + 7)::timestamp at time zone 'America/Chicago')
+    ) h
+    where h.heat > 0
+    order by h.user_id, h.heat desc, h.floor desc, h.kills desc, h.turns asc
+  )
+  select b.user_id, p.name, b.heat, b.floor, b.kills, b.turns, b.relics, b.killed_by, b.created_at, b.hero, b.seconds,
+    rank() over (order by b.heat desc, b.floor desc, b.kills desc, b.turns asc),
+    left(p.meta->>'title', 40),
+    case when jsonb_typeof(p.meta->'earned') = 'number' then least(greatest((p.meta->>'earned')::numeric, 0), 1000000000)::bigint else 0 end,
+    left(coalesce(p.meta->'outfits'->b.hero->>'look', p.meta->>'look'), 24),
+    left(p.meta->'outfits'->b.hero->>'head', 24),
+    left(p.meta->'outfits'->b.hero->>'aura', 24)
+  from best b
+  join public.profiles p on p.id = b.user_id
+$$;
+grant execute on function public.heat_board(date) to anon, authenticated;
+
+notify pgrst, 'reload schema';

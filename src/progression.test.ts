@@ -137,6 +137,45 @@ describe('daily podium', () => {
   });
 });
 
+describe('top 10% and Heat week prizes', () => {
+  it('pay each top-10% Daily once and crown the tenth with the Gilded Diadem', async () => {
+    const { grantTop, headUnlocked, mergeMeta, titleUnlocked, topsCount } = await import('./meta');
+    const { HEAD_BY_ID, TOP_TENTH } = await import('./progression');
+    meta.tops = {};
+    const souls = meta.souls;
+    expect(titleUnlocked('tops:1')).toBe(false);
+    expect(grantTop(100, 7, TOP_TENTH.souls)).toBe(true);
+    expect(grantTop(100, 7, TOP_TENTH.souls)).toBe(false);
+    expect(meta.souls).toBe(souls + TOP_TENTH.souls);
+    expect(titleUnlocked('tops:1')).toBe(true);
+    // A podium day counts toward the diadem but pays nothing twice.
+    expect(grantTop(101, 2, 0)).toBe(true);
+    expect(meta.souls).toBe(souls + TOP_TENTH.souls);
+    for (let d = 102; d < 109; d++) grantTop(d, 5, TOP_TENTH.souls);
+    expect(topsCount()).toBe(9);
+    expect(headUnlocked(HEAD_BY_ID[TOP_TENTH.head])).toBe(false);
+    mergeMeta({ tops: { 109: 4, 100: 3 } });
+    expect(topsCount()).toBe(10);
+    expect(meta.tops[100]).toBe(3);
+    expect(headUnlocked(HEAD_BY_ID[TOP_TENTH.head])).toBe(true);
+  });
+
+  it('pay a Heat week once, with the Cinder Crown and Heatbearer for first', async () => {
+    const { grantHeatWeekly, headUnlocked, mergeMeta, titleUnlocked } = await import('./meta');
+    const { HEAD_BY_ID, HEAT_WEEKLY } = await import('./progression');
+    meta.heatWeekly = {};
+    const souls = meta.souls;
+    expect(grantHeatWeekly('2026-11-23', 2, HEAT_WEEKLY[1].souls, HEAT_WEEKLY[1].head)).toBe(true);
+    expect(grantHeatWeekly('2026-11-23', 2, HEAT_WEEKLY[1].souls, HEAT_WEEKLY[1].head)).toBe(false);
+    expect(meta.souls).toBe(souls + 300);
+    expect(headUnlocked(HEAD_BY_ID.cindercrown)).toBe(false);
+    expect(titleUnlocked('heatweek:1')).toBe(false);
+    mergeMeta({ heatWeekly: { '2026-11-30': 1 } });
+    expect(headUnlocked(HEAD_BY_ID.cindercrown)).toBe(true);
+    expect(titleUnlocked('heatweek:1')).toBe(true);
+  });
+});
+
 describe('the Ossuary shop', () => {
   it('sells cosmetics and decorations once, for Souls', async () => {
     const { buyItem, headUnlocked, lookUnlocked, mergeMeta } = await import('./meta');

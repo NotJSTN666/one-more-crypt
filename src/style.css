@@ -7754,3 +7754,29 @@ html.calm .delve-pop { animation: none; }
   color: #ffb070;
   font-weight: normal;
 }
+
+/* ---------- what a board's top places win ---------- */
+.prize-strip {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gold) 7%, var(--panel));
+  text-align: left;
+}
+.prize-strip small {
+  display: block;
+  color: var(--gold);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.prize-list {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.prize-list b {
+  color: var(--gold);
+  font-weight: normal;
+}

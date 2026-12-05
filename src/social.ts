@@ -15,6 +15,7 @@ import {
   dailyBelow,
   dailyStanding,
   endlessWeekPlace,
+  heatBoard,
   dailyBoard,
   hordeBoard,
   nightBoard,
@@ -55,11 +56,11 @@ import { paintNames } from './name-style';
 import { namePickerHtml, namePreviewHtml, titlePickerHtml, wireNamePicker } from './name-picker';
 import { showPublicHall, titleName } from './hall';
 import { patronMarkHtml } from './patron';
-import { HEAD_BY_ID, LOOK_BY_ID, PODIUM, WEEKLY, rankFor, titleFxClass } from './progression';
+import { HEAD_BY_ID, HEAT_WEEKLY, LOOK_BY_ID, PODIUM, TOP_TENTH, WEEKLY, rankFor, titleFxClass } from './progression';
 import { HERO_BY_ID, dailyHero, type HeroId } from './content';
 import { auraClass } from './aura';
 import { heroPortrait } from './hero';
-import { BACKFILL_VERSION, backfillHeroes, grantPatron, grantPodium, grantVault, grantWeekly, meta, mergeMeta, noteDeepest, noteStreak, onMetaChange, saveMeta, type Meta } from './meta';
+import { BACKFILL_VERSION, backfillHeroes, grantHeatWeekly, grantPatron, grantPodium, grantTop, grantVault, grantWeekly, meta, mergeMeta, noteDeepest, noteStreak, onMetaChange, saveMeta, type Meta } from './meta';
 import { currentStreak, streakStats, writeSave, type Save } from './storage';
 import { esc, field, formStatus, on, onSubmit, overlay, screen, showOverlay, toast } from './ui';
 
@@ -326,6 +327,8 @@ export interface PodiumFinish {
   dailyNo: number;
   place: number;
   total: number;
+  /** In the top 10%, but not on the podium. */
+  tenth?: boolean;
 }
 
 let podiumCheck: Promise<PodiumFinish[]> | null = null;
@@ -343,11 +346,14 @@ export function claimPodiums(): Promise<PodiumFinish[]> {
     const won: PodiumFinish[] = [];
     try {
       for (let d = Math.max(meta.podiumChecked + 1, last - 6, 1); d <= last; d++) {
-        if (meta.podiums[d]) continue;
+        if (meta.podiums[d] || meta.tops[d]) continue;
         const b = await dailyBoard(d, acc.id, 1);
         const place = b.me?.rank ?? 0;
         const prize = PODIUM.find((p) => p.place === place);
         if (prize && grantPodium(d, place, prize.souls, prize.head)) won.push({ dailyNo: d, place, total: b.total });
+        // The top tenth (of a big enough crowd) counts too; the podium's prize already paid for its own.
+        const tenth = place > 0 && b.total >= TOP_TENTH.min && place <= Math.ceil(b.total * TOP_TENTH.share);
+        if (tenth && grantTop(d, place, prize ? 0 : TOP_TENTH.souls) && !prize) won.push({ dailyNo: d, place, total: b.total, tenth: true });
       }
       meta.podiumChecked = Math.max(meta.podiumChecked, last);
       saveMeta();
@@ -390,6 +396,33 @@ export function claimWeekly(): Promise<WeeklyFinish[]> {
     return won;
   })();
   return weeklyCheck;
+}
+
+let heatCheck: Promise<WeeklyFinish[]> | null = null;
+
+/** Top 3 on last week's Heat board (or the week before)? Pay out once. Only asked of players with Heat open. */
+export function claimHeatWeekly(): Promise<WeeklyFinish[]> {
+  const acc = session.account;
+  if (!ONLINE || !acc || meta.heat.open < 1) return Promise.resolve([]);
+  heatCheck ??= (async () => {
+    const won: WeeklyFinish[] = [];
+    try {
+      for (const week of [weekStart(2), weekStart(1)]) {
+        if (week <= meta.heatWeeklyChecked || meta.heatWeekly[week]) continue;
+        const b = await heatBoard(week, acc.id, 1);
+        const place = b.me?.rank ?? 0;
+        const prize = HEAT_WEEKLY.find((p) => p.place === place);
+        if (prize && grantHeatWeekly(week, place, prize.souls, prize.head)) won.push({ week, place, total: b.total });
+      }
+      meta.heatWeeklyChecked = weekStart(1);
+      saveMeta();
+    } catch {
+      // Not set up yet or offline: try again next time.
+    }
+    heatCheck = null;
+    return won;
+  })();
+  return heatCheck;
 }
 
 const reigning = new Map<number, Promise<Set<string>>>();
@@ -1070,6 +1103,28 @@ const PERIODS: [EndlessPeriod, string][] = [
   ['heat', '🔥 Heat'],
 ];
 
+/** What a board's top places win when it closes, shown above it. */
+function prizeStripHtml(tab: Tab, period: EndlessPeriod, today: number): string {
+  const head = (id: string) => (id && HEAD_BY_ID[id] ? HEAD_BY_ID[id].name : '');
+  const places = (list: { medal: string; souls: number; head: string }[]) =>
+    list.map((p) => `<span>${p.medal} ${head(p.head) ? `<b>${esc(head(p.head))}</b> + ` : ''}${p.souls} Souls</span>`).join('');
+  let when = '';
+  let prizes = '';
+  if (tab === 'today') {
+    when = `When Daily #${today} ends`;
+    prizes = `${places(PODIUM)}<span>⭐ Top 10%: ${TOP_TENTH.souls} Souls, the Gilded Delver title, and the <b>${esc(head(TOP_TENTH.head))}</b> after ${TOP_TENTH.heads}</span>`;
+  } else if (tab === 'endless' && period === 'week') {
+    when = "When the week ends (Sunday night, Central)";
+    prizes = places(WEEKLY);
+  } else if (tab === 'endless' && period === 'heat') {
+    when = "When the week ends (Sunday night, Central)";
+    prizes = places(HEAT_WEEKLY);
+  } else {
+    return '';
+  }
+  return `<div class="prize-strip"><small>🏆 ${when}, the top places win:</small><div class="prize-list">${prizes}</div></div>`;
+}
+
 export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BOARD_FIRST, period: EndlessPeriod = 'all') {
   const today = dailyNumber();
   const tabs: [Tab, string][] = [
@@ -1095,7 +1150,8 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
           ).join('')}</div>`
         : ''
     }
-    <p class="fine">${tab === 'horde' ? `Today's Horde #${today}: everyone's best score. ` : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${tab === 'endless' && period === 'heat' ? 'Endless on Heat: everyone\'s best run, highest Heat first, then deepest. ' : tab === 'endless' && period !== 'all' ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.</p>
+    <p class="fine">${tab === 'horde' ? `Today's Horde #${today}: everyone's best score. ` : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${tab === 'endless' && period === 'heat' ? 'This week\'s best Heat runs (since Monday, Central Time): highest Heat first, then deepest. ' : tab === 'endless' && period !== 'all' ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.</p>
+    ${prizeStripHtml(tab, period, today)}
     <div id="board-body" class="board"><p class="sub">Summoning the dead…</p></div>
     ${signedIn() && !unclaimed() ? '' : `<button class="btn" id="join">${unclaimed() ? `Claim your name<small>You're on the boards as ${esc(playerName())}</small>` : 'Claim a name to join'}</button>`}
     <button class="btn primary" id="back">Back</button>`);

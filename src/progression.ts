@@ -143,6 +143,8 @@ export const TITLES: TitleDef[] = [
   })),
   ...SOUL_RANKS.slice(1).map((r) => ({ id: `rank:${r.name}`, name: r.name, how: `Earn ${r.souls.toLocaleString()} Souls in total.` })),
   { id: 'podium:1', name: 'Crypt Champion', how: 'Finish 1st in a Daily Descent.' },
+  { id: 'tops:1', name: 'Gilded Delver', how: 'Finish in the top 10% of a Daily Descent.' },
+  { id: 'heatweek:1', name: 'Heatbearer', how: 'Win a week on the Heat leaderboard.' },
   // The Soul Pyre: Souls given to it, all told.
   { id: 'pyre:1000', name: 'Kindler', how: 'Give 1,000 Souls to the Soul Pyre.' },
   { id: 'pyre:10000', name: 'Pyre-Keeper', how: 'Give 10,000 Souls to the Soul Pyre.' },
@@ -202,6 +204,16 @@ export const WEEKLY = [
   { place: 3, medal: '🥉', name: 'Endless Contender', souls: 150, head: '' },
 ];
 
+/** The Daily's top tenth (once the day is over, with at least TOP_TENTH.min players): Souls each time, a title, then the Gilded Diadem. */
+export const TOP_TENTH = { souls: 60, min: 20, share: 0.1, head: 'gildeddiadem', heads: 10 };
+
+/** Weekly Heat prizes: the top 3 of each week's Heat board (Monday to Sunday, Central). */
+export const HEAT_WEEKLY = [
+  { place: 1, medal: '🔥', name: 'Heat Champion', souls: 600, head: 'cindercrown' },
+  { place: 2, medal: '🥈', name: 'Heat Runner-up', souls: 300, head: '' },
+  { place: 3, medal: '🥉', name: 'Heat Contender', souls: 150, head: '' },
+];
+
 export const TITLE_BY_ID = Object.fromEntries(TITLES.map((t) => [t.id, t])) as Record<string, TitleDef>;
 
 /** The hardest titles shimmer, glow or flow wherever they're shown. */
@@ -247,7 +259,7 @@ export interface LookDef {
   /** Colour of the drifting aura motes, if any. */
   aura: string | null;
   /** What unlocks it: an achievement, a Soul Rank (index) or a Bestiary tier. */
-  unlock: { feat: string } | { rank: number } | { beast: EnemyKind; tier: number } | { costume: string } | { podium: number } | { cost: number; season?: SeasonId; market?: true } | { streak: number } | { weekly: number } | { story: number } | { season: SeasonId } | { shame: number } | { welcome: number } | { raid: number } | { invite: number } | { gift: string } | { midwinter: number };
+  unlock: { feat: string } | { rank: number } | { beast: EnemyKind; tier: number } | { costume: string } | { podium: number } | { cost: number; season?: SeasonId; market?: true } | { streak: number } | { weekly: number } | { tops: number } | { heatWeek: number } | { story: number } | { season: SeasonId } | { shame: number } | { welcome: number } | { raid: number } | { invite: number } | { gift: string } | { midwinter: number };
   how: string;
 }
 
@@ -640,6 +652,8 @@ export const HEADS: HeadDef[] = [
   { id: 'pipmuffs', name: "Pip's Earmuffs", unlock: { story: 51 }, how: 'Bring Pip the rime-salt in Act III of the story.', pixels: [...row(0, 4, 7, '#5d667a'), [3, 1, '#5d667a'], [8, 1, '#5d667a'], [2, 2, '#c0392b'], [2, 3, '#c0392b'], [3, 2, '#e05a4a'], [3, 3, '#c0392b'], [8, 2, '#e05a4a'], [8, 3, '#c0392b'], [9, 2, '#c0392b'], [9, 3, '#c0392b']] },
   { id: 'wardenkeys', name: "The Warden's Keys", unlock: { story: 4 }, how: 'Finish Act I of the story.', pixels: [...row(2, 3, 8, '#8a4a2a'), [3, 1, '#8a4a2a'], [8, 1, '#8a4a2a'], [4, 1, GOLD], [5, 0, GOLD], [6, 0, GOLD], [7, 1, GOLD], [4, 3, GOLD], [7, 3, GOLD]] },
   { id: 'endlesscrown', name: 'Crown of the Endless', unlock: { weekly: 1 }, how: 'Win a week on the Endless leaderboard.', pixels: [[3, 0, '#b07cff'], [5, 0, '#5fe3ff'], [6, 0, '#5fe3ff'], [8, 0, '#b07cff'], ...row(1, 3, 8, '#7b5cff'), ...row(2, 3, 8, '#311854'), [4, 2, '#5fe3ff'], [7, 2, '#5fe3ff']] },
+  { id: 'gildeddiadem', name: 'Gilded Diadem', unlock: { tops: 10 }, how: 'Finish in the top 10% of 10 Daily Descents.', pixels: [[5, 0, '#f2c14e'], [6, 0, '#f2c14e'], [4, 1, '#c99a2e'], [5, 1, '#fff2c0'], [6, 1, '#fff2c0'], [7, 1, '#c99a2e'], ...row(2, 3, 8, '#a8781f'), [5, 2, '#7ee081'], [6, 2, '#5fc46a']] },
+  { id: 'cindercrown', name: 'Cinder Crown', unlock: { heatWeek: 1 }, how: 'Win a week on the Heat leaderboard.', pixels: [[3, 0, '#ff7a2a'], [5, 0, '#ffb347'], [6, 0, '#ffb347'], [8, 0, '#ff7a2a'], ...row(1, 3, 8, '#5a2a1a'), [5, 1, '#ff9a3a'], [6, 1, '#ff9a3a'], ...row(2, 3, 8, '#2a1410'), [4, 2, '#ff5a1a'], [7, 2, '#ff5a1a']] },
   { id: 'silvercirclet', name: 'Silver Circlet', unlock: { podium: 2 }, how: 'Finish 2nd in a Daily Descent.', pixels: [...row(2, 3, 8, '#c9d1e0'), [5, 1, '#eef3fb'], [6, 1, '#eef3fb'], [5, 2, '#9fe8ff'], [6, 2, '#7fb4ff']] },
   // Sold in the Ossuary for Souls.
   { id: 'jester', name: 'Jester Cap', ...sold(400), pixels: [...row(2, 3, 8, '#5a1622'), [3, 1, RED], [2, 0, RED], [8, 1, '#2e8b57'], [9, 0, '#2e8b57'], [1, 0, GOLD], [10, 0, GOLD]] },

@@ -15,13 +15,13 @@ import { TRIAL_SOULS, trialProgressText, weekTrial } from './trials';
 import { ACHIEVEMENT_BY_ID, DAILY_TOTALS, ELITES, FEATURES, HERO_BY_ID, HEROES, dailyHero, hordeHero, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
 import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
-import { deepestFloor, podiumCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
+import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
 import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
 import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
-import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
+import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
 import { Renderer } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
@@ -45,7 +45,7 @@ import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, 
 import { installMode, onInstallChange, promptInstall, setupInstall } from './install';
 import { bountiesHtml, bountyList, progressBounties } from './bounties';
 import { enableReminders, loadReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, timeZone } from './push';
-import { onAccountSynced, claimPodiums, claimWeekly, clearBeat, lastBeat, type PodiumFinish, type WeeklyFinish } from './social';
+import { onAccountSynced, claimHeatWeekly, claimPodiums, claimWeekly, clearBeat, lastBeat, type PodiumFinish, type WeeklyFinish } from './social';
 import { paintBoardNames, claimInlineHtml, wireClaimInline, keepNameHtml, wireKeepName, endlessRecord, ensureGuest, initSocial, needsName, unclaimed, playerName, rankLine, recordRun, session, showLeaderboard, onlineCountHtml, showLogin, showProfile, signedIn, syncNow } from './social';
 import { loadSave, recordDaily, streakStats, WARD_EVERY, writeSave, type RunResult } from './storage';
 import { flameView, runStreakFlame } from './streak-flame';
@@ -2473,9 +2473,13 @@ function showTitle() {
   if (signedIn()) {
     // Then a top 3 on last week's Endless board, then thanks for answered summons.
     void claimPodiums().then(async (won) => {
-      if (won.length && screen === 'title') return showPodium(won, showTitle);
+      const podium = won.filter((w) => !w.tenth);
+      if (podium.length && screen === 'title') return showPodium(podium, showTitle);
+      if (won.length && screen === 'title') return showTopTenth(won, showTitle);
       const weekly = await claimWeekly();
       if (weekly.length && screen === 'title') return showWeekly(weekly, showTitle);
+      const heat = await claimHeatWeekly();
+      if (heat.length && screen === 'title') return showWeekly(heat, showTitle, true);
       await claimSummons();
     });
   }
@@ -2570,23 +2574,54 @@ function showPodium(won: PodiumFinish[], back: () => void) {
   on('#back', back);
 }
 
-/** The reward screen for a top 3 finish on a week's Endless board. */
-function showWeekly(won: WeeklyFinish[], back: () => void) {
+/** The reward screen for finishing in the top 10% of a Daily Descent (off the podium). */
+function showTopTenth(won: PodiumFinish[], back: () => void) {
+  const best = [...won].sort((a, b) => a.place / a.total - b.place / b.total)[0];
+  const n = topsCount();
+  const diadem = HEAD_BY_ID[TOP_TENTH.head];
+  const crowned = n >= TOP_TENTH.heads && won.length >= n - TOP_TENTH.heads + 1;
+  const pct = Math.max(1, Math.ceil((best.place / best.total) * 100));
+  sfx.relic();
+  showOverlay('podium', `
+    <div class="podium-medal">⭐</div>
+    <h2 class="podium-title">Top ${pct}%</h2>
+    <p class="sub">Daily #${best.dailyNo} is over. You placed <b>#${best.place}</b> of ${best.total}.</p>
+    ${crowned ? `<img class="hero-portrait" src="${heroPortrait(meta.hero, {}, [], 8, outfitFor(meta.hero).look, TOP_TENTH.head)}" alt="Your hero wearing the ${esc(diadem.name)}" width="96" height="96" />` : ''}
+    <ul class="podium-rewards">
+      <li>💀 <b>+${TOP_TENTH.souls * won.length} Souls</b></li>
+      ${n === won.length ? '<li>📜 <b>Gilded Delver</b>: a new title for your name</li>' : ''}
+      ${crowned ? `<li>🎩 <b>${esc(diadem.name)}</b>: ${TOP_TENTH.heads} top-10% finishes! Exclusive headwear for any hero, in the Wardrobe</li>` : `<li>🎩 ${n} of ${TOP_TENTH.heads} top-10% finishes toward the <b>${esc(diadem.name)}</b></li>`}
+      <li>🥇 Finish in the top 3 for a crown of your own.</li>
+    </ul>
+    ${crowned ? '<button class="btn primary" id="wear">Wear it now</button>' : ''}
+    <button class="btn ${crowned ? '' : 'primary'}" id="back">Continue</button>`);
+  on('#wear', () => {
+    equipOutfit(meta.hero, 'head', TOP_TENTH.head);
+    toast(`Your ${HERO_BY_ID[meta.hero].name} wears the ${diadem.name}`);
+    back();
+  });
+  on('#back', back);
+}
+
+/** The reward screen for a top 3 finish on a week's Endless board (or, with `heat`, the Heat board). */
+function showWeekly(won: WeeklyFinish[], back: () => void, heat = false) {
+  const list = heat ? HEAT_WEEKLY : WEEKLY;
   const best = [...won].sort((a, b) => a.place - b.place)[0];
-  const prize = WEEKLY.find((p) => p.place === best.place)!;
+  const prize = list.find((p) => p.place === best.place)!;
   const head = prize.head ? HEAD_BY_ID[prize.head] : null;
-  const souls = won.reduce((n, w) => n + (WEEKLY.find((p) => p.place === w.place)?.souls ?? 0), 0);
+  const souls = won.reduce((n, w) => n + (list.find((p) => p.place === w.place)?.souls ?? 0), 0);
   const when = new Date(`${best.week}T12:00:00Z`).toLocaleDateString([], { month: 'long', day: 'numeric', timeZone: 'UTC' });
   sfx.relic();
   showOverlay('podium', `
     <div class="podium-medal">${prize.medal}</div>
     <h2 class="podium-title">${esc(prize.name)}</h2>
-    <p class="sub">The Endless week of ${esc(when)} is over. You placed <b>${ORDINAL[best.place]}</b> of ${best.total}.</p>
+    <p class="sub">The ${heat ? 'Heat' : 'Endless'} week of ${esc(when)} is over. You placed <b>${ORDINAL[best.place]}</b> of ${best.total}.</p>
     ${head ? `<img class="hero-portrait" src="${heroPortrait(meta.hero, {}, [], 8, outfitFor(meta.hero).look, prize.head)}" alt="Your hero wearing the ${esc(head.name)}" width="96" height="96" />` : ''}
     <ul class="podium-rewards">
       ${head ? `<li>🎩 <b>${esc(head.name)}</b>: exclusive headwear for any hero, in the Wardrobe</li>` : ''}
+      ${heat && best.place === 1 ? '<li>📜 <b>Heatbearer</b>: a new title for your name</li>' : ''}
       <li>💀 <b>+${souls} Souls</b></li>
-      <li>♾️ A new week has begun. Defend your place.</li>
+      <li>${heat ? '🔥' : '♾️'} A new week has begun. Defend your place.</li>
     </ul>
     ${head ? '<button class="btn primary" id="wear">Wear it now</button>' : ''}
     <button class="btn ${head ? '' : 'primary'}" id="back">Continue</button>`);

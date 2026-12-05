@@ -137,12 +137,28 @@ export interface Meta {
   playedMonths: string[];
   /** Endless Heat: the level chosen (0 for none), the highest opened, and the best floor reached on each (by level). */
   heat: HeatState;
+  /** Daily number -> place, for each Daily Descent finished in the top 10% (podium places too). */
+  tops: Record<string, number>;
+  /** Week (its Monday) -> place (1-3), for each week finished in the top 3 of the Heat board, and the last week checked. */
+  heatWeekly: Record<string, number>;
+  heatWeeklyChecked: string;
 }
 
 export interface HeatState {
   on: number;
   open: number;
   best: number[];
+}
+
+/** A record of places (key -> place from 1 to `max`), with anything else dropped. */
+function cleanPlaces(v: unknown, max: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, p] of Object.entries(v as Record<string, unknown>)) {
+    const n = Math.floor(Number(p));
+    if (k.length <= 12 && n >= 1 && n <= max) out[k] = n;
+  }
+  return out;
 }
 
 function cleanHeat(h: Partial<HeatState> | undefined): HeatState {
@@ -206,7 +222,7 @@ function empty(): Meta {
     podiums: {}, podiumChecked: 0, bought: [], streak: { best: 0, count: 0, last: 0 },
     bounties: { day: 0, ids: [], progress: [], done: [] },
     weekly: {}, weeklyChecked: '',
-    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '' }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [], heat: cleanHeat(undefined),
+    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '' }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [], heat: cleanHeat(undefined), tops: {}, heatWeekly: {}, heatWeeklyChecked: '',
   };
 }
 
@@ -270,6 +286,9 @@ function load(): Meta {
     m.hallHidden = ids(m.hallHidden);
     m.nightShrine = cleanShrine(m.nightShrine);
     m.heat = cleanHeat(m.heat);
+    m.tops = cleanPlaces(m.tops, 100000);
+    m.heatWeekly = cleanPlaces(m.heatWeekly, 3);
+    if (typeof m.heatWeeklyChecked !== 'string') m.heatWeeklyChecked = '';
     m.grave = m.grave ? cleanGraveState(m.grave, Date.now()) : null;
     m.story = m.story?.v === STORY_V ? { ...emptyStory(), ...m.story } : { ...emptyStory(), choices: m.story?.choices ?? {}, bond: m.story?.bond ?? 0 };
     return m;
@@ -353,6 +372,9 @@ export function mergeMeta(other: Partial<Meta> | null | undefined): boolean {
   {
     // Heat: the most opened and each level's best, from either device; the level chosen stays this device's.
     const oh = cleanHeat(other.heat);
+    for (const [k, p] of Object.entries(cleanPlaces(other.tops, 100000))) meta.tops[k] = Math.min(meta.tops[k] ?? Infinity, p);
+    for (const [k, p] of Object.entries(cleanPlaces(other.heatWeekly, 3))) meta.heatWeekly[k] = Math.min(meta.heatWeekly[k] ?? 9, p);
+    if (typeof other.heatWeeklyChecked === 'string' && other.heatWeeklyChecked > meta.heatWeeklyChecked) meta.heatWeeklyChecked = other.heatWeeklyChecked;
     meta.heat = cleanHeat({ on: meta.heat.on, open: Math.max(meta.heat.open, oh.open), best: meta.heat.best.map((b, i) => Math.max(b, oh.best[i] ?? 0)) });
   }
   meta.rival ||= typeof other.rival === 'string' ? other.rival.slice(0, 24) : '';
@@ -993,6 +1015,8 @@ function unlockMet(u: Unlock): boolean {
   if ('podium' in u) return podiumCount(u.podium) > 0;
   if ('streak' in u) return meta.streak.best >= u.streak;
   if ('weekly' in u) return Object.values(meta.weekly).includes(u.weekly);
+  if ('tops' in u) return topsCount() >= u.tops;
+  if ('heatWeek' in u) return Object.values(meta.heatWeekly).includes(u.heatWeek);
   if ('story' in u) return storyDone(u.story);
   if ('cost' in u) return false;
   if ('season' in u) return meta.seasons.some((x) => x.startsWith(`${u.season}-`));
@@ -1048,6 +1072,32 @@ function noteHeroCostumes(game: Game) {
 /** How many times the player has finished in this place. */
 export function podiumCount(place: number): number {
   return Object.values(meta.podiums).filter((p) => p === place).length;
+}
+
+/** How many Daily Descents were finished in the top 10%. */
+export function topsCount(): number {
+  return Object.keys(meta.tops).length;
+}
+
+/** Record a top-10% Daily finish, paying `souls` (0 when a podium prize already paid). False if already counted. */
+export function grantTop(dailyNo: number, place: number, souls: number): boolean {
+  if (meta.tops[dailyNo]) return false;
+  meta.tops[dailyNo] = place;
+  meta.souls += souls;
+  meta.earned += souls;
+  saveMeta();
+  return true;
+}
+
+/** Record a top-3 finish on a week's Heat board and pay its Souls. False if already counted. */
+export function grantHeatWeekly(week: string, place: number, souls: number, head: string): boolean {
+  if (meta.heatWeekly[week]) return false;
+  meta.heatWeekly[week] = place;
+  meta.souls += souls;
+  meta.earned += souls;
+  if (head && !meta.headsSeen.includes(head)) meta.headsSeen.push(head);
+  saveMeta();
+  return true;
 }
 
 /** Record a podium finish and pay its Souls. Returns false if it was already counted. */
@@ -1336,6 +1386,8 @@ export function titleUnlocked(id: string): boolean {
   if (meta.vault && TITLE_BY_ID[id]) return true;
   const [kind, key] = id.split(':');
   if (kind === 'podium') return podiumCount(Number(key)) > 0;
+  if (kind === 'tops') return topsCount() >= Number(key);
+  if (kind === 'heatweek') return Object.values(meta.heatWeekly).includes(Number(key));
   if (kind === 'patron') return meta.patron;
   if (kind === 'welcome') return meta.welcome.claimed >= Number(key);
   if (kind === 'midwinter') return meta.midwinter.best >= Number(key);

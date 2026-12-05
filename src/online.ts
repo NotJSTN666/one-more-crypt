@@ -6,6 +6,7 @@ import { trafficSource } from './source';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Mode } from './game';
 import { siteUrl } from './share';
+import { weekStart } from './daily';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -350,6 +351,9 @@ export type EndlessPeriod = 'all' | 'week' | 'day' | 'heat';
 export async function endlessBoard(userId: string | null, limit = 50, period: EndlessPeriod = 'all'): Promise<Board> {
   if (period === 'all') return board('leaderboard_endless', (q) => q, userId, limit);
   if (period === 'heat') {
+    // This week's Heat board (falling back to all time until the server has the weekly one).
+    const week = await heatBoard(weekStart(0), userId, limit).catch((e: OnlineError) => (e.code === 'PGRST202' ? null : Promise.reject(e)));
+    if (week) return week;
     try {
       return await board('leaderboard_heat', (q) => q, userId, limit);
     } catch (e) {
@@ -363,6 +367,16 @@ export async function endlessBoard(userId: string | null, limit = 50, period: En
   const [a, b] = await Promise.all([top, mine]);
   if (a.error?.code === 'PGRST202') throw new OnlineError('This board is still being set up. Check All time for now.');
   if (a.error) throw friendly(a.error, 'Could not load the leaderboard.');
+  return { rows: (a.data ?? []) as BoardRow[], me: (b?.data as BoardRow) ?? null, total: a.count ?? 0 };
+}
+
+/** One week's Heat board (the week starting on Monday `week`): each player's best Heat run, highest Heat first. */
+export async function heatBoard(week: string, userId: string | null, limit = 50): Promise<Board> {
+  const sb = await client();
+  const top = sb.rpc('heat_board', { p_week: week }, { count: 'exact' }).order('rank').order('name').limit(limit);
+  const mine = userId ? sb.rpc('heat_board', { p_week: week }).eq('user_id', userId).maybeSingle() : null;
+  const [a, b] = await Promise.all([top, mine]);
+  if (a.error) throw friendly(a.error, 'Could not load the Heat board.');
   return { rows: (a.data ?? []) as BoardRow[], me: (b?.data as BoardRow) ?? null, total: a.count ?? 0 };
 }
 
