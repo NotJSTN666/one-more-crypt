@@ -1403,6 +1403,7 @@ function showMerch(back: () => void) {
   showOverlay('merch', `
     <h2>${pxi('shirt')} Merch</h2>
     <p class="sub">Official One More Crypt gear, embroidered and made to order.</p>
+    <p class="sub merch-why">${pxi('heart')} Every order helps keep the crypt open: the servers, the leaderboards and a new crypt every day, free and with no ads.</p>
     ${promo ? `<div class="merch-promo">
       <span class="mp-off">${PROMO.off}% off</span>
       <span class="mp-code">Code <b class="no-tr">${PROMO.code}</b></span>

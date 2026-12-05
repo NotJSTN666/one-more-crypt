@@ -148,6 +148,7 @@ const T: Record<string, string> = {
   "Merch": "Merch",
   "Embroidered tees, hoodies & hats": "Kaos, hoodie & topi bordir",
   "Official One More Crypt gear, embroidered and made to order.": "Merch resmi One More Crypt, dibordir dan dibuat sesuai pesanan.",
+  "Every order helps keep the crypt open: the servers, the leaderboards and a new crypt every day, free and with no ads.": "Setiap pesanan membantu menjaga crypt tetap terbuka: server, papan peringkat, dan crypt baru setiap hari, gratis dan tanpa iklan.",
   "15% off": "Diskon 15%",
   "Code": "Kode",
   "For the first 10 orders. The button below puts the code in for you.": "Untuk 10 pesanan pertama. Tombol di bawah memasukkan kodenya untukmu.",

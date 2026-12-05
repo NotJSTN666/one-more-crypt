@@ -169,6 +169,7 @@ export const STRINGS: Record<string, Row> = {
   Merch: ['Tienda', 'Loja', 'Boutique'],
   'Embroidered tees, hoodies & hats': ['Camisetas, sudaderas y gorras bordadas', 'Camisetas, moletons e bonés bordados', 'T-shirts, sweats et casquettes brodés'],
   "Official One More Crypt gear, embroidered and made to order.": ["Ropa oficial de One More Crypt, bordada y hecha por encargo.", "Roupas oficiais do One More Crypt, bordadas e feitas sob encomenda.", "Articles officiels One More Crypt, brodés et fabriqués à la demande."],
+  "Every order helps keep the crypt open: the servers, the leaderboards and a new crypt every day, free and with no ads.": ["Cada pedido ayuda a mantener la cripta abierta: los servidores, las clasificaciones y una cripta nueva cada día, gratis y sin anuncios.", "Cada pedido ajuda a manter a cripta aberta: os servidores, os rankings e uma cripta nova todo dia, de graça e sem anúncios.", "Chaque commande aide à garder la crypte ouverte : les serveurs, les classements et une nouvelle crypte chaque jour, gratuitement et sans pub."],
   "15% off": ["15% de descuento", "15% de desconto", "-15 %"],
   "Code": ["Código", "Código", "Code"],
   "For the first 10 orders. The button below puts the code in for you.": ["Para los primeros 10 pedidos. El botón de abajo pone el código por ti.", "Para os 10 primeiros pedidos. O botão abaixo coloca o código para você.", "Pour les 10 premières commandes. Le bouton ci-dessous ajoute le code pour vous."],
