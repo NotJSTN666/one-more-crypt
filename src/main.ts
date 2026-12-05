@@ -26,7 +26,7 @@ import { Renderer } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
-import { patronNames, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
+import { patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
   ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
@@ -1391,15 +1391,17 @@ function showSettings(back: () => void, openThemes = false) {
 // The title screen's ❤️ button: a word about donations, then on to Ko-fi if they like.
 document.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest?.('#title-kofi')) showSupport(showTitle);
-  if ((e.target as HTMLElement).closest?.('#title-merch, #foot-merch')) {
+  const merch = (e.target as HTMLElement).closest?.('#title-merch, #foot-merch');
+  if (merch) {
     e.preventDefault();
-    showMerch(showTitle);
+    showMerch(showTitle, merch.id === 'title-merch' ? 'chip' : 'footer');
   }
 });
 
 /** The merch shop: what's in it, the launch code while it runs, and a button straight there. */
-function showMerch(back: () => void) {
+function showMerch(back: () => void, from: MerchFrom) {
   const promo = Date.now() < PROMO.until;
+  noteMerch('open', from);
   showOverlay('merch', `
     <h2>${pxi('shirt')} Merch</h2>
     <p class="sub">Official One More Crypt gear, embroidered and made to order.</p>
@@ -1418,7 +1420,10 @@ function showMerch(back: () => void) {
     </ul>
     <button class="btn primary" id="merch-go">${pxi('shirt')} ${promo ? `Shop with ${PROMO.off}% off` : 'Visit the shop'}</button>
     <button class="btn" id="back">Back</button>`);
-  on('#merch-go', () => window.open(promo ? PROMO.url : SHOP_URL, '_blank', 'noopener'));
+  on('#merch-go', () => {
+    noteMerch('go', from);
+    window.open(promo ? PROMO.url : SHOP_URL, '_blank', 'noopener');
+  });
   on('#back', back);
 }
 
@@ -2482,7 +2487,7 @@ function showTitle() {
   on('#help', () => showHelp(showTitle));
   on('#wardrobe', () => showWardrobe(showTitle));
   on('#feedback', () => showFeedback(showTitle));
-  on('#merch', () => showMerch(showTitle));
+  on('#merch', () => showMerch(showTitle, 'tile'));
   on('#install', () => {
     if (installMode() === 'ios') return showInstallHelp(showTitle);
     void promptInstall().then((ok) => {

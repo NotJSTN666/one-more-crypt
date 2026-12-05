@@ -578,6 +578,27 @@ export async function recapShortRows(daily: number): Promise<unknown> {
   }
 }
 
+/** Where the merch shop was opened from: the title chip, the More tile or the footer. */
+export type MerchFrom = 'chip' | 'tile' | 'footer';
+
+/**
+ * The merch pop-up opened ('open') or its button tapped through to the shop ('go'), once per
+ * device and day each, for the Crypt Census. Best effort, like noteRun.
+ */
+export function noteMerch(event: 'open' | 'go', from: MerchFrom) {
+  if (!ONLINE) return;
+  try {
+    void fetch(`${URL}/rest/v1/rpc/note_merch`, {
+      method: 'POST',
+      keepalive: true,
+      headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_device: deviceId(), p_event: event, p_from: from }),
+    }).catch(() => undefined);
+  } catch {
+    // Stats are best effort.
+  }
+}
+
 let lastPing = 0;
 
 /** What the player is up to, for the live "who's playing" list on the stats dashboard. */

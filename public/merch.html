@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Merch · One More Crypt</title>
+<meta name="description" content="Official One More Crypt gear: embroidered tees, hoodies, hats and beanies, and a pixel skull sticker. Every order helps keep the crypt open.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="One More Crypt merch">
+<meta property="og:description" content="Embroidered tees, hoodies, hats and beanies, and a pixel skull sticker. Every order helps keep the crypt open.">
+<meta property="og:image" content="https://onemorecrypt.com/og.png?v=5">
+<meta name="twitter:card" content="summary_large_image">
+<!-- The link to put in posts and bios: onemorecrypt.com/merch?ref=tiktok (or discord, x, youtube,
+     instagram, reddit, bio). It counts the click for the Crypt Census (note_merch in
+     supabase/schema.sql, no personal data), then goes straight on to the shop, with the launch code
+     while it runs (keep in step with PROMO in src/share.ts). Link previews don't run the script, so
+     they aren't counted. -->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0710; color: #e8dcc4; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 48px max(16px, 5vw); text-align: center; }
+  a { color: #f2c14e; }
+</style>
+</head>
+<body>
+<main>
+  <p>Opening the One More Crypt shop…</p>
+  <p><a id="go" href="https://shop.onemorecrypt.com/">Tap here if it doesn't open</a></p>
+</main>
+<script>
+  (function () {
+    var PROMO_URL = 'https://shop.onemorecrypt.com/promo/FIRSTFLOOR';
+    var PROMO_UNTIL = Date.UTC(2026, 11, 7, 17);
+    var SHOP_URL = 'https://shop.onemorecrypt.com/';
+    var dest = Date.now() < PROMO_UNTIL ? PROMO_URL : SHOP_URL;
+    document.getElementById('go').href = dest;
+    var REFS = ['tiktok', 'discord', 'x', 'youtube', 'instagram', 'reddit', 'bio'];
+    var ref = '';
+    try { ref = (new URLSearchParams(location.search).get('ref') || '').toLowerCase(); } catch (e) {}
+    if (REFS.indexOf(ref) < 0) ref = 'other';
+    var device = '';
+    try {
+      device = localStorage.getItem('wardenfall:device') || '';
+      if (!device) {
+        device = (crypto.randomUUID && crypto.randomUUID()) || String(Math.random()).slice(2);
+        localStorage.setItem('wardenfall:device', device);
+      }
+    } catch (e) {
+      device = String(Math.random()).slice(2) + String(Date.now());
+    }
+    var KEY = 'sb_publishable_rwItDhZ77GHuDa5mFRZp3w_VoBKkYgV';
+    var go = function () { location.replace(dest); };
+    try {
+      fetch('https://uxhxvfcdpmolznjwydcy.supabase.co/rest/v1/rpc/note_merch', {
+        method: 'POST',
+        keepalive: true,
+        headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_device: device, p_event: 'go', p_from: ref }),
+      }).then(go, go);
+    } catch (e) {
+      go();
+    }
+    // never keep anyone waiting on the count
+    setTimeout(go, 600);
+  })();
+</script>
+</body>
+</html>

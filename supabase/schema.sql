@@ -1061,4 +1061,39 @@ alter table public.recap_shorts enable row level security;
 drop policy if exists "recap shorts are public" on public.recap_shorts;
 create policy "recap shorts are public" on public.recap_shorts for select to anon, authenticated using (true);
 
+-- Taps toward the merch shop, once per device and day, with no personal data: the game's merch
+-- pop-up opened ('open') or its button tapped ('go'), from the title chip, the More tile or the
+-- footer; and clicks on the tracked post link onemorecrypt.com/merch?ref=… ('go', from the post's
+-- site). The Crypt Census reads it. Orders themselves are in the shop's own dashboard.
+create table if not exists public.merch_taps (
+  device text not null check (length(device) between 8 and 64),
+  day date not null default ((now() at time zone 'America/Chicago')::date),
+  source text not null,
+  opened boolean not null default false,
+  went boolean not null default false,
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  primary key (device, day, source)
+);
+alter table public.merch_taps enable row level security;
+
+create or replace function public.note_merch(p_device text, p_event text, p_from text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.merch_taps (device, source, opened, went)
+  select p_device, p_from, p_event = 'open', p_event = 'go'
+  where p_event in ('open', 'go')
+    and p_from in ('chip', 'tile', 'footer', 'tiktok', 'discord', 'x', 'youtube', 'instagram', 'reddit', 'bio', 'other')
+    and length(coalesce(p_device, '')) between 8 and 64
+  on conflict (device, day, source) do update set
+    last_seen = now(),
+    opened = public.merch_taps.opened or excluded.opened,
+    went = public.merch_taps.went or excluded.went;
+$$;
+revoke all on function public.note_merch(text, text, text) from public;
+grant execute on function public.note_merch(text, text, text) to anon, authenticated;
+
 notify pgrst, 'reload schema';
