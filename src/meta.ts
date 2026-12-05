@@ -853,6 +853,8 @@ export function checkRun(game: Game): AchievementDef[] {
     ['courier', s.turnsTo15 > 0 && s.turnsTo15 <= 200],
     ['ascetic', game.floor >= 10 && game.relicLog.length <= 1],
     ['giantkiller', s.maxHit >= 100],
+    ['cataclysm', s.maxHit >= 1000],
+    ['worldender', s.maxHit >= 2000],
     ['barbarian-rage', game.hero === 'barbarian' && game.floor >= 10],
     ['full-party', HEROES.every((h) => meta.heroes.includes(h.id))],
     ['forbidden', UNLOCKABLE_RELICS.every((id) => meta.relics.includes(id))],

@@ -218,6 +218,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'courier', name: 'Courier', desc: 'Reach floor 15 in 200 turns or fewer.', souls: 250 },
   { id: 'ascetic', name: 'Ascetic', desc: 'Reach floor 10 having taken no more than 1 relic.', souls: 300 },
   { id: 'giantkiller', name: 'Giant Killer', desc: 'Deal 100 or more damage in one hit.', souls: 200 },
+  { id: 'cataclysm', name: 'Cataclysm', desc: 'Deal 1,000 or more damage in one hit.', souls: 500 },
+  { id: 'worldender', name: 'World Ender', desc: 'Deal 2,000 or more damage in one hit.', souls: 1000 },
   // The Bestiary: every milestone for a foe is mastering it.
   { id: 'hunterhalf', name: 'Monster Hunter', desc: 'Master 6 foes in the Bestiary (every milestone for each).', souls: 500 },
   { id: 'hunterall', name: 'Master of Beasts', desc: 'Master every foe in the Bestiary.', souls: 2000 },
