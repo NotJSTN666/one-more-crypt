@@ -27,6 +27,7 @@ export const NEWS: NewsDay[] = [
     title: 'Death grows impatient',
     notes: [
       "☠️ Endless: linger on a floor far longer than any fight needs (60 turns, 80 on a boss floor) and Death comes for you early, with a warning 10 turns out. The Leech Ring now only heals while foes remain, so pacing a cleared floor no longer refills your health.",
+      "👕 One More Crypt merch is here: embroidered tees, hoodies, hats and beanies, and a pixel skull sticker. Every order helps keep the crypt open, free and with no ads. Tap the 👕 at the top of the title, or visit shop.onemorecrypt.com.",
     ],
     go: ['endless'],
   },
