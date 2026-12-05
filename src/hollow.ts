@@ -392,6 +392,8 @@ const AREAS: Record<string, Area> = {
 
 const TILE = 16;
 const SCALE = 4;
+/** A map position rounded to the nearest whole screen pixel. */
+const snap = (v: number) => Math.round(v * SCALE) / SCALE;
 const SPAWN = { x: 8, y: 9 };
 const OUTDOOR_SOLID = new Set(['#', 'T', '+', 'W', '~', '@', 's', 'L']);
 const INDOOR_SOLID = new Set(['#', 'b', 't', 'c', 'k', 's', 'r', 'n', 'e', 'l', '1', '2', '3']);
@@ -457,6 +459,17 @@ let trail = { x: SPAWN.x - 1, y: SPAWN.y };
 const trailDraw = { x: SPAWN.x - 1, y: SPAWN.y };
 let path: { x: number; y: number }[] = [];
 let lastStep = 0;
+/** How often the hero steps while a key or a tapped path keeps them walking. */
+const WALK_MS = 150;
+/**
+ * The walking key held down, if any. Holding walks at our own even pace (see update) rather than
+ * the keyboard's repeat, which waits half a second after the first step and then stutters.
+ */
+let held: { code: string; d: [number, number] } | null = null;
+window.addEventListener('keyup', (e) => {
+  if (held?.code === e.code) held = null;
+});
+window.addEventListener('blur', () => (held = null));
 let ghosts: Ghost[] = [];
 let ghostsLoaded = 0;
 let hooks: HollowHooks;
@@ -908,7 +921,7 @@ function open() {
   const shown = areaId;
   const loop = (now: number) => {
     if (screen !== 'hollow' || !canvas.isConnected || areaId !== shown) return;
-    update(now, Math.min(0.05, (now - last) / 1000));
+    update(now, Math.min(0.1, (now - last) / 1000));
     last = now;
     render(ctx, now / 1000);
     raf = requestAnimationFrame(loop);
@@ -1659,6 +1672,11 @@ export function hollowKey(e: KeyboardEvent): boolean {
     ArrowRight: [1, 0], d: [1, 0], D: [1, 0],
   };
   if (pending) {
+    // (a key still held from the walk that got here doesn't also answer)
+    if (e.repeat) {
+      e.preventDefault();
+      return true;
+    }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (!e.repeat) confirmGo();
@@ -1670,7 +1688,8 @@ export function hollowKey(e: KeyboardEvent): boolean {
   }
   if (dialog && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' || dirs[e.key])) {
     e.preventDefault();
-    closeDialog();
+    // A held walking key mustn't close what the walk just opened.
+    if (!e.repeat) closeDialog();
     return true;
   }
   if (e.key === 'Escape') {
@@ -1684,10 +1703,17 @@ export function hollowKey(e: KeyboardEvent): boolean {
   const d = dirs[e.key];
   if (!d) return false;
   e.preventDefault();
-  if (e.repeat && performance.now() - lastStep < 140) return true;
+  if (e.repeat) return true;
+  held = { code: e.code, d };
   path = [];
-  step(d[0], d[1]);
+  walkStep(d[0], d[1]);
   return true;
+}
+
+/** A step from a key: walking stops if it opened something (a sign, a person, a door's question). */
+function walkStep(dx: number, dy: number) {
+  step(dx, dy);
+  if (dialog || pending || fading) held = null;
 }
 
 const SOON = '<b>Coming soon</b>The road to Gravesend is still being laid. Mortimer says "soon". Mortimer says that about everything.';
@@ -1955,13 +1981,20 @@ function walkTo(tx: number, ty: number) {
 
 function update(now: number, dt: number) {
   if (area().farm) farmUpdate(now);
-  if (path.length && now - lastStep > 150 && !dialog && !fading) {
+  if (path.length && now - lastStep > WALK_MS && !dialog && !fading) {
     const n = path.shift()!;
     step(n.x - pos.x, n.y - pos.y);
+  } else if (held && !path.length && now - lastStep >= WALK_MS && !dialog && !pending && !fading) walkStep(held.d[0], held.d[1]);
+  // The hero glides between squares at an even pace, a square in a little under a step's time,
+  // so held walking is one smooth line; a jump of more than a couple of squares (a door) is instant.
+  if (Math.abs(pos.x - draw.x) + Math.abs(pos.y - draw.y) > 2.5) {
+    draw.x = pos.x;
+    draw.y = pos.y;
   }
-  const k = Math.min(1, dt * 14);
-  draw.x += (pos.x - draw.x) * k;
-  draw.y += (pos.y - draw.y) * k;
+  const v = dt * (1000 / (WALK_MS - 20));
+  const glide = (from: number, to: number) => (Math.abs(to - from) <= v ? to : from + Math.sign(to - from) * v);
+  draw.x = glide(draw.x, pos.x);
+  draw.y = glide(draw.y, pos.y);
   trailDraw.x += (trail.x - trailDraw.x) * Math.min(1, dt * 10);
   trailDraw.y += (trail.y - trailDraw.y) * Math.min(1, dt * 10);
   camX += (cameraTarget() - camX) * Math.min(1, dt * 6);
@@ -2096,8 +2129,8 @@ function render(ctx: CanvasRenderingContext2D, t: number) {
   if (hooks.pet() && (trail.x !== pos.x || trail.y !== pos.y) && walkable(trail.x, trail.y) && !npcAt(trail.x, trail.y)) {
     const frames = enemyFrames('hound');
     const img = frames.idle[Math.floor(t * 2) % 2].normal;
-    const hx = trailDraw.x * TILE + 2;
-    const hy = trailDraw.y * TILE + 2;
+    const hx = snap(trailDraw.x * TILE) + 2;
+    const hy = snap(trailDraw.y * TILE) + 2;
     px(hx + 2, hy + 11, 8, 2, 'rgba(0,0,0,0.35)');
     ctx.save();
     if (pos.x < trail.x) {
@@ -2111,8 +2144,9 @@ function render(ctx: CanvasRenderingContext2D, t: number) {
   // the player
   const fit = outfitFor(meta.hero);
   const hero = heroSprite(meta.hero, {}, [], fit.look, liveHead(fit.head)).normal;
-  const hx = draw.x * TILE + 2;
-  const hy = draw.y * TILE + 1;
+  // (on whole screen pixels, so the sprite doesn't shimmer as it moves)
+  const hx = snap(draw.x * TILE) + 2;
+  const hy = snap(draw.y * TILE) + 1;
   px(hx + 2, hy + 12, 8, 2, 'rgba(0,0,0,0.4)');
   drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'back', fit.head);
   ctx.save();

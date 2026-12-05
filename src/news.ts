@@ -35,6 +35,8 @@ export const NEWS: NewsDay[] = [
       "👑 The Necromancer's crown for raising 10 dead in one run (now called the Raiser's Crown) can be worn once earned. It shared a name tag with the Night Shift's Bone Crown, so the Wardrobe wouldn't put it on. The Barbarian's War Paint had the same clash with the Horde's Warpaint Band and is fixed too.",
       "😇 The Paladin's Halo now floats above your head as a glowing ring of light, with a glint running round it, in the crypt, the story and the Wardrobe. It used to sit flat on top of the hood.",
       '🗺️ In the story, on a short phone screen (or with the first-visit tip showing), the map now shrinks to fit so the down arrow is never cut off the bottom, and the arrows are a little smaller on short screens.',
+      "⚡ Smoother late floors, especially on slower computers: the faded boards behind the page now hold still while you play (they were running whole games of their own behind yours), the lighting costs half as much to draw, and a chain reaction can't bury the board any more. Old damage numbers clear away as soon as you move, and there's a cap on how much text and sparks show at once. Effects also keep their real speed when the frame rate dips, instead of dragging on in slow motion.",
+      '🚶 Walking in the story is smoother: hold a key and the hero walks at an even pace from the first step (no pause, no stutter), glides between squares instead of lurching, and no longer shimmers as they move. Walking into a sign or a person while holding a key stops there, and no longer closes what just opened.',
     ],
     go: ['endless'],
   },

@@ -6191,7 +6191,9 @@ async function claimSummons() {
 
 let last = performance.now();
 function loop(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // (up to a tenth of a second a frame: on a slow machine effects keep their real speed instead of
+  // dragging on in slow motion, but a tab coming back from the background doesn't jump ahead)
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   // (the death tint never outlives the death: any game that isn't over clears it)
   if (document.body.dataset.dying && game && game.phase !== 'dead') delete document.body.dataset.dying;

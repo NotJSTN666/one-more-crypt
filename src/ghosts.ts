@@ -125,11 +125,13 @@ function layout() {
     reset(ghost);
     ghosts.push(ghost);
     // Stagger the ghosts so they don't all move in lockstep.
-    window.setTimeout(() => window.setInterval(() => ghost.canvas.isConnected && !still && step(ghost), stepMs), Math.random() * stepMs);
+    window.setTimeout(() => window.setInterval(() => ghost.canvas.isConnected && !still && !resting() && step(ghost), stepMs), Math.random() * stepMs);
   }
   while (ghosts.length > needed) ghosts.pop()!.canvas.remove();
   ghosts.forEach((ghost, i) => {
     ghost.renderer.resize(size);
+    // (resizing clears a canvas, and a resting board isn't drawn again until the run ends)
+    if (resting()) ghost.renderer.frame(0);
     // Stretch to the exact cell so the boards tile edge to edge.
     Object.assign(ghost.canvas.style, {
       width: `${size}px`,
@@ -157,6 +159,13 @@ export function watching(): string {
   return `The ${HERO_BY_ID[g.hero].name} · ${where}`;
 }
 
+/**
+ * During a run the boards behind it rest: they hold their last frame, and their games stop. There
+ * they are faint scenery, and on a slow machine a page of extra games costs the real one its frame
+ * rate (a late floor fell from 21 to 8 frames a second with them running).
+ */
+const resting = () => !document.body.classList.contains('menu');
+
 /** Slower ghosts for players who ask their system for less motion. */
 let stepMs = STEP_MS;
 let still = false;
@@ -174,6 +183,7 @@ export function startGhosts() {
 
 /** Draw the ghosts at half the frame rate; called from the main animation loop. */
 export function drawGhosts(dt: number) {
+  if (resting()) return;
   frameSkip = !frameSkip;
   if (frameSkip) return;
   for (const ghost of ghosts) {

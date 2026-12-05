@@ -28,6 +28,9 @@ function mixColor(a: string, b: string, t: number): string {
 
 /** The strongest screen shake anything can cause (in board pixels); it fades in about a quarter second. */
 const SHAKE_MAX = 7;
+/** The most floating words and numbers, and sparks, on the board at once. */
+const MAX_FLOATERS = 14;
+const MAX_PARTICLES = 450;
 const BOARD_W = W * TILE;
 const BOARD_H = H * TILE;
 const PAD = (TILE - SPRITE_SIZE) / 2;
@@ -254,6 +257,9 @@ export class Renderer {
     // Pickups the Grave Magnet pulled this turn pop when they land, not where they lay.
     let pulled = false;
     // A busy turn: fewer sparks, one damage number per foe (the hits summed), no repeat flashes.
+    // A new turn clears the last one's leftovers: its numbers and words fade within a quarter
+    // second, so a chain reaction never leaves the board buried in text after the player moves on.
+    if (events.length) for (const f of this.floaters) if (f.t > 0.2) f.life = Math.min(f.life, f.t + 0.25);
     const score = this.quiet ? 0 : busyScore(events);
     const busy = score >= BUSY;
     this.fx = busy ? Math.max(0.3, BUSY / score) : 1;
@@ -1001,6 +1007,11 @@ export class Renderer {
       f.t -= 0.07;
     }
     this.floaters.push(f);
+    // Never more than a board's worth of text: the oldest go first.
+    if (this.floaters.length > MAX_FLOATERS) {
+      this.floaters.sort((p, q) => q.t - p.t);
+      this.floaters.splice(0, this.floaters.length - MAX_FLOATERS);
+    }
   }
 
   private floater(x: number, y: number, text: string, color: string, life: number): Floater {
@@ -2580,6 +2591,8 @@ export class Renderer {
   private drawParticles(dt: number) {
     const ctx = this.ctx;
     this.particles = this.particles.filter((p) => (p.t += dt) < p.life);
+    // A cap on sparks, so the late floors' chain reactions can't swamp a slow machine (oldest go first).
+    if (this.particles.length > MAX_PARTICLES) this.particles.splice(0, this.particles.length - MAX_PARTICLES);
     for (const p of this.particles) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -2870,7 +2883,8 @@ export class Renderer {
    */
   private lightCanvas: HTMLCanvasElement | null = null;
   private drawLightMap(g: Game, cx: number, cy: number, inner: number, outer: number, dark: boolean, tones: [string, string]) {
-    const LS = 4;
+    // (soft pools of light: half the board's detail looks the same and costs a quarter as much)
+    const LS = 2;
     const cw = (BOARD_W + 20) * LS;
     const ch = (BOARD_H + 20) * LS;
     if (!this.lightCanvas || this.lightCanvas.width !== cw) {
