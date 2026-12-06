@@ -43,7 +43,7 @@ import {
   watchPlayerCount,
   isPatron,
   loadRemoteMeta,
-  metaResetAt,
+  metaReset,
   saveRemoteMeta,
   type Account,
   type Board,
@@ -199,9 +199,10 @@ async function syncMeta() {
   const acc = session.account;
   if (!acc) return;
   try {
-    const [remote, reset] = await Promise.all([loadRemoteMeta(acc.id), metaResetAt(acc.id)]);
-    // The keeper reset this account (its progress was cheated): take the account's copy as it is,
-    // not merged with this device's, once per device per reset.
+    const [remote, { at: reset, fix }] = await Promise.all([loadRemoteMeta(acc.id), metaReset(acc.id)]);
+    // The keeper reset this account (its progress was cheated), once per device per reset: either
+    // just the fields in `fix` are set on this device's progress (the rest is kept and merged as
+    // usual), or the account's copy is taken as it is, not merged with this device's.
     let seen = '';
     try {
       seen = localStorage.getItem(RESET_SEEN) ?? '';
@@ -209,7 +210,7 @@ async function syncMeta() {
       // Storage blocked: nothing on this device to keep anyway.
     }
     if (reset && seen !== reset) {
-      if (replaceMeta(remote)) {
+      if (replaceMeta(fix ? { ...meta, ...fix } : remote)) {
         try {
           localStorage.setItem(RESET_SEEN, reset);
           location.reload();

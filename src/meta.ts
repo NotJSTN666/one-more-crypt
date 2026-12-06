@@ -315,15 +315,17 @@ export function saveMeta() {
   listeners.forEach((cb) => cb());
 }
 
-/** Throw away this device's progress for the account's copy (a keeper's reset of a cheated
- *  account). The page reloads after this so everything starts from it. False if storage is blocked. */
+/** Replace this device's progress (a keeper's reset of a cheated account: the account's copy, or
+ *  this device's with some fields set). The page reloads after this. False if storage is blocked. */
 export function replaceMeta(remote: Record<string, unknown> | null): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(remote ?? {}));
-    return true;
   } catch {
     return false;
   }
+  // and in memory, so anything that saves before the reload writes the new progress, not the old
+  Object.assign(meta, load());
+  return true;
 }
 
 /** Combine progress from another device: keep the best of both. */

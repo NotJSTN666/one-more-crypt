@@ -1127,10 +1127,13 @@ end $$;
 drop trigger if exists profiles_sane_meta on public.profiles;
 create trigger profiles_sane_meta before insert or update of meta on public.profiles for each row execute function public.profiles_sane_meta();
 
--- A keeper's reset of a cheated account: set the account's progress in SQL, then add a row here.
--- At their next sign-in each of the player's devices takes the account's copy as it is (instead of
--- merging its own back in), once per device per reset.
+-- A keeper's reset of a cheated account, applied at the player's next sign-in on each device, once
+-- per device per reset. With `fix` (an object of progress fields): just those fields are set on the
+-- device's progress, and the rest is kept; put the same fields on the account too
+-- (meta = meta || fix). Without it: set the account's progress in SQL, and each device takes that
+-- copy as it is instead of merging its own back in. Re-arm with at = now().
 create table if not exists public.meta_resets (user_id uuid primary key references auth.users (id) on delete cascade, at timestamptz not null default now());
+alter table public.meta_resets add column if not exists fix jsonb;
 alter table public.meta_resets enable row level security;
 drop policy if exists "own meta reset" on public.meta_resets;
 create policy "own meta reset" on public.meta_resets for select to authenticated using (user_id = auth.uid());
