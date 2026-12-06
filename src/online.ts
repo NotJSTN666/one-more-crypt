@@ -484,6 +484,15 @@ export async function myRuns(userId: string): Promise<MyRun[]> {
   return (data ?? []) as MyRun[];
 }
 
+/** Dailies the keeper has reset for this player (a removed run), so they can play them again.
+ *  Empty when the table isn't there yet. */
+export async function myDailyResets(userId: string): Promise<number[]> {
+  const sb = await client();
+  const { data, error } = await sb.from('daily_resets').select('daily_no').eq('user_id', userId);
+  if (error) return [];
+  return (data ?? []).map((r: { daily_no: number }) => r.daily_no).filter(Number.isFinite);
+}
+
 export interface RunLog {
   mode: Mode;
   daily_no: number | null;

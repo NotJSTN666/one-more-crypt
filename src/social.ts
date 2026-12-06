@@ -27,7 +27,7 @@ import {
   verifyLinkCode,
   getEmailReminder,
   setEmailReminder,
-  myRuns,
+  myRuns, myDailyResets,
   myRunLogs,
   onAuthChange,
   playAsGuest,
@@ -222,8 +222,21 @@ async function syncFromServer() {
   const acc = session.account;
   if (!acc) return;
   try {
-    const runs = await myRuns(acc.id);
+    const [runs, resets] = await Promise.all([myRuns(acc.id), myDailyResets(acc.id)]);
     let changed = false;
+    // A Daily the keeper reset (its run was removed): forget it here too, so it can be played again.
+    // Once a new run for it is on the account, the reset has done its job and changes nothing.
+    for (const n of resets) {
+      if (save.daily[n] && !runs.some((r) => r.mode === 'daily' && r.daily_no === n)) {
+        delete save.daily[n];
+        // and take back the day it added to the streak counter, so playing it again adds it once
+        if (save.streak.last === n) {
+          save.streak.last = n - 1;
+          save.streak.count = Math.max(0, save.streak.count - 1);
+        }
+        changed = true;
+      }
+    }
     for (const r of runs) {
       if (r.mode === 'daily' && r.daily_no && !save.daily[r.daily_no]) {
         save.daily[r.daily_no] = { floor: r.floor, kills: r.kills, turns: r.turns, relics: r.relics, killedBy: r.killed_by };

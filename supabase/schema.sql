@@ -1103,3 +1103,12 @@ revoke all on function public.note_merch(text, text, text) from public;
 grant execute on function public.note_merch(text, text, text) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Dailies the keeper has reset for a player, after removing a run (a forged one, say): the game
+-- forgets that Daily on the player's devices at their next sign-in sync, so they can play it again.
+-- Rows are added by hand in SQL; a reset changes nothing once a new run for that Daily is posted.
+create table if not exists public.daily_resets (user_id uuid not null references auth.users (id) on delete cascade, daily_no int not null, created_at timestamptz not null default now(), primary key (user_id, daily_no));
+alter table public.daily_resets enable row level security;
+drop policy if exists "own daily resets" on public.daily_resets;
+create policy "own daily resets" on public.daily_resets for select to authenticated using (user_id = auth.uid());
+grant select on public.daily_resets to authenticated;
