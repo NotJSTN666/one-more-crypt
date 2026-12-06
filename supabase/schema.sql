@@ -85,14 +85,20 @@ create index if not exists profiles_lower_name on public.profiles (lower(name));
 drop policy if exists "runs are public" on public.runs;
 create policy "runs are public" on public.runs for select using (true);
 
--- Players can only submit their own runs, and dailies only for today's crypt
--- (one day of slack either side for clock skew and runs that cross midnight).
+-- Players can only submit their own runs, and dailies only for today's crypt or yesterday's
+-- (for runs that cross midnight). Never tomorrow's: a forged run once sat waiting on a board
+-- before it opened.
 drop policy if exists "submit own runs" on public.runs;
 create policy "submit own runs" on public.runs for insert to authenticated
   with check (
     user_id = auth.uid()
-    and (mode = 'endless' or daily_no between public.current_daily_no() - 1 and public.current_daily_no() + 1)
+    and (mode = 'endless' or daily_no between public.current_daily_no() - 1 and public.current_daily_no())
   );
+
+-- A run can't go deeper than its turns allow: real runs take 11 or more turns a floor.
+do $$ begin
+  alter table public.runs add constraint runs_turns_per_floor check (floor <= 1 or turns >= 5 * (floor - 1)) not valid;
+exception when duplicate_object then null; end $$;
 
 -- How long the run took, in seconds of active play (idle gaps are capped by the game).
 -- Older runs have none.

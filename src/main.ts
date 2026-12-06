@@ -6271,8 +6271,9 @@ document.addEventListener('visibilitychange', () => {
   if ((game.mode === 'daily' || game.mode === 'endless') && game.phase !== 'dead') noteRun(game.mode, 'quit', game.floor);
 });
 
-// Expose for automated play-testing.
-(window as unknown as { cryptfall: unknown }).cryptfall = {
+// Expose for automated play-testing, on the dev server only: on the live site it let a player
+// rewrite their run from the browser console (a Daily posted at floor 499 after one turn).
+if (import.meta.env.DEV) (window as unknown as { cryptfall: unknown }).cryptfall = {
   get game() {
     return game;
   },
