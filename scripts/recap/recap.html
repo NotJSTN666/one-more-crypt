@@ -47,6 +47,13 @@
       const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
       const maxF = D.runs[0][1];
 
+      // ---------- what changes from day to day ----------
+      // A week of these posted one a day shouldn't look like the same video seven times: each
+      // Daily opens on one of four hooks, and the deepest five are lit in that day's colour.
+      const LIGHTS = ['255,180,110', '140,200,255', '255,95,95', '130,240,150', '200,150,255'];
+      const LIT = LIGHTS[D.daily % LIGHTS.length];
+      const HOOK = D.daily % 4; // 0 the candle, 1 the graveyard, 2 who got this deep, 3 could you
+
       // ---------- chapters (seconds) ----------
       const C = { open: [0, 2.6], crypt: [2.6, 6.6], fall: [6.6, 11.0], five: [11.0, 16.8], faithful: [16.8, 20.4], end: [20.4, 24] };
       const TOTAL_S = 24;
@@ -399,12 +406,12 @@
         // light falling from above onto the hero
         ctx.save();
         const g = ctx.createLinearGradient(0, 200, 0, 1250);
-        g.addColorStop(0, gold ? 'rgba(255,210,120,0.32)' : 'rgba(255,190,130,0.2)');
-        g.addColorStop(1, 'rgba(255,190,130,0)');
+        g.addColorStop(0, gold ? 'rgba(255,210,120,0.32)' : `rgba(${LIT},0.24)`);
+        g.addColorStop(1, `rgba(${LIT},0)`);
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.moveTo(MID - 90, 150); ctx.lineTo(MID + 90, 150); ctx.lineTo(MID + 420, 1250); ctx.lineTo(MID - 420, 1250); ctx.fill();
         ctx.restore();
-        words(ROMAN[p.rank - 1], MID, 1180, 760, { color: gold ? 'rgba(242,193,78,0.16)' : 'rgba(170,30,45,0.2)' });
+        words(ROMAN[p.rank - 1], MID, 1180, 760, { color: gold ? 'rgba(242,193,78,0.16)' : `rgba(${LIT},0.13)` });
         if (gold) {
           ctx.save();
           ctx.translate(MID, 820);
@@ -413,7 +420,7 @@
           for (let j = 0; j < 12; j++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-60, -1100); ctx.lineTo(60, -1100); ctx.fill(); }
           ctx.restore();
         }
-        glow(MID, 1010, 380, gold ? 'rgba(255,200,90,A)' : 'rgba(255,150,80,A)', gold ? 0.45 : 0.28);
+        glow(MID, 1010, 380, gold ? 'rgba(255,200,90,A)' : `rgba(${LIT},A)`, gold ? 0.45 : 0.28);
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
         ctx.beginPath(); ctx.ellipse(MID, 1012, 170, 26, 0, 0, Math.PI * 2); ctx.fill();
         heroAt(p.fit, MID - 190, 640, 380, t, { white: clamp(1 - tt / 0.22) });
@@ -479,6 +486,69 @@
         small('TALL CANDLE: A WEEK · SMALL: A DAY', 1700, 22, '#6f6680', rise(tt, 1.6));
       }
 
+      // ---------- the opening: something to look at from the very first frame ----------
+      function openScene(t) {
+        const n = D.runs.length;
+        const date = `DAILY #${D.daily} · ${D.date.toUpperCase()}`;
+        // the picture behind, across the whole frame
+        if (HOOK === 1) {
+          ctx.save(); gateScene(-9); ctx.restore(); // the graveyard before anyone arrives
+          // darker towards the foot of the frame, where the words stand on the path
+          const g = ctx.createLinearGradient(0, H * 0.45, 0, H);
+          g.addColorStop(0, 'rgba(4,2,8,0.3)'); g.addColorStop(1, 'rgba(4,2,8,0.85)');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        } else if (HOOK === 3) {
+          const g = ctx.createLinearGradient(0, 0, 0, H);
+          g.addColorStop(0, '#06040a'); g.addColorStop(1, bandColor(maxF));
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(0, 0, W, H);
+        }
+        ctx.save();
+        stage();
+        MID = 540;
+        push(0, t, 1, 1.07, MID, 1000, 2.6);
+        if (HOOK === 0 || HOOK === 1) {
+          // over the candle in the middle, or below the crypt's door on the graveyard path
+          const y = HOOK === 0 ? 840 : WIDE ? 1250 : 1560;
+          if (HOOK === 0) candle(MID, 1400, 9, t, true, clamp(0.6 + t / 0.4));
+          small(date, y - 220, 30, HOOK === 0 ? '#9a8fa8' : '#d8cfe0', 1);
+          words('Yesterday,', MID, y, HOOK === 0 ? 150 : 130, { color: '#e8dcc4', glow: 'rgba(0,0,0,0.9)' });
+          words(`${n} went down.`, MID, y + (HOOK === 0 ? 170 : 150), HOOK === 0 ? 150 : 130, { alpha: rise(t, 0.9, 0.25), color: '#ffffff', glow: 'rgba(255,140,60,0.5)' });
+        } else if (HOOK === 2) {
+          // the deepest, as a shape in a beam of the day's light: the film shows who at the end
+          const g = ctx.createLinearGradient(0, 300, 0, 1250);
+          g.addColorStop(0, `rgba(${LIT},0.3)`); g.addColorStop(1, `rgba(${LIT},0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(MID - 90, 250); ctx.lineTo(MID + 90, 250); ctx.lineTo(MID + 420, 1250); ctx.lineTo(MID - 420, 1250); ctx.fill();
+          glow(MID, 1010, 380, `rgba(${LIT},A)`, 0.3);
+          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          ctx.beginPath(); ctx.ellipse(MID, 1012, 170, 26, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.imageSmoothingEnabled = false;
+          const bob = Math.abs(Math.sin(t * 3)) * 8;
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1]]) ctx.drawImage(tint(deepImg, `rgb(${LIT})`), MID - 190 + dx * 16, 640 - bob + dy * 16, 380, 380);
+          ctx.drawImage(tint(deepImg, '#0a0610'), MID - 190, 640 - bob, 380, 380);
+          small(date, 330, 30, '#9a8fa8', 1);
+          words(`Floor ${maxF}.`, MID, 520, 150, { color: '#ffffff', glow: `rgba(${LIT},0.6)` });
+          words('Who got this deep?', MID, 1230, 104, { alpha: rise(t, 0.9, 0.25), color: '#e8dcc4', glow: 'rgba(0,0,0,0.9)', max: 960 });
+          small(`${n} WENT DOWN · ONE GOT HERE`, 1330, 30, '#9a8fa8', rise(t, 1.2));
+        } else {
+          // a dare: could you go as deep?
+          if (maxF >= 60) {
+            ctx.imageSmoothingEnabled = false;
+            glow(MID, 1250, 300, 'rgba(160,90,255,A)', 0.45);
+            ctx.drawImage(reaper, MID - 150, 1100 + Math.sin(t * 2.4) * 14, 300, 300);
+          } else {
+            candle(MID, 1400, 9, t, true, 1);
+          }
+          small(date, 560, 30, '#d8cfe0', 1);
+          words('Could you reach', MID, 760, 120, { color: '#ffffff', glow: 'rgba(0,0,0,0.9)' });
+          words(`floor ${maxF}?`, MID, 940, 170, { color: '#ffd27a', glow: 'rgba(0,0,0,0.9)', alpha: rise(t, 0.9, 0.25) });
+          small(`${n} TRIED YESTERDAY`, 1030, 30, '#e8dcc4', rise(t, 1.2));
+        }
+        ctx.restore();
+        MID = W / 2;
+      }
+
       // ---------- the end ----------
       function endScene(tt, t) {
         candle(MID, 1560, 9, t, tt > 0.1, clamp((tt - 0.1) / 0.3));
@@ -499,15 +569,12 @@
         ctx.fillStyle = '#06040a';
         ctx.fillRect(0, 0, W, H);
         ctx.save();
-        const staged = !within(t, C.crypt) && !within(t, C.fall);
+        // (the opening stages its own words over a picture that fills the frame)
+        const staged = !within(t, C.open) && !within(t, C.crypt) && !within(t, C.fall);
         MID = staged ? 540 : W / 2;
         if (staged) stage();
         if (within(t, C.open)) {
-          push(0, t, 1, 1.07, MID, 1000, 2.6);
-          candle(MID, 1400, 9, t, t > 0.15, clamp((t - 0.15) / 0.25));
-          small(`DAILY #${D.daily} · ${D.date.toUpperCase()}`, 620, 30, '#9a8fa8', rise(t, 0.2));
-          words('Yesterday,', MID, 840, 150, { alpha: rise(t, 0.35), color: '#e8dcc4' });
-          words(`${D.runs.length} went down.`, MID, 1010, 150, { alpha: rise(t, 0.9, 0.25), color: '#ffffff', glow: 'rgba(255,140,60,0.5)' });
+          openScene(t);
         } else if (within(t, C.crypt)) {
           const tt = t - C.crypt[0];
           ctx.save();
