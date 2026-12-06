@@ -391,6 +391,14 @@ export async function endlessWeekPlace(week: string, userId: string): Promise<{ 
   return { place: Number((mine.data as { rank?: number } | null)?.rank ?? 0), total: all.count ?? 0 };
 }
 
+/** When the keeper last reset this account's progress ('' if never, or not set up yet). */
+export async function metaResetAt(userId: string): Promise<string> {
+  const sb = await client();
+  const { data, error } = await sb.from('meta_resets').select('at').eq('user_id', userId).maybeSingle();
+  if (error || !data) return '';
+  return String((data as { at?: string }).at ?? '');
+}
+
 /** Progress saved on the account, or null if there is none (or the column isn't set up yet). */
 export async function loadRemoteMeta(userId: string): Promise<Record<string, unknown> | null> {
   const sb = await client();

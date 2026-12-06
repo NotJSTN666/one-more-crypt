@@ -1112,3 +1112,26 @@ alter table public.daily_resets enable row level security;
 drop policy if exists "own daily resets" on public.daily_resets;
 create policy "own daily resets" on public.daily_resets for select to authenticated using (user_id = auth.uid());
 grant select on public.daily_resets to authenticated;
+
+-- Progress lives on the player's device and is merged into the account (the higher value wins),
+-- so it can be edited in the browser. Keep impossible Soul totals off the account (and so off every
+-- board and Hall): the most anyone had honestly earned by December 2026 was about 170,000.
+create or replace function public.profiles_sane_meta() returns trigger language plpgsql as $$
+begin
+  if jsonb_typeof(new.meta) = 'object' then
+    if jsonb_typeof(new.meta->'souls') = 'number' and (new.meta->>'souls')::numeric > 1000000 then new.meta := jsonb_set(new.meta, '{souls}', '1000000'); end if;
+    if jsonb_typeof(new.meta->'earned') = 'number' and (new.meta->>'earned')::numeric > 1000000 then new.meta := jsonb_set(new.meta, '{earned}', '1000000'); end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_sane_meta on public.profiles;
+create trigger profiles_sane_meta before insert or update of meta on public.profiles for each row execute function public.profiles_sane_meta();
+
+-- A keeper's reset of a cheated account: set the account's progress in SQL, then add a row here.
+-- At their next sign-in each of the player's devices takes the account's copy as it is (instead of
+-- merging its own back in), once per device per reset.
+create table if not exists public.meta_resets (user_id uuid primary key references auth.users (id) on delete cascade, at timestamptz not null default now());
+alter table public.meta_resets enable row level security;
+drop policy if exists "own meta reset" on public.meta_resets;
+create policy "own meta reset" on public.meta_resets for select to authenticated using (user_id = auth.uid());
+grant select on public.meta_resets to authenticated;

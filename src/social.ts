@@ -43,6 +43,7 @@ import {
   watchPlayerCount,
   isPatron,
   loadRemoteMeta,
+  metaResetAt,
   saveRemoteMeta,
   type Account,
   type Board,
@@ -60,7 +61,7 @@ import { HEAD_BY_ID, HEAT_WEEKLY, LOOK_BY_ID, PODIUM, TOP_TENTH, WEEKLY, rankFor
 import { HERO_BY_ID, dailyHero, type HeroId } from './content';
 import { auraClass } from './aura';
 import { heroPortrait } from './hero';
-import { BACKFILL_VERSION, backfillHeroes, grantHeatWeekly, grantPatron, grantPodium, grantTop, grantVault, grantWeekly, meta, mergeMeta, noteDeepest, noteStreak, onMetaChange, saveMeta, type Meta } from './meta';
+import { BACKFILL_VERSION, backfillHeroes, grantHeatWeekly, grantPatron, grantPodium, grantTop, grantVault, grantWeekly, meta, mergeMeta, noteDeepest, noteStreak, onMetaChange, replaceMeta, saveMeta, type Meta } from './meta';
 import { currentStreak, streakStats, writeSave, type Save } from './storage';
 import { esc, field, formStatus, on, onSubmit, overlay, screen, showOverlay, toast } from './ui';
 
@@ -189,27 +190,53 @@ async function backfill() {
 /** Accounts given every cosmetic and title (the game's maker). */
 const KEEPERS = ['ad5d6ad6-bd7b-4952-a0cb-9917d15909fd'];
 
+/** Set once this session's progress has been merged with the account's: nothing is pushed before
+ *  that, so a reset account can't be overwritten by this device's old copy in the meantime. */
+let metaSynced = false;
+const RESET_SEEN = 'omc:meta-reset';
+
 async function syncMeta() {
   const acc = session.account;
   if (!acc) return;
   try {
-    const remote = await loadRemoteMeta(acc.id);
+    const [remote, reset] = await Promise.all([loadRemoteMeta(acc.id), metaResetAt(acc.id)]);
+    // The keeper reset this account (its progress was cheated): take the account's copy as it is,
+    // not merged with this device's, once per device per reset.
+    let seen = '';
+    try {
+      seen = localStorage.getItem(RESET_SEEN) ?? '';
+    } catch {
+      // Storage blocked: nothing on this device to keep anyway.
+    }
+    if (reset && seen !== reset) {
+      if (replaceMeta(remote)) {
+        try {
+          localStorage.setItem(RESET_SEEN, reset);
+          location.reload();
+        } catch {
+          // Can't mark it seen: don't reload into a loop.
+        }
+      }
+      return;
+    }
     if (remote) mergeMeta(remote as Partial<Meta>);
     if (!meta.patron && (await isPatron(acc.id)) && grantPatron()) {
       toast('❤️ Thank you for keeping the crypt open! The Patron of the Crypt title is yours in the Hall.');
     }
     if (KEEPERS.includes(acc.id) && grantVault()) toast('🗝️ The vault is open: every cloak, headpiece, aura, title and Hall decoration is yours.');
+    metaSynced = true;
     await saveRemoteMeta(acc.id, meta);
     onChange();
   } catch {
     // Offline or not set up yet: progress stays on this device.
+    metaSynced = true;
   }
 }
 
 // Push progress to the account shortly after it changes.
 let metaTimer = 0;
 onMetaChange(() => {
-  if (!signedIn()) return;
+  if (!signedIn() || !metaSynced) return;
   window.clearTimeout(metaTimer);
   metaTimer = window.setTimeout(() => {
     const acc = session.account;

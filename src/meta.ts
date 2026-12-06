@@ -315,6 +315,17 @@ export function saveMeta() {
   listeners.forEach((cb) => cb());
 }
 
+/** Throw away this device's progress for the account's copy (a keeper's reset of a cheated
+ *  account). The page reloads after this so everything starts from it. False if storage is blocked. */
+export function replaceMeta(remote: Record<string, unknown> | null): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(remote ?? {}));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Combine progress from another device: keep the best of both. */
 export function mergeMeta(other: Partial<Meta> | null | undefined): boolean {
   if (!other) return false;
