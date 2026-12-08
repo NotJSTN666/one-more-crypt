@@ -16,7 +16,7 @@ import { TRIAL_SOULS, trialProgressText, weekTrial } from './trials';
 import { ACHIEVEMENT_BY_ID, DAILY_TOTALS, ELITES, FEATURES, HERO_BY_ID, HEROES, dailyHero, hordeHero, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
 import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
-import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
+import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, RETUNE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
 import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
@@ -4871,7 +4871,7 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
     stat('Health', `${g.player.hp}/${g.player.maxHp}`),
     stat('Critical', crit ? pct(crit) : '–', crit ? '×3 damage' : ''),
     stat('Dodge', g.dodgeChance() ? pct(g.dodgeChance()) : '–'),
-    stat('Hits on you', g.r('scale') || g.r('moon') ? `${g.r('scale') ? `−${g.r('scale')}` : ''}${g.r('moon') ? ' +1' : ''}` : '–', g.r('scale') ? 'never below 1' : ''),
+    stat('Hits on you', g.r('scale') || g.r('moon') ? `${g.r('scale') ? `−${g.r('scale')}${g.config.retune ? ` or −${g.r('scale') * 10}%` : ''}` : ''}${g.r('moon') ? ' +1' : ''}` : '–', g.r('scale') ? (g.config.retune ? 'whichever is more, never below 1' : 'never below 1') : ''),
     stat('Shields', `${g.shield}`, `${g.r('mirror') + g.boons.ward} a floor`),
     stat('Heal per kill', healKill ? `+${healKill}` : '–'),
   ].join('');
@@ -4979,7 +4979,7 @@ function startHorde() {
   challenge = null;
   storyRun = null;
   raidRun = null;
-  showGame(new Game('horde', hashSeed('horde', n), n, { hero: hordeHero(n), pool: fullPool(), mercy: true, boons: true, surge: true, waves: true, magnet: true, armory: true, arsenal: true, volley: true, ...(n >= FAIR_DAILY ? { fair: true } : {}), ...(n >= LEAN_DAILY ? { lean: true } : {}), ...(n >= MISSILE_DAILY ? { missile: true } : {}) }));
+  showGame(new Game('horde', hashSeed('horde', n), n, { hero: hordeHero(n), pool: fullPool(), mercy: true, boons: true, surge: true, waves: true, magnet: true, armory: true, arsenal: true, volley: true, ...(n >= FAIR_DAILY ? { fair: true } : {}), ...(n >= LEAN_DAILY ? { lean: true } : {}), ...(n >= MISSILE_DAILY ? { missile: true } : {}), ...(n >= RETUNE_DAILY ? { retune: true } : {}) }));
   startClock();
   setMusicDepth(1);
   setMusicMood('crypt');
@@ -6050,6 +6050,7 @@ function startStory(q: Quest, ghost: GhostInfo | null) {
     fair: true,
     lean: true,
     missile: true,
+    retune: true,
     story: {
       start: d.floors[0],
       end: d.floors[1],

@@ -96,7 +96,7 @@ export const RELICS: RelicDef[] = [
   { id: 'mark', name: "Hunter's Mark", emoji: '🎯', rarity: 'common', maxStack: 5, desc: (n) => `Your first hit on each foe deals +${n * 2} damage.` },
   { id: 'lantern', name: 'Soul Lantern', emoji: '🏮', rarity: 'common', maxStack: 5, desc: (n) => `Every 6 kills, gain +${n} max HP.` },
   { id: 'crown', name: 'Cursed Crown', emoji: '👑', rarity: 'cursed', maxStack: 3, desc: () => `+2 attack, but -3 max HP.` },
-  { id: 'pact', name: 'Blood Pact', emoji: '🩸', rarity: 'rare', maxStack: 3, desc: (n) => `At 4 HP or less, deal ${n + 1}x damage.` },
+  { id: 'pact', name: 'Blood Pact', emoji: '🩸', rarity: 'rare', maxStack: 3, desc: (n) => `At a quarter of your max HP or less (4 HP at least), deal ${n + 1}x damage.` },
   { id: 'whirl', name: 'Whirling Blade', emoji: '🌀', rarity: 'common', maxStack: 5, desc: (n) => `Your attacks also hit every other adjacent foe for ${n}.` },
   { id: 'pike', name: 'Bone Pike', emoji: '🔱', rarity: 'common', maxStack: 3, desc: (n) => `Attacks pierce ${n} tile${n > 1 ? 's' : ''} behind your target.` },
   { id: 'candle', name: 'Votive Candle', emoji: '🕯️', rarity: 'common', maxStack: 5, desc: (n) => `Heal ${n * 2} HP when you enter a floor.` },
@@ -121,11 +121,11 @@ export const RELICS: RelicDef[] = [
   { id: 'idol', name: 'Berserker Idol', emoji: '🗿', rarity: 'common', maxStack: 3, desc: (n) => `+${n} attack while at half health or less.` },
   { id: 'hourglass', name: 'Stopped Hourglass', emoji: '⏳', rarity: 'rare', maxStack: 1, desc: () => `Every 8th turn, time stops: every foe is frozen for a turn.` },
   { id: 'chalice', name: 'Blood Chalice', emoji: '🍷', rarity: 'common', maxStack: 3, desc: (n) => `Resting heals ${n * 2} more and potions heal ${n} more.` },
-  { id: 'scale', name: 'Wyrm Scale', emoji: '🐉', rarity: 'common', maxStack: 3, desc: (n) => `Hits on you deal ${n} less damage (never below 1).` },
+  { id: 'scale', name: 'Wyrm Scale', emoji: '🐉', rarity: 'common', maxStack: 3, desc: (n) => `Hits on you deal ${n} less damage, or ${n * 10}% less when that's more (never below 1).` },
   // Forbidden relics added after launch.
   { id: 'wisp', name: 'Wisp Lantern', emoji: '👻', rarity: 'rare', maxStack: 3, desc: (n) => `A wisp strikes a random foe for ${n} damage every turn.` },
   { id: 'doom', name: 'Doom Bell', emoji: '🛎️', rarity: 'rare', maxStack: 2, desc: (n) => `Every 10th turn the bell tolls: ${n * 4} damage to every foe.` },
-  { id: 'heretic', name: "Heretic's Codex", emoji: '📜', rarity: 'rare', maxStack: 1, desc: () => `Relic offerings show only rare and cursed relics.` },
+  { id: 'heretic', name: "Heretic's Codex", emoji: '📜', rarity: 'rare', maxStack: 1, desc: () => `Relic offerings show only rare and cursed relics, plus the commons your rares need. Only ever taken by choice.` },
   { id: 'moon', name: 'Blood Moon', emoji: '🌑', rarity: 'cursed', maxStack: 1, desc: () => `Deal double damage, but every hit on you deals 1 more.` },
   // Endless-only forbidden relics. Kept out of the daily pool entirely.
   { id: 'headsman', name: "Headsman's Blade", emoji: '🔪', rarity: 'common', maxStack: 3, endless: true, desc: (n) => `Hits on foes at half health or less deal +${n * 2} damage.` },

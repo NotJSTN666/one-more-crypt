@@ -23,6 +23,18 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-08',
+    title: 'Four relics, retuned',
+    notes: [
+      "🐉 Wyrm Scale now takes 10% off each hit per copy when that's more than its 1 per copy, so it still counts when foes hit for dozens.",
+      "🩸 Blood Pact now wakes at a quarter of your max HP (4 HP at least), not only at 4 HP, so it can switch on when foes hit hard.",
+      "📜 Heretic's Codex is only ever yours by choice: chests, vaults and the Black Tome no longer hand it over. While you hold it, offers can still show the commons your rares need: Frost Sigil for Glacial Shatter, Ember Brand for Wildfire, Storm Rune for Iron Conductor.",
+      "🕯️ The Votive Candle now heals after the Hellfire Pact's sting when you enter a floor, so it can make it good.",
+      "📅 These apply to new runs in Endless, the story and Crypt Race from today, and to the Daily and the Horde from tomorrow's crypt. Runs already started keep the old rules.",
+    ],
+    go: ['endless'],
+  },
+  {
     date: '2026-12-05',
     title: 'Death grows impatient',
     notes: [

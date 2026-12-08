@@ -787,7 +787,7 @@ export class Renderer {
     const cx = x + SPRITE_SIZE / 2;
     const cy = y + SPRITE_SIZE / 2;
     // Blood Pact awake (low on health): a red heartbeat swelling round the hero, and blood rising.
-    if (r('pact') && g.player.hp <= 4) {
+    if (r('pact') && g.pactAwake()) {
       const beat = Math.max(0, Math.sin(this.time * 7)) ** 3;
       const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 12 + beat * 4);
       glow.addColorStop(0, 'rgba(210, 58, 70, 0)');

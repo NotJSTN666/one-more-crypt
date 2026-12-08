@@ -278,6 +278,8 @@ export interface RunConfig {
    * level adds one more rule on top of the ones below it. See HEATS.
    */
   heat?: number;
+  /** Retuned relics (log version 24 and later): see RETUNE_LOG_VERSION. */
+  retune?: boolean;
 }
 
 // ---------- Heat ----------
@@ -423,6 +425,9 @@ export interface RunStats {
   vaults: number;
 }
 
+/** Under Heretic's Codex (retuned): the common relic each rare needs to work, offered once you hold the rare. */
+const CODEX_FEEDS: Partial<Record<RelicId, RelicId>> = { shatter: 'frost', wildfire: 'ember', conductor: 'storm' };
+
 const DIRS: Pos[] = [
   { x: 0, y: -1 },
   { x: 1, y: 0 },
@@ -492,6 +497,13 @@ const HEAT_LOG_VERSION = 22;
  * a cleared floor. Logged with the Heat field (0 for none), so it reads like version 22.
  */
 const LINGER_LOG_VERSION = 23;
+/**
+ * Retuned relics (log version 24, every mode; the Daily from RETUNE_DAILY): Wyrm Scale takes a
+ * share of each hit, Blood Pact wakes at a quarter of max HP, chests and gifts never hand you
+ * Heretic's Codex (and under it the commons your rares need can still be offered), and the
+ * Votive Candle heals after the Hellfire Pact's sting. Logged with the Heat field, like 23.
+ */
+const RETUNE_LOG_VERSION = 24;
 /** Turns on a floor before Death comes for a lingerer, before his own floors (99.9% of floors take fewer). */
 export const LINGER_TURNS = 60;
 export const LINGER_BOSS_TURNS = 80;
@@ -782,6 +794,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.retune) return `#${RETUNE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.linger) return `#${LINGER_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.heat) return `#${HEAT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat}|`;
     if (this.config.hunt) return `#${HUNT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|`;
@@ -876,7 +889,8 @@ export class Game {
     if (this.r('vheart') && this.isBossFloor()) this.phylacteryUsed = false;
     if (this.hero === 'knight' && floor > 1) this.heal(this.secondWind());
     const candle = this.r('candle');
-    if (candle) this.heal(candle * 2);
+    // Retuned: the candle heals after the Hellfire Pact's sting (below), so it makes it good.
+    if (candle && !this.config.retune) this.heal(candle * 2);
     if (this.r('tome') && floor % 3 === 0) {
       const gift = this.randomRelic(mulberry32(hashSeed(this.seed, 'tome', floor)), () => true);
       if (gift) this.addRelic(gift.id);
@@ -890,6 +904,7 @@ export class Game {
       }
       this.checkCleared();
     }
+    if (candle && this.config.retune) this.heal(candle * 2);
   }
 
   /** Replace the floor with a hand-made scene. Used by the How to play demos. */
@@ -1542,7 +1557,7 @@ export class Game {
       this.events.push({ t: 'shatter', x: e.x, y: e.y });
     }
     if (this.r('headsman') && e.hp * 2 <= e.maxHp) dmg += 2 * this.r('headsman');
-    if (this.r('pact') && this.player.hp <= 4) dmg *= this.r('pact') + 1;
+    if (this.r('pact') && this.pactAwake()) dmg *= this.r('pact') + 1;
     let crit = false;
     if (this.r('dice') && this.combat() < 0.15 * this.r('dice')) {
       dmg *= 3;
@@ -1597,7 +1612,8 @@ export class Game {
   }
 
   private randomRelic(rng: Rng, filter: (r: RelicDef) => boolean): RelicDef | null {
-    const pool = RELICS.filter((r) => this.inPool(r) && filter(r));
+    // Retuned: Heretic's Codex is only ever taken by choice, never handed over by a chest or a gift.
+    const pool = RELICS.filter((r) => this.inPool(r) && filter(r) && !(this.config.retune && r.id === 'heretic'));
     return pool.length ? weightedPick(rng, pool, (r) => RARITY_WEIGHT[r.rarity]) : null;
   }
 
@@ -1609,7 +1625,9 @@ export class Game {
     );
     let pool = RELICS.filter((r) => this.inPool(r));
     if (this.r('heretic')) {
-      const dark = pool.filter((r) => r.rarity !== 'common');
+      // Retuned: the commons your rares feed on stay on offer (Frost Sigil for Glacial Shatter, and so on).
+      const fed = this.config.retune ? new Set(Object.entries(CODEX_FEEDS).filter(([rare]) => this.r(rare as RelicId)).map(([, common]) => common)) : null;
+      const dark = pool.filter((r) => r.rarity !== 'common' || fed?.has(r.id));
       if (dark.length >= 3) pool = dark;
     }
     const n = 3 + this.r('coin');
@@ -2021,7 +2039,7 @@ export class Game {
       this.events.push({ t: 'block', src: from });
       return;
     }
-    amount = Math.max(1, amount - this.r('scale')) + this.r('moon');
+    amount = this.landed(amount);
     const hpBefore = this.player.hp;
     this.player.hp -= amount;
     this.hurtThisFloor = true;
@@ -2417,7 +2435,7 @@ export class Game {
     if (this.r('vheart') && boss) this.phylacteryUsed = false;
     if (this.hero === 'knight' && this.horde.wave > 1) this.heal(this.secondWind());
     const candle = this.r('candle');
-    if (candle) this.heal(candle * 2);
+    if (candle && !this.config.retune) this.heal(candle * 2);
     if (this.r('tome') && this.horde.wave % 3 === 0) {
       const gift = this.randomRelic(mulberry32(hashSeed(this.seed, 'tome-wave', this.horde.wave)), () => true);
       if (gift) this.addRelic(gift.id);
@@ -2430,6 +2448,7 @@ export class Game {
         this.events.push({ t: 'hurt', amount: 1, src: 'your Hellfire Pact' });
       }
     }
+    if (candle && this.config.retune) this.heal(candle * 2);
   }
 
   private spawnWave() {
@@ -2650,9 +2669,24 @@ export class Game {
     this.hurtPlayer(e.dmg + this.abyssDamage(), e);
   }
 
-  /** A blow of this size as it lands on you, after Dragon Scale and the Blood Moon. */
+  /** A blow of this size as it lands on you, after Wyrm Scale and the Blood Moon. */
   private landed(amount: number): number {
-    return Math.max(1, amount - this.r('scale')) + this.r('moon');
+    return Math.max(1, amount - this.scaleCut(amount)) + this.r('moon');
+  }
+
+  /**
+   * How much Wyrm Scale takes off a blow: 1 a copy, or (retuned) 10% a copy when that's more,
+   * so it still counts when foes hit for dozens.
+   */
+  scaleCut(amount: number): number {
+    const n = this.r('scale');
+    return this.config.retune ? Math.max(n, Math.floor((amount * n) / 10)) : n;
+  }
+
+  /** Whether the Blood Pact is multiplying your damage: at 4 HP or less, or (retuned) a quarter of max HP if that's more. */
+  pactAwake(): boolean {
+    const edge = this.config.retune ? Math.max(4, Math.floor(this.player.maxHp / 4)) : 4;
+    return this.player.hp <= edge;
   }
 
   /**
@@ -3110,7 +3144,8 @@ export class Game {
     // Version 21 was only ever the Daily's Hunt; from version 22 the run's mode says.
     const hunt = Number(m[1]) === HUNT_LOG_VERSION || (Number(m[1]) > HUNT_LOG_VERSION && mode === 'daily');
     const linger = Number(m[1]) >= LINGER_LOG_VERSION && mode === 'endless';
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}) };
+    const retune = Number(m[1]) >= RETUNE_LOG_VERSION;
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;
