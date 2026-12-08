@@ -103,8 +103,19 @@ exception when duplicate_object then null; end $$;
 -- How long the run took, in seconds of active play (idle gaps are capped by the game).
 -- Older runs have none.
 alter table public.runs add column if not exists seconds int;
+-- A Daily is open for a day (two at most, for runs that cross midnight), and no real run has
+-- taken more than a few hours, so two days of play is the ceiling.
+alter table public.runs drop constraint if exists runs_seconds_range;
+alter table public.runs add constraint runs_seconds_range check (seconds is null or seconds between 0 and 172800) not valid;
+
+-- A real run's input log grows with every floor (13 or more characters a floor in every real
+-- run so far), and its relics are emoji. A forged run once posted floor 419 with a 21-character
+-- log and relics typed as "=*".
 do $$ begin
-  alter table public.runs add constraint runs_seconds_range check (seconds is null or seconds between 0 and 2000000);
+  alter table public.runs add constraint runs_log_per_floor check (length(log) >= 8 * floor) not valid;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.runs add constraint runs_relics_emoji check (relics is null or relics !~ '[ -~]') not valid;
 exception when duplicate_object then null; end $$;
 
 -- ---------- leaderboards ----------
