@@ -961,11 +961,20 @@ create or replace function public.daily_recap(n int) returns json language sql s
   -- The streak candle the player sees is counted on their device and saved in their profile, so it
   -- also counts days whose run never reached the leaderboard; but that copy can be stale. Take
   -- whichever is longer. (A profile that has already played today's Daily counts one day less.)
-  m as (
+  -- The profile is written by the player's own device, so its count is only believed when their
+  -- runs back it up: a run on every day it claims, bar a couple whose run went missing (two, or a
+  -- tenth of a long streak). A made-up streak (freakbob's 365 on Daily #55, with two runs ever)
+  -- falls back to the one counted from runs.
+  m0 as (
     select id as user_id, case when (meta->'streak'->>'last')::int = n then (meta->'streak'->>'count')::int
       when (meta->'streak'->>'last')::int = n + 1 then (meta->'streak'->>'count')::int - 1 end as days
-    from profiles where jsonb_typeof(meta->'streak') = 'object' and meta->'streak'->>'last' ~ '^[0-9]+$' and meta->'streak'->>'count' ~ '^[0-9]+$'
+    from profiles where jsonb_typeof(meta->'streak') = 'object' and meta->'streak'->>'last' ~ '^[0-9]{1,6}$' and meta->'streak'->>'count' ~ '^[0-9]{1,6}$'
       and (meta->'streak'->>'last')::int in (n, n + 1)
+  ),
+  m as (
+    select m0.user_id, m0.days from m0
+    where m0.days between 1 and n
+      and (select count(distinct r.daily_no) from runs r where r.user_id = m0.user_id and r.mode = 'daily' and r.daily_no between n - m0.days + 1 and n) >= m0.days - greatest(2, m0.days / 10)
   ),
   st as (select user_id, max(days) as days from (select * from s union all select * from m) b where days > 0 group by user_id)
   select json_build_object(
