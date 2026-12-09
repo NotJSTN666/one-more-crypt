@@ -1149,3 +1149,9 @@ alter table public.meta_resets enable row level security;
 drop policy if exists "own meta reset" on public.meta_resets;
 create policy "own meta reset" on public.meta_resets for select to authenticated using (user_id = auth.uid());
 grant select on public.meta_resets to authenticated;
+
+-- The desk clock (Ulanzi TC001 with AWTRIX 3): every minute, the crypt-clock edge function
+-- counts who's online and today's Daily runs and sends them to the clock (see its source). Run
+-- once, with <CLOCK_PREFIX> replaced by the value of the function's CLOCK_PREFIX secret.
+-- create extension if not exists pg_cron;
+-- select cron.schedule('crypt-clock', '* * * * *', $$ select net.http_post(url := 'https://uxhxvfcdpmolznjwydcy.supabase.co/functions/v1/crypt-clock', headers := '{"Content-Type": "application/json", "x-clock-key": "<CLOCK_PREFIX>"}'::jsonb, body := '{}'::jsonb) $$);
