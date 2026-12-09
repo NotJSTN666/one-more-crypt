@@ -34,6 +34,7 @@ export const NEWS: NewsDay[] = [
       "📜 Heretic's Codex is only ever yours by choice: chests, vaults and the Black Tome no longer hand it over. While you hold it, offers can still show the commons your rares need: Frost Sigil for Glacial Shatter, Ember Brand for Wildfire, Storm Rune for Iron Conductor.",
       "🕯️ The Votive Candle now heals after the Hellfire Pact's sting when you enter a floor, so it can make it good.",
       "📅 All of this applies to new runs in Endless, the story and Crypt Race from today, and to the Daily and the Horde from tomorrow's crypt. Runs already started keep the old rules.",
+      "👕 The merch launch code is back: FIRSTFLOOR takes 15% off for the first 10 orders, until the end of the year. Tap the 👕 at the top of the title and the button puts the code in for you.",
     ],
     go: ['endless'],
   },
