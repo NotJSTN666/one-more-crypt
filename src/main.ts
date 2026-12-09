@@ -1410,7 +1410,7 @@ function showMerch(back: () => void, from: MerchFrom) {
     ${promo ? `<div class="merch-promo">
       <span class="mp-off">${PROMO.off}% off</span>
       <span class="mp-code">Code <b class="no-tr">${PROMO.code}</b></span>
-      <small>For the first ${PROMO.uses} orders. The button below puts the code in for you.</small>
+      <small>The first ${PROMO.uses} orders get ${PROMO.off}% off with this code. The button below puts it in for you.</small>
     </div>` : ''}
     <ul class="merch-list">
       <li>${pxi('shirt')} Embroidered tee</li>

@@ -71,8 +71,8 @@ export const followXHtml = PORTAL ? '' : `<a class="follow-x" href="https://x.co
 export const KOFI_URL = 'https://ko-fi.com/onemorecrypt';
 /** The merch shop (Fourthwall). Never linked on game portals. */
 export const SHOP_URL = 'https://shop.onemorecrypt.com/';
-/** The shop's launch code: the link applies it at checkout. Shown until PROMO_UNTIL. */
-export const PROMO = { code: 'FIRSTFLOOR', off: 15, uses: 10, url: 'https://shop.onemorecrypt.com/promo/FIRSTFLOOR', until: Date.UTC(2026, 11, 7, 17) };
+/** The shop's launch code: the link applies it at checkout. Shown in the merch pop-up until `until` (the end of 2026, Central). */
+export const PROMO = { code: 'FIRSTFLOOR', off: 15, uses: 10, url: 'https://shop.onemorecrypt.com/promo/FIRSTFLOOR', until: Date.UTC(2027, 0, 1, 6) };
 export const DISCORD_URL = 'https://discord.gg/V454sdbTQH';
 
 /** The community server: results, deep runs, bugs and ideas. */
