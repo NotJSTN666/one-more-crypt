@@ -23,14 +23,17 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
-    date: '2026-12-08',
-    title: 'Four relics, retuned',
+    date: '2026-12-09',
+    title: 'The deep, rebalanced',
     notes: [
+      "🕳️ The Abyss no longer hits harder the more max HP you have. Past floor 30 each foe hit deals 1 more for every floor deeper (2 in the Daily), so a big health pool keeps you alive instead of making every blow bigger.",
+      "❤️ Max HP now goes up to 299, not 99. Any max HP past that heals you instead of going to waste.",
+      "🗡️ New rare relic, the Sanguine Blade: +1 attack for every 5 max HP you have, per copy, but each attack costs you 2 HP (never below 1). Made for tank builds.",
       "🐉 Wyrm Scale now takes 10% off each hit per copy when that's more than its 1 per copy, so it still counts when foes hit for dozens.",
       "🩸 Blood Pact now wakes at a quarter of your max HP (4 HP at least), not only at 4 HP, so it can switch on when foes hit hard.",
       "📜 Heretic's Codex is only ever yours by choice: chests, vaults and the Black Tome no longer hand it over. While you hold it, offers can still show the commons your rares need: Frost Sigil for Glacial Shatter, Ember Brand for Wildfire, Storm Rune for Iron Conductor.",
       "🕯️ The Votive Candle now heals after the Hellfire Pact's sting when you enter a floor, so it can make it good.",
-      "📅 These apply to new runs in Endless, the story and Crypt Race from today, and to the Daily and the Horde from tomorrow's crypt. Runs already started keep the old rules.",
+      "📅 All of this applies to new runs in Endless, the story and Crypt Race from today, and to the Daily and the Horde from tomorrow's crypt. Runs already started keep the old rules.",
     ],
     go: ['endless'],
   },

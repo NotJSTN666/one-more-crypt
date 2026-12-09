@@ -667,8 +667,8 @@ export const LEAN_DAILY = 19;
 export const MISSILE_DAILY = 23;
 /** The Hunt (Death from floor 60, far tougher foes past 30) is the Daily's rule from this crypt. */
 export const HUNT_DAILY = 46;
-/** The retuned relics (Wyrm Scale, Blood Pact, Heretic's Codex, Votive Candle) join the Daily and Horde from this crypt. */
-export const RETUNE_DAILY = 57;
+/** The retuned rules (four relics, the Abyss by floor, the 299 HP cap, the Sanguine Blade) join the Daily and Horde from this crypt. */
+export const RETUNE_DAILY = 58;
 
 /** The daily crypt is identical for everyone; Endless uses your hero and unlocks. */
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {

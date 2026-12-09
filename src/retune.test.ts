@@ -11,8 +11,12 @@ type Inner = {
   enterFloor(f: number): void;
   makeOffer(): { relics: { id: RelicId; rarity: string }[] };
   randomRelic(rng: () => number, filter: (r: { id: RelicId }) => boolean): { id: RelicId } | null;
-  enemies: { hp: number; dead: boolean; ally: boolean }[];
+  enemies: { hp: number; dead: boolean; ally: boolean; x: number; y: number }[];
   combat(): number;
+  abyssDamage(): number;
+  changeMaxHp(delta: number): void;
+  playerAttack(e: unknown, dir: { x: number; y: number }): void;
+  floor: number;
 };
 const inner = (g: Game) => g as unknown as Inner;
 const hit = (g: Game, amount: number) => {
@@ -110,5 +114,65 @@ describe('Retuned relics', () => {
       inner(g).enterFloor(12);
       expect(g.player.hp).toBe(hp);
     }
+  });
+
+  it('the Abyss adds a set amount a floor: 1 in Endless, 2 in the Daily, not a share of max HP', () => {
+    const at = (mode: 'endless' | 'daily', config: RunConfig, maxHp: number, floor: number) => {
+      const g = new Game(mode, 7, mode === 'daily' ? 58 : 0, config);
+      g.player.maxHp = g.player.hp = maxHp;
+      inner(g).floor = floor;
+      return inner(g).abyssDamage();
+    };
+    expect(at('endless', base, 99, 40)).toBe(30);
+    expect(at('endless', tuned, 99, 40)).toBe(10);
+    expect(at('endless', tuned, 250, 40)).toBe(10);
+    expect(at('daily', { ...tuned, hunt: true }, 99, 40)).toBe(20);
+    expect(at('endless', tuned, 99, 30)).toBe(0);
+    expect(at('endless', tuned, 99, 100)).toBe(70);
+  });
+
+  it('max HP goes up to 299, and what will not fit heals you', () => {
+    const old = new Game('endless', 7, 0, base);
+    old.player.maxHp = 98;
+    old.player.hp = 50;
+    inner(old).changeMaxHp(5);
+    expect([old.player.maxHp, old.player.hp]).toEqual([99, 50]);
+    const g = new Game('endless', 7, 0, { ...tuned, hero: 'rogue' });
+    g.player.maxHp = 98;
+    g.player.hp = 50;
+    inner(g).changeMaxHp(5);
+    expect([g.player.maxHp, g.player.hp]).toEqual([103, 50]);
+    g.player.maxHp = 297;
+    inner(g).changeMaxHp(5);
+    expect([g.player.maxHp, g.player.hp]).toEqual([299, 53]);
+    expect(g.maxHpCap).toBe(299);
+  });
+
+  it('the Sanguine Blade is only offered under the retuned rules', () => {
+    const offered = (config: RunConfig) => new Game('endless', 7, 0, config).config.pool.includes('sanguine');
+    expect(offered(tuned)).toBe(true);
+    expect(offered(base)).toBe(false);
+    // An older log never gets it back on replay.
+    expect(offered(Game.parseLog(new Game('endless', 7, 0, base).header(), 'endless').config)).toBe(false);
+    expect(offered(Game.parseLog(new Game('endless', 7, 0, tuned).header(), 'endless').config)).toBe(true);
+  });
+
+  it('the Sanguine Blade adds a fifth of max HP a copy to attack, and each attack costs 2 HP', () => {
+    const g = new Game('endless', 7, 0, { ...tuned, hero: 'rogue' });
+    g.player.maxHp = g.player.hp = 100;
+    const atk = g.atk;
+    inner(g).addRelic('sanguine');
+    expect(g.atk).toBe(atk + 20);
+    inner(g).addRelic('sanguine');
+    expect(g.atk).toBe(atk + 40);
+    const foe = inner(g).enemies.find((e) => !e.dead && !e.ally)!;
+    foe.hp = 999;
+    inner(g).playerAttack(foe, { x: 1, y: 0 });
+    expect(g.player.hp).toBe(98);
+    g.player.hp = 2;
+    inner(g).playerAttack(foe, { x: 1, y: 0 });
+    expect(g.player.hp).toBe(1);
+    inner(g).playerAttack(foe, { x: 1, y: 0 });
+    expect(g.player.hp).toBe(1);
   });
 });

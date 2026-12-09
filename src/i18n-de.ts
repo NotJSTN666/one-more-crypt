@@ -420,6 +420,8 @@ const T: Record<string, string> = {
   "Every {0}th turn, time stops: every foe is frozen for a turn.": "Jede {0}. Runde steht die Zeit still: Alle Gegner sind eine Runde eingefroren.",
   "Resting heals {0} more and potions heal {1} more.": "Rasten heilt {0} mehr und Tränke heilen {1} mehr.",
   "Hits on you deal {0} less damage, or {1}% less when that's more (never below {2}).": "Treffer gegen dich machen {0} weniger Schaden, oder {1} % weniger, wenn das mehr ist (nie unter {2}).",
+  "Sanguine Blade": "Sanguinische Klinge",
+  "+{0} attack for every {1} max HP you have, but each attack costs you {2} HP (never below {3}).": "+{0} Angriff je {1} max. LP, aber jeder Angriff kostet dich {2} LP (nie unter {3}).",
   "A wisp strikes a random foe for {0} damage every turn.": "Ein Irrlicht trifft jede Runde einen zufälligen Gegner für {0} Schaden.",
   "Every {0}th turn the bell tolls: {1} damage to every foe.": "Jede {0}. Runde schlägt die Glocke: {1} Schaden an allen Gegnern.",
   "Relic offerings show only rare and cursed relics, plus the commons your rares need. Only ever taken by choice.": "Reliktangebote zeigen nur seltene und verfluchte Relikte, dazu die gewöhnlichen, die deine seltenen brauchen. Nur durch eigene Wahl zu bekommen.",

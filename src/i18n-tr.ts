@@ -420,6 +420,8 @@ const T: Record<string, string> = {
   "Every {0}th turn, time stops: every foe is frozen for a turn.": "Her {0}. turda zaman durur: tüm düşmanlar bir tur donar.",
   "Resting heals {0} more and potions heal {1} more.": "Dinlenmek {0} daha, iksirler {1} daha fazla iyileştirir.",
   "Hits on you deal {0} less damage, or {1}% less when that's more (never below {2}).": "Sana gelen vuruşlar {0} daha az hasar verir, ya da daha fazlaysa %{1} daha az (asla {2} altına inmez).",
+  "Sanguine Blade": "Kızıl Kılıç",
+  "+{0} attack for every {1} max HP you have, but each attack costs you {2} HP (never below {3}).": "Her {1} maks CP için +{0} saldırı, ama her saldırı sana {2} CP'ye mal olur (asla {3} altına inmez).",
   "A wisp strikes a random foe for {0} damage every turn.": "Bir cin her tur rastgele bir düşmana {0} hasar verir.",
   "Every {0}th turn the bell tolls: {1} damage to every foe.": "Her {0}. turda çan çalar: tüm düşmanlara {1} hasar.",
   "Relic offerings show only rare and cursed relics, plus the commons your rares need. Only ever taken by choice.": "Kalıntı teklifleri yalnızca nadir ve lanetli kalıntılar, bir de nadirlerinin ihtiyaç duyduğu sıradanları gösterir. Yalnızca seçerek alınır.",

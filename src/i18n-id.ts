@@ -420,6 +420,8 @@ const T: Record<string, string> = {
   "Every {0}th turn, time stops: every foe is frozen for a turn.": "Setiap giliran ke-{0}, waktu berhenti: semua musuh membeku satu giliran.",
   "Resting heals {0} more and potions heal {1} more.": "Istirahat memulihkan {0} lebih banyak dan ramuan memulihkan {1} lebih banyak.",
   "Hits on you deal {0} less damage, or {1}% less when that's more (never below {2}).": "Serangan ke kamu memberi {0} damage lebih sedikit, atau {1}% lebih sedikit jika itu lebih besar (tak pernah di bawah {2}).",
+  "Sanguine Blade": "Pedang Sanguin",
+  "+{0} attack for every {1} max HP you have, but each attack costs you {2} HP (never below {3}).": "+{0} serangan untuk setiap {1} HP maks, tapi tiap serangan memakan {2} HP (tak pernah di bawah {3}).",
   "A wisp strikes a random foe for {0} damage every turn.": "Cahaya gaib menyerang musuh acak sebesar {0} damage setiap giliran.",
   "Every {0}th turn the bell tolls: {1} damage to every foe.": "Setiap giliran ke-{0} lonceng berdentang: {1} damage ke semua musuh.",
   "Relic offerings show only rare and cursed relics, plus the commons your rares need. Only ever taken by choice.": "Tawaran relik hanya menampilkan relik langka dan terkutuk, plus relik biasa yang dibutuhkan relik langkamu. Hanya didapat lewat pilihan.",

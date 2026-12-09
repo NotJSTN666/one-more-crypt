@@ -738,6 +738,13 @@ var RECIPES = {
     ...[[9, 18], [12, 18]].map(([x, y]) => ({ t: 'poly', pts: [[x, y], [x + 2, y], [x + 1, y - 3]], m: 'bone' })),
   ] },
 };
+// Added with the retuned rules: a blade of blood, dripping.
+RECIPES.sanguine = { name: 'Sanguine Blade', old: '🗡️', s: [
+  ...sword(4, 20, 20, 4, 'blood', 'gold'),
+  { t: 'line', x1: 16.5, y1: 9, x2: 16.5, y2: 12.5, w: 1.2, m: 'blood', seam: false },
+  { t: 'circle', x: 16.5, y: 13.2, r: 1.2, m: 'blood', seam: false, nobevel: true },
+  { t: 'circle', x: 16.5, y: 17.5, r: 1, m: 'blood', seam: false, nobevel: true },
+] };
 // The hand-drawn ones.
 for (const id of ['fang', 'heart', 'ember', 'crown', 'tome', 'hourglass', 'chalice', 'phylactery', 'echo', 'mirror', 'lantern', 'scythe']) {
   const old = { fang: '🦷', heart: '🫀', ember: '🔥', crown: '👑', tome: '📕', hourglass: '⏳', chalice: '🍷', phylactery: '⚱️', echo: '🔔', mirror: '🛡️', lantern: '🏮', scythe: '🌙' }[id];
@@ -745,7 +752,7 @@ for (const id of ['fang', 'heart', 'ember', 'crown', 'tome', 'hourglass', 'chali
 }
 var TITLE = 'All relic icons · 24×24 (old emoji on the left)';
 var GROUPS = [
-  ['Relics', ['fang', 'heart', 'whetstone', 'thorns', 'ember', 'frost', 'storm', 'bloom', 'dust', 'mark', 'lantern', 'crown', 'pact', 'whirl', 'pike', 'candle', 'hellfire', 'coin', 'dice', 'wildfire', 'shatter', 'conductor', 'mirror', 'phylactery', 'flask', 'harvest', 'echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'rosary', 'idol', 'hourglass', 'chalice', 'scale', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass', 'magnet', 'drum', 'spade', 'invitation', 'orbit', 'quiver']],
+  ['Relics', ['fang', 'heart', 'whetstone', 'thorns', 'ember', 'frost', 'storm', 'bloom', 'dust', 'mark', 'lantern', 'crown', 'pact', 'whirl', 'pike', 'candle', 'hellfire', 'coin', 'dice', 'wildfire', 'shatter', 'conductor', 'mirror', 'phylactery', 'flask', 'harvest', 'echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'rosary', 'idol', 'hourglass', 'chalice', 'scale', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass', 'magnet', 'drum', 'spade', 'invitation', 'orbit', 'quiver', 'sanguine']],
   ['Fusions', ['plasma', 'zero', 'vheart', 'aegis', 'reaper', 'pyre', 'eternal', 'fate', 'oath', 'lichbook', 'dragon', 'twinblade', 'suneater', 'bastion', 'immortal', 'wager', 'thousand', 'dracolich']],
   ['Abyss boons', ['edge', 'ward', 'veil', 'gravecandle', 'tithe', 'vigor', 'mend', 'dusk']],
   ['Night Shift relics (the rest share the icons above)', ['bell', 'scythe', 'wisps', 'spikes', 'lance', 'totem', 'hound', 'spectre', 'bulwark', 'knives', 'legion', 'nova', 'arrowrain', 'orb', 'slam', 'toll', 'boots', 'moss', 'lens', 'cloak']],

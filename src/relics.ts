@@ -57,6 +57,8 @@ export type RelicId =
   | 'invitation'
   | 'orbit'
   | 'quiver'
+  // Added with the retuned rules (run log version 24)
+  | 'sanguine'
   // Fused at the Soul Forge, never offered
   | FusedId;
 
@@ -81,6 +83,8 @@ export interface RelicDef {
   endless?: true;
   /** Only ever offered in the Horde, from this log version on, so the other modes' offers stay the same. */
   horde?: 14 | 15 | 16;
+  /** Only ever offered under the retuned rules (run log version 24), so older runs replay unchanged. */
+  retune?: true;
 }
 
 export const RELICS: RelicDef[] = [
@@ -140,6 +144,8 @@ export const RELICS: RelicDef[] = [
   { id: 'invitation', name: "Reaper's Invitation", emoji: '💌', rarity: 'cursed', maxStack: 1, horde: 15, desc: () => `Death joins at wave 15 instead of 25, but every point you score is worth 1.5×.` },
   { id: 'orbit', name: 'Whirling Skulls', emoji: '☠️', rarity: 'rare', maxStack: 3, horde: 16, desc: (n) => `${n === 1 ? 'A skull circles' : `${n} skulls circle`} you two steps out, striking each foe ${n === 1 ? 'it sweeps' : 'they sweep'} through for 2 damage.` },
   { id: 'quiver', name: 'Bone Quiver', emoji: '🏹', rarity: 'common', maxStack: 3, horde: 16, desc: (n) => `Every step fires ${n === 1 ? 'a bone dart' : `${n} bone darts`} in random directions, each dealing 2 damage to the first foe within 5 steps.` },
+  // With the retuned rules: a blade for big health pools.
+  { id: 'sanguine', name: 'Sanguine Blade', emoji: '🗡️', rarity: 'rare', maxStack: 3, retune: true, desc: (n) => `+${n} attack for every 5 max HP you have, but each attack costs you 2 HP (never below 1).` },
 ];
 
 /** How many steps away the Grave Magnet reaches with this many held. */

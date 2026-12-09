@@ -442,7 +442,12 @@ const REST_HEAL = 4;
 const MAX_ENEMIES = 9;
 const MAX_THRALLS = 3;
 const MAX_HP_CAP = 99;
-/** Below this floor, every enemy hit also takes a growing share of your max HP. */
+/** The max HP cap with the retuned rules. */
+const RETUNE_HP_CAP = 299;
+/**
+ * Below this floor, every enemy hit also deals extra damage: a growing share of your max HP, or
+ * (retuned) a set amount a floor, so a big health pool is worth having.
+ */
 const ABYSS_FLOOR = 30;
 const LOG_VERSION = 3;
 /** Runs with the Soul Forge. */
@@ -498,10 +503,12 @@ const HEAT_LOG_VERSION = 22;
  */
 const LINGER_LOG_VERSION = 23;
 /**
- * Retuned relics (log version 24, every mode; the Daily from RETUNE_DAILY): Wyrm Scale takes a
+ * The retuned rules (log version 24, every mode; the Daily from RETUNE_DAILY): Wyrm Scale takes a
  * share of each hit, Blood Pact wakes at a quarter of max HP, chests and gifts never hand you
  * Heretic's Codex (and under it the commons your rares need can still be offered), and the
- * Votive Candle heals after the Hellfire Pact's sting. Logged with the Heat field, like 23.
+ * Votive Candle heals after the Hellfire Pact's sting. The Abyss adds a set amount a floor instead
+ * of a share of max HP, max HP goes up to 299 (any more heals you), and the Sanguine Blade joins
+ * the pool. Logged with the Heat field, like 23.
  */
 const RETUNE_LOG_VERSION = 24;
 /** Turns on a floor before Death comes for a lingerer, before his own floors (99.9% of floors take fewer). */
@@ -666,7 +673,9 @@ export class Game {
     this.mode = mode;
     this.seed = seed;
     this.dailyNo = dailyNo;
-    this.config = config;
+    // Relics that came with the retune (the Sanguine Blade) only exist under its rules, so older runs keep their offers.
+    const pool = config.pool.filter((id) => !RELIC_BY_ID[id]?.retune || config.retune);
+    this.config = pool.length === config.pool.length ? config : { ...config, pool };
     this.combat = mulberry32(hashSeed(seed, 'combat'));
     const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0);
     this.player.hp = this.player.maxHp = hp;
@@ -707,6 +716,7 @@ export class Game {
     if (this.hero === 'barbarian') atk += Math.floor(missing / 3);
     if (this.hero === 'mage') atk += 2;
     if (this.r('idol') && this.player.hp * 2 <= this.player.maxHp) atk += this.r('idol');
+    atk += this.sanguineEdge();
     // With the fairer rules the Glass Cannon grows: one more for every 4 attack.
     if (this.hero === 'mage' && this.config.fair) atk += Math.floor(atk / 4);
     return atk;
@@ -1591,6 +1601,12 @@ export class Game {
         if (other && other !== e) this.damageEnemy(other, whirl, 'whirl');
       }
     }
+    // The Sanguine Blade drinks from you: 2 HP an attack, never below 1.
+    const blood = this.r('sanguine') ? Math.min(2, this.player.hp - 1) : 0;
+    if (blood > 0) {
+      this.player.hp -= blood;
+      this.events.push({ t: 'hurt', amount: blood, src: 'your Sanguine Blade' });
+    }
     this.checkCleared();
   }
 
@@ -1870,10 +1886,19 @@ export class Game {
     }
   }
 
+  /** The most max HP you can have: 99, or 299 with the retuned rules. */
+  get maxHpCap(): number {
+    return this.config.retune ? RETUNE_HP_CAP : MAX_HP_CAP;
+  }
+
   private changeMaxHp(delta: number) {
-    this.player.maxHp = Math.min(MAX_HP_CAP, Math.max(1, this.player.maxHp + delta));
+    const before = this.player.maxHp;
+    this.player.maxHp = Math.min(this.maxHpCap, Math.max(1, this.player.maxHp + delta));
     this.player.hp = Math.min(this.player.hp, this.player.maxHp);
     if (delta > 0) this.events.push({ t: 'maxhp', amount: delta });
+    // Retuned: max HP that won't fit under the cap heals you instead.
+    const over = delta > 0 && this.config.retune ? before + delta - this.player.maxHp : 0;
+    if (over > 0) this.heal(over);
   }
 
   private heal(amount: number) {
@@ -2792,10 +2817,20 @@ export class Game {
     }
   }
 
-  /** Extra damage in the Abyss, so even unkillable builds eventually fall. */
+  /**
+   * Extra damage in the Abyss, so even unkillable builds eventually fall: 3% of max HP a floor
+   * past ABYSS_FLOOR, or (retuned) 1 a floor in Endless and the story and 2 a floor in the Daily.
+   */
   private abyssDamage(): number {
     const depth = this.floor - ABYSS_FLOOR;
-    return depth > 0 ? Math.ceil((this.player.maxHp * depth * 3) / 100) : 0;
+    if (depth <= 0) return 0;
+    if (this.config.retune) return depth * (this.mode === 'daily' ? 2 : 1);
+    return Math.ceil((this.player.maxHp * depth * 3) / 100);
+  }
+
+  /** The Sanguine Blade's extra attack: a fifth of max HP a copy. */
+  private sanguineEdge(): number {
+    return Math.floor(this.player.maxHp / 5) * this.r('sanguine');
   }
 
   /** Foes go for the player, but will maul a thrall that blocks the way. */
