@@ -229,22 +229,23 @@ def main():
 
     # --- the crypt: a low ostinato and a heartbeat under the crowd ---
     a, b = C['crypt']
-    sc.taiko(a, 0.7)
-    sc.strings(a, 2.0, Em, 0.09, 900)
-    sc.strings(a + 2.0, b - a - 2.0, Cmaj, 0.09, 1000)
-    pattern = [E2, E2, E3, E2, E2, 47, E2, 50]
-    step = 0.3
-    k = 0
-    while a + k * step < b - 0.05:
-        t = a + k * step
-        root = E2 if t < a + 2.0 else 36
-        m = pattern[k % 8] - E2 + root
-        sc.pluck(t, m, 0.11 + 0.05 * (k % 2 == 0), -0.3 if k % 2 else 0.3)
-        k += 1
-    for t in np.arange(a, b, 1.2):
-        sc.pulse(t + 0.6, 0.45)
-    for t in np.arange(a + 2.4, b, 0.6):
-        sc.taiko(t, 0.25 + 0.15 * (t - a) / (b - a), 0.2 * np.sin(t * 5))
+    if b - a > 0.5:  # left out of the ten-second cut
+        sc.taiko(a, 0.7)
+        sc.strings(a, 2.0, Em, 0.09, 900)
+        sc.strings(a + 2.0, b - a - 2.0, Cmaj, 0.09, 1000)
+        pattern = [E2, E2, E3, E2, E2, 47, E2, 50]
+        step = 0.3
+        k = 0
+        while a + k * step < b - 0.05:
+            t = a + k * step
+            root = E2 if t < a + 2.0 else 36
+            m = pattern[k % 8] - E2 + root
+            sc.pluck(t, m, 0.11 + 0.05 * (k % 2 == 0), -0.3 if k % 2 else 0.3)
+            k += 1
+        for t in np.arange(a, b, 1.2):
+            sc.pulse(t + 0.6, 0.45)
+        for t in np.arange(a + 2.4, b, 0.6):
+            sc.taiko(t, 0.25 + 0.15 * (t - a) / (b - a), 0.2 * np.sin(t * 5))
 
     # --- the fall: faster, wind rising, the bell at Death's line, a hit on the landing ---
     a, b = C['fall']
@@ -271,11 +272,12 @@ def main():
 
     # --- the deepest five: a stab on each card, then a held breath, then the reveal ---
     chords = [Em, Cmaj, Am, Bmaj]
+    card = S['cards'][1] - S['cards'][0] if len(S['cards']) > 1 else 0.95
     for t, ch in zip(S['cards'], chords):
         sc.taiko(t, 0.75)
-        sc.brass(t, ch[:3], 0.24, 0.9)
-        sc.strings(t, 0.95, ch, 0.08, 1200, 0.05, 0.3)
-        sc.pulse(t + 0.475, 0.35)
+        sc.brass(t, ch[:3], 0.24, min(0.9, card * 1.4))
+        sc.strings(t, card, ch, 0.08, 1200, 0.05, 0.3)
+        sc.pulse(t + card / 2, 0.35)
     drop = S['drop']
     sc.riser(drop - 1.7, drop - 0.4, 0.5)
     sc.boom(drop, 1.3)
@@ -287,14 +289,15 @@ def main():
 
     # --- the faithful: quiet strings, a bell for each hero's candles ---
     a, b = C['faithful']
-    third = (b - a) / 3
-    sc.strings(a, third, Cmaj, 0.08, 1200, 0.4)
-    sc.strings(a + third, third, Gmaj, 0.08, 1300, 0.3)
-    sc.strings(a + 2 * third, third, Dmaj, 0.08, 1400, 0.3, 0.6)
-    for k, t in enumerate(S['candles']):
-        sc.bell(t, [76, 79, 81, 83, 86][k % 5], 0.09, 2.2, -0.6 + 0.3 * k)
-    for t in np.arange(a + 0.2, b, 0.8):
-        sc.pulse(t, 0.18)
+    if b - a > 0.5:  # left out of the ten-second cut
+        third = (b - a) / 3
+        sc.strings(a, third, Cmaj, 0.08, 1200, 0.4)
+        sc.strings(a + third, third, Gmaj, 0.08, 1300, 0.3)
+        sc.strings(a + 2 * third, third, Dmaj, 0.08, 1400, 0.3, 0.6)
+        for k, t in enumerate(S['candles']):
+            sc.bell(t, [76, 79, 81, 83, 86][k % 5], 0.09, 2.2, -0.6 + 0.3 * k)
+        for t in np.arange(a + 0.2, b, 0.8):
+            sc.pulse(t, 0.18)
 
     # --- the end: the bell tolls and it all comes to rest ---
     a, b = C['end']

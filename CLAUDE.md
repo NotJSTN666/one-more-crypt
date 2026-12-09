@@ -5,3 +5,4 @@
   Keep it clear of TikTok's top bar and bottom caption area (tall cut: about y 1330–1530 of 1920).
 - Center everything: titles, pictures, the address tag, on the frame's middle line (x 540 of 1080).
 - Keep them snappy: about 10–15 seconds, a new beat every 1–2 seconds, the hook in the first second.
+  The nightly recap film is exactly 10 seconds.
