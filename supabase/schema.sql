@@ -1133,15 +1133,163 @@ drop policy if exists "own daily resets" on public.daily_resets;
 create policy "own daily resets" on public.daily_resets for select to authenticated using (user_id = auth.uid());
 grant select on public.daily_resets to authenticated;
 
--- Progress lives on the player's device and is merged into the account (the higher value wins),
--- so it can be edited in the browser. Keep impossible Soul totals off the account (and so off every
--- board and Hall): the most anyone had honestly earned by December 2026 was about 170,000.
-create or replace function public.profiles_sane_meta() returns trigger language plpgsql as $$
+-- The server's check on saved progress. Progress lives on the player's device and is merged into the
+-- account, so a browser edit can put anything there. sane_meta() takes a player's progress and
+-- returns it with every part the server can check held to what their recorded play supports:
+--
+--   Souls earned   at most 150 a recorded floor + 3,000 a day since sign-up + 15,000
+--                  (honest players earn 36 to 87 a floor); Souls held at most Souls earned.
+--   Deepest floor  at most 10 past the deepest recorded run (floor 30 at least: the story goes to 20),
+--                  or as deep as a hero's Souls vouch for (25 a floor; honest runs earn 36 to 87),
+--                  while the heroes' Souls add up to no more than Souls earned. Runs played before
+--                  signing in aren't recorded, so that's how they count.
+--   Streak, Dailies  at most 3 more than the Dailies recorded on the account.
+--   Podiums        only places the Daily board shows (or better).
+--   Vault, Patron  only the keeper has the vault; Patron only for real patrons.
+--   Bought         emptied when it costs more Souls than were earned.
+--   Worn           outfits, look, title and name style that the checked progress doesn't unlock
+--                  are taken off. Unlocks only the device can know are left alone.
+--
+-- profiles_sane_meta runs it on every save, so boards, Halls and the recap only ever see checked
+-- progress. public.cosmetic_rules is filled by supabase/cosmetic-rules.sql (scripts/cosmetic-rules.ts).
+create table if not exists public.cosmetic_rules (id text not null, slot text not null, kind text not null, n int not null default 0, primary key (slot, id));
+alter table public.cosmetic_rules enable row level security;
+
+create or replace function public.cosmetic_ok(s text, i text, bought jsonb, deep int, best int, rnk int, patron boolean, wins int, places int[], dailies int)
+returns boolean language sql stable set search_path = public as $$
+  select coalesce((select case r.kind
+      when 'cost' then bought ? i
+      when 'floor' then deep >= r.n
+      when 'streak' then best >= r.n
+      when 'rank' then rnk >= r.n
+      when 'patron' then patron
+      when 'wins' then wins >= r.n
+      when 'podium' then r.n = any(places)
+      when 'dailies' then dailies >= r.n
+      else true end
+    from public.cosmetic_rules r where r.slot = s and r.id = i), true)
+$$;
+
+create or replace function public.sane_meta(uid uuid, m jsonb) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  ranks constant numeric[] := array[0, 200, 600, 1500, 4000, 10000, 25000, 50000, 100000];
+  rank_names constant text[] := array['Grave Digger', 'Bone Collector', 'Crypt Keeper', 'Death Knight', 'Lich Lord', 'Lord of the Abyss', 'Soulreaver', 'Crypt Sovereign', 'The Eternal'];
+  joined date; floors numeric; top int; days int; cap numeric; deep_cap int;
+  earned numeric; souls numeric; deep int; best int; total int; rnk int; is_patron boolean;
+  pods jsonb := '{}'; places int[] := '{}'; wins int := 0; spent numeric;
+  k text; v jsonb; place int; h text; o jsonb; t text; n int;
+  bought jsonb; vouch boolean;
 begin
-  if jsonb_typeof(new.meta) = 'object' then
-    if jsonb_typeof(new.meta->'souls') = 'number' and (new.meta->>'souls')::numeric > 1000000 then new.meta := jsonb_set(new.meta, '{souls}', '1000000'); end if;
-    if jsonb_typeof(new.meta->'earned') = 'number' and (new.meta->>'earned')::numeric > 1000000 then new.meta := jsonb_set(new.meta, '{earned}', '1000000'); end if;
+  -- The keeper's own account holds every unlock on purpose.
+  if uid = 'ad5d6ad6-bd7b-4952-a0cb-9917d15909fd' or jsonb_typeof(m) is distinct from 'object' then return m; end if;
+
+  select created_at::date into joined from public.profiles where id = uid;
+  select coalesce(sum(floor), 0), coalesce(max(floor), 0) into floors, top from public.runs where user_id = uid;
+  select greatest(top, coalesce(max(floor), 0)) into top from public.challenge_runs where user_id = uid;
+  select count(distinct daily_no) into days from public.runs where user_id = uid and mode = 'daily';
+
+  -- Souls
+  cap := 150 * floors + 3000 * (current_date - coalesce(joined, current_date) + 1) + 15000;
+  earned := least(greatest(case when jsonb_typeof(m->'earned') = 'number' then (m->>'earned')::numeric else 0 end, 0), cap);
+  souls := least(greatest(case when jsonb_typeof(m->'souls') = 'number' then (m->>'souls')::numeric else 0 end, 0), earned);
+  m := m || jsonb_build_object('earned', earned, 'souls', souls);
+  rnk := (select count(*) from unnest(ranks) r where r <= earned) - 1;
+
+  -- Depth
+  top := greatest(top + 10, 30);
+  vouch := false;
+  if jsonb_typeof(m->'heroStats') = 'object' then
+    select coalesce(sum((hs.value->>'souls')::numeric), 0) <= earned into vouch from jsonb_each(m->'heroStats') hs
+      where jsonb_typeof(hs.value->'souls') = 'number';
   end if;
+  deep_cap := top;
+  if jsonb_typeof(m->'heroStats') = 'object' then
+    for k, v in select * from jsonb_each(m->'heroStats') loop
+      if jsonb_typeof(v->'floor') = 'number' then
+        n := greatest(top, case when vouch and jsonb_typeof(v->'souls') = 'number' then floor((v->>'souls')::numeric / 25) else 0 end)::int;
+        if (v->>'floor')::numeric > n then m := jsonb_set(m, array['heroStats', k, 'floor'], to_jsonb(n)); end if;
+        deep_cap := greatest(deep_cap, least((m->'heroStats'->k->>'floor')::numeric, n)::int);
+      end if;
+    end loop;
+  end if;
+  deep := least(case when jsonb_typeof(m->'deepest') = 'number' then (m->>'deepest')::numeric else 0 end, deep_cap)::int;
+  m := jsonb_set(m, '{deepest}', to_jsonb(deep));
+  if jsonb_typeof(m->'best') = 'object' then
+    for k in select jsonb_object_keys(m->'best') loop
+      if jsonb_typeof(m->'best'->k->'floor') = 'number' and (m->'best'->k->>'floor')::numeric > deep_cap then
+        m := jsonb_set(m, array['best', k, 'floor'], to_jsonb(deep_cap));
+      end if;
+    end loop;
+  end if;
+
+  -- Streak and Dailies
+  best := 0;
+  if jsonb_typeof(m->'streak') = 'object' then
+    best := least(case when jsonb_typeof(m->'streak'->'best') = 'number' then (m->'streak'->>'best')::numeric else 0 end, days + 3)::int;
+    n := least(case when jsonb_typeof(m->'streak'->'count') = 'number' then (m->'streak'->>'count')::numeric else 0 end, best)::int;
+    m := jsonb_set(jsonb_set(m, '{streak,best}', to_jsonb(best)), '{streak,count}', to_jsonb(n));
+  end if;
+  total := least(case when jsonb_typeof(m->'dailyTotal') = 'number' then (m->>'dailyTotal')::numeric else 0 end, days + 3)::int;
+  m := jsonb_set(m, '{dailyTotal}', to_jsonb(total));
+
+  -- Podiums: a claimed place stands when the Daily board ranks the player there or better.
+  if jsonb_typeof(m->'podiums') = 'object' then
+    for k, v in select * from jsonb_each(m->'podiums') loop
+      if k ~ '^[0-9]{1,6}$' and jsonb_typeof(v) = 'number' and (v::text)::numeric in (1, 2, 3) then
+        place := (v::text)::int;
+        if exists (select 1 from public.runs r where r.user_id = uid and r.mode = 'daily' and r.daily_no = k::int
+            and 1 + (select count(*) from public.runs b where b.mode = 'daily' and b.daily_no = r.daily_no
+              and (b.floor, b.kills, -b.turns) > (r.floor, r.kills, -r.turns)) <= place) then
+          pods := pods || jsonb_build_object(k, place);
+          places := places || place;
+          if place = 1 then wins := wins + 1; end if;
+        end if;
+      end if;
+    end loop;
+  end if;
+  m := jsonb_set(m, '{podiums}', pods);
+
+  -- Vault and Patron
+  is_patron := exists (select 1 from public.patrons where user_id = uid);
+  m := m || jsonb_build_object('vault', false, 'patron', is_patron);
+
+  -- Bought: what was bought has to fit in what was earned.
+  bought := case when jsonb_typeof(m->'bought') = 'array' then m->'bought' else '[]' end;
+  select coalesce(sum(c), 0) into spent from (select max(r.n) c from public.cosmetic_rules r
+    where r.kind = 'cost' and r.id in (select jsonb_array_elements_text(bought)) group by r.id) x;
+  if spent > earned then bought := '[]'; end if;
+  m := jsonb_set(m, '{bought}', bought);
+
+  -- Worn
+  if jsonb_typeof(m->'outfits') = 'object' then
+    for h, o in select * from jsonb_each(m->'outfits') loop
+      if jsonb_typeof(o) = 'object' then
+        if not cosmetic_ok('look', coalesce(o->>'look', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, array['outfits', h, 'look'], '""'); end if;
+        if not cosmetic_ok('head', coalesce(o->>'head', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, array['outfits', h, 'head'], '""'); end if;
+        if not cosmetic_ok('aura', coalesce(o->>'aura', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, array['outfits', h, 'aura'], '""'); end if;
+      end if;
+    end loop;
+  end if;
+  if not cosmetic_ok('look', coalesce(m->>'look', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, '{look}', '""'); end if;
+  if jsonb_typeof(m->'nameStyle') = 'object' then
+    if not cosmetic_ok('ink', coalesce(m->'nameStyle'->>'ink', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, '{nameStyle,ink}', '""'); end if;
+    if not cosmetic_ok('fx', coalesce(m->'nameStyle'->>'fx', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, '{nameStyle,fx}', '""'); end if;
+  end if;
+  t := coalesce(m->>'title', '');
+  if (t ~ '^podium:[1-3]$' and not (split_part(t, ':', 2)::int = any(places)))
+    or (t = 'patron:1' and not is_patron)
+    or (t like 'rank:%' and coalesce(array_position(rank_names, substr(t, 6)) - 1, 99) > rnk) then
+    m := jsonb_set(m, '{title}', '""');
+  end if;
+  return m;
+end $$;
+revoke all on function public.sane_meta(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.cosmetic_ok(text, text, jsonb, int, int, int, boolean, int, int[], int) from public, anon, authenticated;
+
+create or replace function public.profiles_sane_meta() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.meta := public.sane_meta(new.id, new.meta);
   return new;
 end $$;
 drop trigger if exists profiles_sane_meta on public.profiles;
