@@ -1,7 +1,7 @@
-// Feeds the Ulanzi pixel clock on the desk (AWTRIX 3 firmware): two screens, how many players
+// Feeds the Ulanzi pixel clock on the desk (AWTRIX NG firmware): two screens, how many players
 // have the game open right now (a green dot) and how many runs today's Daily has had (a skull).
 // pg_cron calls it every minute (see schema.sql); it counts both, then publishes them to the
-// clock's two custom apps through a public MQTT broker the clock also listens to. Messages are
+// clock's two pushed apps through a public MQTT broker the clock also listens to. Messages are
 // retained, so a clock that has just switched on shows the numbers at once. The topic prefix is
 // the CLOCK_PREFIX secret (a long random name, so no one else's clock or script lands on it), and
 // a call must carry it in x-clock-key, so only the scheduled job can make it publish.
@@ -21,7 +21,7 @@ function icon(rows: string[]): string {
   const { data: jpg } = jpeg.encode({ data, width: 8, height: 8 }, 100);
   let bin = '';
   for (const b of jpg) bin += String.fromCharCode(b);
-  return btoa(bin);
+  return `data:image/jpeg;base64,${btoa(bin)}`;
 }
 const ICON_LIVE = icon(LIVE);
 const ICON_DAILY = icon(SKULL);
@@ -53,12 +53,13 @@ Deno.serve(async (req) => {
     count(`runs?select=id&mode=eq.daily&daily_no=eq.${n}`),
   ]);
   // lifetime: if the numbers stop coming (say this job fails), the clock marks the screen stale
-  // with a red frame after ten minutes instead of showing an old count as if it were live.
-  const app = (text: string, icon: string, color: string) => JSON.stringify({ text, icon, color, duration: 8, lifetime: 600, lifetimeMode: 1 });
+  // after ten minutes instead of showing an old count as if it were live. AWTRIX NG rejects
+  // unknown keys, so only its own field names go in.
+  const app = (text: string, icon: string, textColor: string) => JSON.stringify({ text, icon, textColor, durationMs: 8000, lifetimeMs: 600_000, lifetimeExpiry: 'mark' });
   const client = await mqtt.connectAsync(BROKER, { clientId: `omc-${crypto.randomUUID().slice(0, 8)}`, connectTimeout: 8000, reconnectPeriod: 0 });
   try {
-    await client.publishAsync(`${prefix}/custom/cryptlive`, app(String(online), ICON_LIVE, '#8CFF9E'), { retain: true, qos: 1 });
-    await client.publishAsync(`${prefix}/custom/cryptdaily`, app(String(plays), ICON_DAILY, '#F2C14E'), { retain: true, qos: 1 });
+    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptlive`, app(String(online), ICON_LIVE, '#8CFF9E'), { retain: true, qos: 1 });
+    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptdaily`, app(String(plays), ICON_DAILY, '#F2C14E'), { retain: true, qos: 1 });
   } finally {
     await client.endAsync();
   }
