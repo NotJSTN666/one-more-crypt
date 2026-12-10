@@ -3231,7 +3231,7 @@ export class Renderer {
    */
   private harvestDetail(ctx: CanvasRenderingContext2D, g: Game, wallAt: (x: number, y: number) => boolean) {
     // Its own random stream, so the rest of the decoration stays as it was.
-    const rng = mulberry32(hashSeed(g.seed, 'harvest', g.lookFloor));
+    let rng = mulberry32(hashSeed(g.seed, 'harvest', g.lookFloor));
     // (muted, so candlelight, the stairs and the hero stay the brightest things on the board)
     const LEAVES = ['#7a2f26', '#8a5a2a', '#8f6d2c', '#6e3f1c', '#5c2d14', '#93582a'];
     const leaf = (x: number, y: number) => {
@@ -3295,6 +3295,9 @@ export class Renderer {
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         if (wallAt(x, y) || g.isWater(x, y) || g.isLava(x, y) || g.bones[y * W + x]) continue;
+        // each tile its own random numbers, so breaking a bone pile (which the background is redrawn
+        // for) doesn't reshuffle the decoration on every tile after it
+        rng = mulberry32(hashSeed(g.seed, 'harvest-tile', g.lookFloor, x, y));
         const px = x * TILE;
         const py = y * TILE;
         const onStairs = stairs && stairs.x === x && stairs.y === y;
@@ -3326,7 +3329,7 @@ export class Renderer {
    */
   private winterDetail(ctx: CanvasRenderingContext2D, g: Game, wallAt: (x: number, y: number) => boolean) {
     // Its own random stream, so the rest of the decoration stays as it was.
-    const rng = mulberry32(hashSeed(g.seed, 'midwinter', g.lookFloor));
+    let rng = mulberry32(hashSeed(g.seed, 'midwinter', g.lookFloor));
     const icicle = (x: number, y: number, len: number) => {
       ctx.fillStyle = 'rgba(200, 235, 255, 0.75)';
       ctx.fillRect(x, y, 2, Math.max(1, len - 2));
@@ -3390,6 +3393,9 @@ export class Renderer {
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         if (wallAt(x, y) || g.isWater(x, y) || g.isLava(x, y) || g.bones[y * W + x]) continue;
+        // each tile its own random numbers, so breaking a bone pile (which the background is redrawn
+        // for) doesn't reshuffle the decoration on every tile after it
+        rng = mulberry32(hashSeed(g.seed, 'midwinter-tile', g.lookFloor, x, y));
         const px = x * TILE;
         const py = y * TILE;
         const onStairs = stairs && stairs.x === x && stairs.y === y;
