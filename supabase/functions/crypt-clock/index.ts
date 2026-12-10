@@ -1,5 +1,6 @@
 // Feeds the Ulanzi pixel clock on the desk (AWTRIX NG firmware): two screens, how many players
-// have the game open right now (a green dot) and how many runs today's Daily has had (a skull).
+// have the game open right now ("2 in the crypt", a green dot) and how many runs today's Daily
+// has had ("77 runs today", a skull).
 // pg_cron calls it every minute (see schema.sql); it counts both, then publishes them to the
 // clock's two pushed apps through a public MQTT broker the clock also listens to. Messages are
 // retained, so a clock that has just switched on shows the numbers at once. The topic prefix is
@@ -54,12 +55,13 @@ Deno.serve(async (req) => {
   ]);
   // lifetime: if the numbers stop coming (say this job fails), the clock marks the screen stale
   // after ten minutes instead of showing an old count as if it were live. AWTRIX NG rejects
-  // unknown keys, so only its own field names go in.
-  const app = (text: string, icon: string, textColor: string) => JSON.stringify({ text, icon, textColor, durationMs: 8000, lifetimeMs: 600_000, lifetimeExpiry: 'mark' });
+  // unknown keys, so only its own field names go in. The words are longer than the screen, so
+  // they scroll, and each screen stays up long enough to scroll them through once.
+  const app = (text: string, icon: string, textColor: string) => JSON.stringify({ text, icon, textColor, durationMs: 12_000, lifetimeMs: 600_000, lifetimeExpiry: 'mark' });
   const client = await mqtt.connectAsync(BROKER, { clientId: `omc-${crypto.randomUUID().slice(0, 8)}`, connectTimeout: 8000, reconnectPeriod: 0 });
   try {
-    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptlive`, app(String(online), ICON_LIVE, '#8CFF9E'), { retain: true, qos: 1 });
-    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptdaily`, app(String(plays), ICON_DAILY, '#F2C14E'), { retain: true, qos: 1 });
+    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptlive`, app(`${online} in the crypt`, ICON_LIVE, '#8CFF9E'), { retain: true, qos: 1 });
+    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptdaily`, app(`${plays} ${plays === 1 ? 'run' : 'runs'} today`, ICON_DAILY, '#F2C14E'), { retain: true, qos: 1 });
   } finally {
     await client.endAsync();
   }
