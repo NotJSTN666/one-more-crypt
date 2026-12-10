@@ -46,3 +46,33 @@ Once a run passes floor 50, the foes stop ending it; only Death does.
 5. **A Heat reward everyone can aim for.** For example, a cosmetic for reaching floor 100 on Heat 5, alongside the weekly crown that only one player a week can win. Do this only after item 1, so the goal is really hard.
 
 **Avoid timers to slow players down.** Death already punishes slow play past floor 150, and races reward speed. Floors are fast because nothing on them needs a decision, and items 1 and 3 fix that better.
+
+## The late Daily: few choices, and foes that can't hurt you (from Stephoid_Creatur, feedback, Dec 10 2026)
+
+**What the player said.** Seven Dailies (#52–58), the best three ending to Death on floors 98, 107 and 131.
+
+- There seems to be a limit on items and on HP, and in the late game you only have about 5 items to choose from.
+- The best part is building room-clearing combos, so why not let players go hard with them?
+- Late foes take a lot of damage but can hardly hurt you, and Death is what ends the run.
+
+**Why.** Endless already lets relics that grow per copy stack without limit (`config.stack`, log version 25), but `runConfig` in `src/meta.ts` only sets it for Endless. The Daily keeps the old copy limits, so late offers shrink to whatever isn't maxed. The Daily's Hunt gives foes far more health past floor 30, but their damage doesn't keep up with a 299 HP pool.
+
+**Simulation (Dec 10 2026).** The Endless bot played 48 runs on the real crypts of Dailies #47–58 (each day's seed and hero) under #58's rules. Half had stacking turned on; everything else was the same, with the same bot seeds. Numbers are for the runs that got past floor 50 (8 without stacking, 9 with).
+
+| | Today's Daily | With stacking |
+|---|---|---|
+| Median floor reached | 84.5 | 94 (best 106) |
+| Different relics offered, floors 60–90 | 20 | 29 |
+| Runs where relics ran out | 2 of 8, around floor 85 | none |
+| Offers with a boon place, floors 70–90 | 22% | 88% |
+| Turns per floor around floor 80 | 16.0 | 13.4 |
+| Lowest health on a floor, past floor 60 | 94–98% | 91–97% |
+
+The bot plays worse than strong players: two-thirds of its runs die before floor 30, and five stopped because it got stuck.
+
+**Plan for a future update (both parts together).**
+
+1. **Stacking in the Daily from a new Daily number**, like `RETUNE_DAILY`. In `runConfig`, set `config.stack` for the Daily from a new constant. `parseLog` needs the same rule, so replays of those Dailies stack too. Keep the deep-foe growth Endless-only (`makeEnemy` checks the mode); the Daily has the Hunt. Everyone on a given day plays the same rules, so the leaderboard stays fair, but scores will run about 10 floors deeper from that day. Say so in What's new.
+2. **Late Daily foes that hit harder.** Scale foe damage with their health past about floor 60 under the Hunt, so a big health pool doesn't make you untouchable. Simulate this before shipping: it could shorten runs a lot. Aim for the bot's lowest health on a floor dropping to about 60–75% past floor 60, without the median depth falling below today's.
+
+The simulation scripts live in the session scratchpad (`dailysim/sim/daily.ts` over the Endless bot). Rebuild them from these notes if they're gone.
