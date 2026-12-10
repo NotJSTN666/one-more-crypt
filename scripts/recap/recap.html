@@ -512,8 +512,9 @@
         MID = 540;
         push(0, t, 1, 1.07, MID, 1000, C.open[1]);
         if (HOOK === 0 || HOOK === 1) {
-          // over the candle in the middle, or below the crypt's door on the graveyard path
-          const y = HOOK === 0 ? 840 : WIDE ? 1250 : 1560;
+          // over the candle in the middle, or below the crypt's door on the graveyard path (in the
+          // tall cut, above the address tag and TikTok's caption, not under them)
+          const y = HOOK === 0 ? 840 : WIDE ? 1250 : 1090;
           if (HOOK === 0) candle(MID, 1400, 9, t, true, clamp(0.6 + t / 0.4));
           small(date, y - 220, 30, HOOK === 0 ? '#9a8fa8' : '#d8cfe0', 1);
           words('Yesterday,', MID, y, HOOK === 0 ? 150 : 130, { color: '#e8dcc4', glow: 'rgba(0,0,0,0.9)' });
