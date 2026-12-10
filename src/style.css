@@ -7568,10 +7568,6 @@ body.midwinter #overlay[data-screen='title'] .logo::before {
 .cut-stage .btn { max-width: 320px; }
 
 /* Sites the game is listed on, under the title's links. */
-.listing-badges { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
-.listing-badges img { display: block; width: 200px; height: auto; opacity: 0.85; }
-.listing-badges a:hover img, .listing-badges a:focus-visible img { opacity: 1; }
-.listing-badges a { color: var(--muted); font-size: 11px; text-decoration: none; }
 
 /* The first-visit tip on a screen (src/screen-tips.ts). */
 .screen-tip { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; padding: 10px 10px 10px 12px; text-align: left; background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 12%, transparent), transparent), var(--panel); border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); }

@@ -2397,7 +2397,6 @@ function showTitle() {
       </div>
     </details>
     <div class="foot-links">${followXHtml}${discordHtml}${kofiHtml}${merchHtml}${PORTAL ? '' : `<a class="follow-x" href="./guide/" target="_blank" rel="noopener">${pxi('book')} Guide</a>`}<a class="follow-x privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener">${pxi('lock')} Privacy</a></div>
-    ${PORTAL ? '' : `<div class="listing-badges">${document.getElementById('listing-badges')?.innerHTML ?? ''}</div>`}
     ${playOffer(PORTAL) ? `<a class="follow-x testers-link play-link" href="${PLAY_URL}" target="_blank" rel="noopener">${pxi('phone')} Get it on Google Play</a>` : ''}
     ${testerOffer(PORTAL) ? '<button type="button" class="follow-x testers-link" id="title-testers">' + pxi('phone') + ' Android testers needed</button>' : ''}
   `);
