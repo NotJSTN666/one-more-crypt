@@ -4,7 +4,7 @@
 // out of date. Pure: no DOM, nothing from the game that needs a browser.
 
 import { COMBOS, ELITES, HEROES } from './content';
-import { FUSED_RELICS, FUSIONS, RELICS, RELIC_BY_ID, ENDLESS_RELICS, UNLOCKABLE_RELICS, type RelicDef } from './relics';
+import { FUSED_RELICS, FUSIONS, RELICS, RELIC_BY_ID, ENDLESS_RELICS, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type RelicDef } from './relics';
 
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -37,7 +37,8 @@ function relicTags(r: RelicDef): string {
   if (ENDLESS_RELICS.includes(r.id)) tags.push('Endless only');
   else if (r.horde) tags.push('Horde only');
   else if (UNLOCKABLE_RELICS.includes(r.id)) tags.push('Unlock in the Ossuary');
-  if (r.maxStack > 1) tags.push(`stacks to ${r.maxStack}`);
+  if (UNCAPPED_RELICS.has(r.id)) tags.push(`stacks to ${r.maxStack}, no limit in Endless`);
+  else if (r.maxStack > 1) tags.push(`stacks to ${r.maxStack}`);
   return tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('');
 }
 

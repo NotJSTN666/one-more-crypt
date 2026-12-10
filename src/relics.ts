@@ -153,6 +153,12 @@ export function magnetRange(n: number): number {
   return n > 0 ? n + 1 : 0;
 }
 
+/** Relics with no limit under Endless stacking. The rest keep theirs: more copies would freeze foes for good, block every hit or pass 100%. */
+export const UNCAPPED_RELICS: ReadonlySet<RelicId> = new Set<RelicId>([
+  'fang', 'heart', 'whetstone', 'thorns', 'ember', 'storm', 'bloom', 'mark', 'lantern', 'whirl', 'candle', 'hellfire', 'shatter', 'conductor',
+  'flask', 'harvest', 'mask', 'rosary', 'idol', 'chalice', 'wisp', 'doom', 'headsman', 'thunder', 'leech', 'sanguine', 'pact',
+]);
+
 /** Relics that start locked in Endless and are bought in the Ossuary. */
 export const UNLOCKABLE_RELICS: RelicId[] = ['echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass'];
 

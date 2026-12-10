@@ -698,6 +698,8 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   if (vigor) config.vigor = vigor;
   if (heat) config.heat = heat;
   if (mode === 'endless') config.linger = true;
+  // Relics stack past their old limits, and deep foes grow tougher (Endless only).
+  if (mode === 'endless') config.stack = true;
   config.retune = true;
   return config;
 }

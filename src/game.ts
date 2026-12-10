@@ -4,7 +4,7 @@
 
 import { ELITE_MODS, HERO_BY_ID, type EliteMod, type FeatureKind, type HeroId } from './content';
 import {
-  ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, LEGACY_RELICS, RELICS, RELIC_BY_ID, RARITY_WEIGHT, UNLOCKABLE_RELICS, type FusedId, type FusionDef, type RelicDef, type RelicId, withFusions,
+  ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, LEGACY_RELICS, RELICS, RELIC_BY_ID, RARITY_WEIGHT, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type FusedId, type FusionDef, type RelicDef, type RelicId, withFusions,
   magnetRange,
 } from './relics';
 import { hashSeed, mulberry32, randInt, weightedPick, type Rng } from './rng';
@@ -280,6 +280,8 @@ export interface RunConfig {
   heat?: number;
   /** Retuned relics (log version 24 and later): see RETUNE_LOG_VERSION. */
   retune?: boolean;
+  /** Endless relics stack past their old limits, and deep foes grow tougher (log version 25 and later): see STACK_LOG_VERSION. */
+  stack?: boolean;
 }
 
 // ---------- Heat ----------
@@ -511,6 +513,16 @@ const LINGER_LOG_VERSION = 23;
  * the pool. Logged with the Heat field, like 23.
  */
 const RETUNE_LOG_VERSION = 24;
+/**
+ * Endless stacking (log version 25, Endless only): relics whose effect grows with each copy have no
+ * limit (see UNCAPPED_RELICS), so late offers stay real choices instead of +1 attack or Souls. Once
+ * every relic has reached its old limit, each offer's last place is an Abyss boon. Past
+ * DEEP_FOES_FROM, foes gain DEEP_FOES_HP% health and half that in damage for every floor further
+ * down, so a stronger build clears faster and reaches deeper before Death. Logged like 24.
+ */
+const STACK_LOG_VERSION = 25;
+export const DEEP_FOES_FROM = 100;
+export const DEEP_FOES_HP = 5;
 /** Turns on a floor before Death comes for a lingerer, before his own floors (99.9% of floors take fewer). */
 export const LINGER_TURNS = 60;
 export const LINGER_BOSS_TURNS = 80;
@@ -804,6 +816,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.stack) return `#${STACK_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.retune) return `#${RETUNE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.linger) return `#${LINGER_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.heat) return `#${HEAT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat}|`;
@@ -1189,6 +1202,10 @@ export class Game {
     const hunted = this.config.hunt && scaled ? Math.max(0, this.floor - HUNT_FROM) : 0;
     const hpBonus = scaled ? Math.floor(((this.floor - 1) / 4 + late) * (1 + 0.05 * hunted) + info.hp * 0.05 * hunted) : 0;
     const dmgBonus = scaled ? Math.floor((this.floor - 1) / 6) + Math.floor(late / 3) + Math.floor(hunted / 3) : 0;
+    // Endless stacking: past DEEP_FOES_FROM, DEEP_FOES_HP% more health a floor and half that in damage.
+    const deeper = scaled && this.config.stack && this.mode === 'endless' ? Math.max(0, this.floor - DEEP_FOES_FROM) : 0;
+    const deepHp = Math.floor(((info.hp + hpBonus) * DEEP_FOES_HP * deeper) / 100);
+    const deepDmg = Math.floor(((info.dmg + dmgBonus) * DEEP_FOES_HP * deeper) / 200);
     // Heat 1: a quarter more health on every foe (bosses too); Heat 4: they hit 1 harder.
     const hide = this.heatAt(1) && kind !== 'thrall' && kind !== 'hound' ? Math.floor((info.hp + hpBonus) / 4) : 0;
     const teeth = this.heatAt(4) && kind !== 'thrall' && kind !== 'hound' ? 1 : 0;
@@ -1197,10 +1214,10 @@ export class Game {
       kind,
       x,
       y,
-      hp: info.hp + hpBonus + hide,
-      maxHp: info.hp + hpBonus + hide,
+      hp: info.hp + hpBonus + hide + deepHp,
+      maxHp: info.hp + hpBonus + hide + deepHp,
       // Early Brutes hit a little softer, so one bad bump on floor 4 isn't the end.
-      dmg: info.dmg + dmgBonus + teeth - (this.config.mercy && kind === 'brute' && this.floor < 6 ? 1 : 0),
+      dmg: info.dmg + dmgBonus + teeth + deepDmg - (this.config.mercy && kind === 'brute' && this.floor < 6 ? 1 : 0),
       burn: 0,
       burnDmg: 0,
       frozen: 0,
@@ -1624,7 +1641,17 @@ export class Game {
   private inPool(r: RelicDef): boolean {
     const hordeLevel = this.config.arsenal ? 16 : this.config.armory ? 15 : this.config.magnet ? 14 : 0;
     const offered = r.horde ? hordeLevel >= r.horde : this.config.pool.includes(r.id);
-    return offered && this.own(r.id) < r.maxStack && !(this.config.waves && r.id === 'key');
+    return offered && this.own(r.id) < this.relicCap(r) && !(this.config.waves && r.id === 'key');
+  }
+
+  /** How many copies of a relic this run can hold: no limit on the ones that grow with each copy under Endless stacking. */
+  relicCap(r: RelicDef): number {
+    return this.config.stack && UNCAPPED_RELICS.has(r.id) ? Infinity : r.maxStack;
+  }
+
+  /** Whether every relic in the pool has reached its listed limit (under stacking, the uncapped ones can still go higher). */
+  private pastLimits(): boolean {
+    return !RELICS.some((r) => this.config.pool.includes(r.id) && this.own(r.id) < r.maxStack);
   }
 
   private randomRelic(rng: Rng, filter: (r: RelicDef) => boolean): RelicDef | null {
@@ -1646,7 +1673,9 @@ export class Game {
       const dark = pool.filter((r) => r.rarity !== 'common' || fed?.has(r.id));
       if (dark.length >= 3) pool = dark;
     }
-    const n = 3 + this.r('coin');
+    // Stacking, past every relic's old limit: the last place is an Abyss boon, so Abyssal Edge and Soul Tithe stay on offer.
+    const boonPlace = Boolean(this.config.stack && this.config.boons && this.pastLimits() && this.openBoons().length);
+    const n = 3 + this.r('coin') - (boonPlace ? 1 : 0);
     const picks: RelicDef[] = [];
     while (picks.length < n && pool.length) {
       const choice = weightedPick(rng, pool, (r) => RARITY_WEIGHT[r.rarity]);
@@ -1655,9 +1684,10 @@ export class Game {
     }
     // Out of relics: the empty places go to Abyss boons.
     const boons: BoonId[] = [];
-    if (this.config.boons && picks.length < 3) {
+    const places = boonPlace ? picks.length + 1 : 3;
+    if (this.config.boons && picks.length < places) {
       const open = this.openBoons();
-      while (picks.length + boons.length < 3 && open.length) boons.push(open.splice(Math.floor(rng() * open.length), 1)[0]);
+      while (picks.length + boons.length < places && open.length) boons.push(open.splice(Math.floor(rng() * open.length), 1)[0]);
     }
     return { relics: picks, boons, restHeal: this.r('grail') ? this.player.maxHp : REST_HEAL + 2 * this.r('chalice') };
   }
@@ -1753,7 +1783,7 @@ export class Game {
 
   /** Every relic is found (or held to its limit): the deep crypt's gifts are boons instead (log version 10 and later). */
   outOfRelics(): boolean {
-    return Boolean(this.config.deep) && !RELICS.some((r) => this.config.pool.includes(r.id) && this.own(r.id) < r.maxStack);
+    return Boolean(this.config.deep) && !RELICS.some((r) => this.config.pool.includes(r.id) && this.own(r.id) < this.relicCap(r));
   }
 
   /** Boons that can still be taken in this run (the deep ones only from log version 10, Grave Dusk only with Death). */
@@ -3180,7 +3210,8 @@ export class Game {
     const hunt = Number(m[1]) === HUNT_LOG_VERSION || (Number(m[1]) > HUNT_LOG_VERSION && mode === 'daily');
     const linger = Number(m[1]) >= LINGER_LOG_VERSION && mode === 'endless';
     const retune = Number(m[1]) >= RETUNE_LOG_VERSION;
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}) };
+    const stack = Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless';
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;
