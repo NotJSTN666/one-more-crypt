@@ -167,6 +167,7 @@ const T: Record<string, string> = {
   "Privacy": "Gizlilik",
   "What's new": "Yenilikler",
   "Settings": "Ayarlar",
+  "Get it on Google Play": "Google Play'den edinin",
   "Android testers needed": "Android test kullanıcıları aranıyor",
   "Support One More Crypt": "One More Crypt'i destekle",
   "Live: {a} · Horde, wave {0}": "Canlı: {a} · Orda, dalga {0}",

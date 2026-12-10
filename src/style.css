@@ -6435,6 +6435,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 
 /* The title page's "Android testers needed" link, under the other links. */
 .testers-link { display: block; margin: 10px auto 0; background: none; border: 0; border-bottom: 1px dashed currentColor; color: var(--gold); cursor: pointer; padding: 4px 0; }
+.play-link { width: max-content; text-decoration: none; }
 .testers-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 
 /* Bring a friend: the card over the Daily's results (built on the tester card). */

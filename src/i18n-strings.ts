@@ -188,6 +188,7 @@ export const STRINGS: Record<string, Row> = {
   Privacy: ['Privacidad', 'Privacidade', 'Confidentialité'],
   "What's new": ['Novedades', 'Novidades', 'Nouveautés'],
   Settings: ['Ajustes', 'Configurações', 'Réglages'],
+  'Get it on Google Play': ['Disponible en Google Play', 'Disponível no Google Play', 'Disponible sur Google Play'],
   'Android testers needed': ['Se buscan testers de Android', 'Precisamos de testers Android', 'Testeurs Android recherchés'],
   'Support One More Crypt': ['Apoya One More Crypt', 'Apoie o One More Crypt', 'Soutenir One More Crypt'],
   'Live: {a} · Horde, wave {0}': ['En vivo: {a} · Horda, oleada {0}', 'Ao vivo: {a} · Horda, onda {0}', 'En direct : {a} · Horde, vague {0}'],

@@ -33,6 +33,16 @@ function remember(v: string) {
   }
 }
 
+/** The game's Play Store page. */
+export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.onemorecrypt.app';
+/** Set to true once Google Play's production review passes and the store page is public. */
+export const PLAY_LIVE = false;
+
+/** Where the Play Store link shows: once the app is public, and not on portals, iPhones or inside the app. */
+export function playOffer(portal: boolean): boolean {
+  return PLAY_LIVE && !portal && !inAndroidApp() && !onApple();
+}
+
 /** Inside the Android app (its WebView adds this to the browser's name). */
 export function inAndroidApp(): boolean {
   return /OneMoreCryptAndroid/.test(navigator.userAgent);

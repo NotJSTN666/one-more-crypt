@@ -57,7 +57,7 @@ import { turnNote } from './turn-note';
 import { FallRecord, fellWhy, turnWords } from './death-recap';
 import { freeHeroDue, showFreeHero } from './free-hero';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
-import { showTesterAsk, testerAskDue, testerOffer } from './testers';
+import { PLAY_URL, playOffer, showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
 import { chatChipHtml, startChat } from './chat';
 import { joinRoom, leaveRace, raceFrame, raceFromLink, raceOn, raceRunEnded, setRaceHost, showRaceMenu, watchLobby } from './race';
@@ -2398,6 +2398,7 @@ function showTitle() {
     </details>
     <div class="foot-links">${followXHtml}${discordHtml}${kofiHtml}${merchHtml}${PORTAL ? '' : `<a class="follow-x" href="./guide/" target="_blank" rel="noopener">${pxi('book')} Guide</a>`}<a class="follow-x privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener">${pxi('lock')} Privacy</a></div>
     ${PORTAL ? '' : `<div class="listing-badges">${document.getElementById('listing-badges')?.innerHTML ?? ''}</div>`}
+    ${playOffer(PORTAL) ? `<a class="follow-x testers-link play-link" href="${PLAY_URL}" target="_blank" rel="noopener">${pxi('phone')} Get it on Google Play</a>` : ''}
     ${testerOffer(PORTAL) ? '<button type="button" class="follow-x testers-link" id="title-testers">' + pxi('phone') + ' Android testers needed</button>' : ''}
   `);
   on('#title-testers', () => showTesterAsk(() => screen === 'title' && !overlay.hidden));
