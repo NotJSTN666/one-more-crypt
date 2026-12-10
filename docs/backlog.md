@@ -70,9 +70,14 @@ Once a run passes floor 50, the foes stop ending it; only Death does.
 
 The bot plays worse than strong players: two-thirds of its runs die before floor 30, and five stopped because it got stuck.
 
-**Plan for a future update (both parts together).**
+**Plan for a future update (all parts together).**
 
 1. **Stacking in the Daily from a new Daily number**, like `RETUNE_DAILY`. In `runConfig`, set `config.stack` for the Daily from a new constant. `parseLog` needs the same rule, so replays of those Dailies stack too. Keep the deep-foe growth Endless-only (`makeEnemy` checks the mode); the Daily has the Hunt. Everyone on a given day plays the same rules, so the leaderboard stays fair, but scores will run about 10 floors deeper from that day. Say so in What's new.
 2. **Late Daily foes that hit harder.** Scale foe damage with their health past about floor 60 under the Hunt, so a big health pool doesn't make you untouchable. Simulate this before shipping: it could shorten runs a lot. Aim for the bot's lowest health on a floor dropping to about 60–75% past floor 60, without the median depth falling below today's.
+
+3. **Thralls that hit with a share of your attack** (from Snipey, Discord #suggestions, Dec 10 2026). Today a thrall hits for 1 + floor ÷ 6 with 2 + floor ÷ 4 health (`raiseThrall` in `src/game.ts`): 16 damage on floor 90, against a player attack of about 130–190 and Hunt foes with huge health. Deep down, thralls pin a far-off foe they can't kill, and Death catches the player walking over. Proposal: each thrall hits for a share of your attack (try 15–25%), or the old amount if that's bigger. This fixes the cause and keeps the Necromancer and Necrotic Touch useful late. Watch the power: three thralls at 20% is like +60% attack.
+4. **A floor-wide damage relic** (also Snipey's idea, his "poison gas" or "angry aura"). A rare relic, for example **Miasma**: each hit you land deals 5% of its damage to every other foe on the floor, +5% a copy, up to 20%. It cleans up stragglers in any build and gives the room-clearing combos Stephoid asked for. Keep it capped at 4 copies even under stacking (like Frost Sigil), because it multiplies with Storm Rune chains, Echo and Ember Brand. Give it its own name and look, apart from the Plague Mask (which only hurts foes next to you).
+
+Simulate all four parts together with the bot before shipping: depth, lowest health on a floor past 60, turns per floor, and how often a floor's last foe is left alive while Death closes in.
 
 The simulation scripts live in the session scratchpad (`dailysim/sim/daily.ts` over the Endless bot). Rebuild them from these notes if they're gone.
