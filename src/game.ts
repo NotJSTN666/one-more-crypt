@@ -1651,7 +1651,7 @@ export class Game {
 
   /**
    * Under stacking: whether the run holds as many relics as the pool's listed limits add up to, the
-   * point where the old rules ran out of relics (around floor 90). Counted in copies, not per relic,
+   * point where the old rules ran out of relics (around floor 60–75 with chests and gifts). Counted in copies, not per relic,
    * since uncapped relics crowd the offers and the rarer ones may never all turn up.
    */
   private pastLimits(): boolean {
