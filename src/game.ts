@@ -516,7 +516,7 @@ const RETUNE_LOG_VERSION = 24;
 /**
  * Endless stacking (log version 25, Endless only): relics whose effect grows with each copy have no
  * limit (see UNCAPPED_RELICS), so late offers stay real choices instead of +1 attack or Souls. Once
- * every relic has reached its old limit, each offer's last place is an Abyss boon. Past
+ * the run holds as many relics as the old limits add up to, each offer's last place is an Abyss boon. Past
  * DEEP_FOES_FROM, foes gain DEEP_FOES_HP% health and half that in damage for every floor further
  * down, so a stronger build clears faster and reaches deeper before Death. Logged like 24.
  */
@@ -1649,9 +1649,14 @@ export class Game {
     return this.config.stack && UNCAPPED_RELICS.has(r.id) ? Infinity : r.maxStack;
   }
 
-  /** Whether every relic in the pool has reached its listed limit (under stacking, the uncapped ones can still go higher). */
+  /**
+   * Under stacking: whether the run holds as many relics as the pool's listed limits add up to, the
+   * point where the old rules ran out of relics (around floor 90). Counted in copies, not per relic,
+   * since uncapped relics crowd the offers and the rarer ones may never all turn up.
+   */
   private pastLimits(): boolean {
-    return !RELICS.some((r) => this.config.pool.includes(r.id) && this.own(r.id) < r.maxStack);
+    const pool = RELICS.filter((r) => this.config.pool.includes(r.id));
+    return pool.reduce((n, r) => n + this.own(r.id), 0) >= pool.reduce((n, r) => n + r.maxStack, 0);
   }
 
   private randomRelic(rng: Rng, filter: (r: RelicDef) => boolean): RelicDef | null {

@@ -57,6 +57,13 @@ describe('Endless stacking (log version 25)', () => {
     const plain = inner(maxed({ ...stacked, pool: stacked.pool.filter((id) => id !== 'coin') })).makeOffer();
     expect(plain.relics.length).toBe(2);
     expect(plain.boons.length).toBe(1);
+    // Counted in copies: a run holding that many relics gets the boon place even if some relics never turned up.
+    const piled = new Game('endless', 11, 0, stacked);
+    const total = RELICS.filter((r) => stacked.pool.includes(r.id)).reduce((n, r) => n + r.maxStack, 0);
+    inner(piled).relics.whetstone = total - 1;
+    expect(inner(piled).makeOffer().boons.length).toBe(0);
+    inner(piled).relics.whetstone = total;
+    expect(inner(piled).makeOffer().boons.length).toBe(1);
     // Before that, offers are all relics.
     const early = new Game('endless', 11, 0, stacked);
     const first = inner(early).makeOffer();
