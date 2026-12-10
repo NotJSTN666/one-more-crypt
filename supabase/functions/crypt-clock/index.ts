@@ -1,6 +1,7 @@
 // Feeds the Ulanzi pixel clock on the desk (AWTRIX NG firmware): two screens, how many players
-// have the game open right now ("2 live", in green) and how many runs today's Daily has had
-// ("77 runs", in gold). Short words and no icons, so both fit the 32-pixel screen without scrolling.
+// have the game open right now (a green dot, "2 live") and how many runs today's Daily has had
+// (a skull, "77"). Beside an 8-pixel icon only about five characters fit, so the words stay short
+// enough not to scroll.
 // pg_cron calls it every minute (see schema.sql); it counts both, then publishes them to the
 // clock's two pushed apps through a public MQTT broker the clock also listens to. Messages are
 // retained, so a clock that has just switched on shows the numbers at once. The topic prefix is
@@ -8,8 +9,25 @@
 // a call must carry it in x-clock-key, so only the scheduled job can make it publish.
 // Deploy: supabase functions deploy crypt-clock --no-verify-jwt
 import mqtt from 'npm:mqtt@5.10.1';
+import jpeg from 'npm:jpeg-js@0.4.4';
 
 const BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+// 8x8 icons, one letter a pixel, sent to the clock as tiny JPGs: a glowing green dot (online
+// now) and a bone-white skull (today's Daily runs).
+const COLORS: Record<string, number[]> = { '.': [0, 0, 0], d: [15, 90, 30], g: [40, 200, 70], G: [120, 255, 140], w: [235, 225, 200] };
+const LIVE = ['........', '..dggd..', '.dgGGgd.', '.gGGGGg.', '.gGGGGg.', '.dgGGgd.', '..dggd..', '........'];
+const SKULL = ['..wwww..', '.wwwwww.', 'wwwwwwww', 'w..ww..w', 'w..ww..w', 'www..www', '.wwwwww.', '.w.ww.w.'];
+function icon(rows: string[]): string {
+  const data = new Uint8Array(8 * 8 * 4);
+  rows.join('').split('').forEach((c, i) => data.set([...COLORS[c], 255], i * 4));
+  const { data: jpg } = jpeg.encode({ data, width: 8, height: 8 }, 100);
+  let bin = '';
+  for (const b of jpg) bin += String.fromCharCode(b);
+  return `data:image/jpeg;base64,${btoa(bin)}`;
+}
+const ICON_LIVE = icon(LIVE);
+const ICON_DAILY = icon(SKULL);
+
 const url = Deno.env.get('SUPABASE_URL')!;
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const prefix = Deno.env.get('CLOCK_PREFIX') ?? '';
@@ -40,11 +58,11 @@ Deno.serve(async (req) => {
   // after ten minutes instead of showing an old count as if it were live. AWTRIX NG rejects
   // unknown keys, so only its own field names go in. Text that fits stands still; a count big
   // enough not to fit scrolls.
-  const app = (text: string, textColor: string) => JSON.stringify({ text, textColor, durationMs: 8000, lifetimeMs: 600_000, lifetimeExpiry: 'mark' });
+  const app = (text: string, icon: string, textColor: string) => JSON.stringify({ text, icon, textColor, durationMs: 8000, lifetimeMs: 600_000, lifetimeExpiry: 'mark' });
   const client = await mqtt.connectAsync(BROKER, { clientId: `omc-${crypto.randomUUID().slice(0, 8)}`, connectTimeout: 8000, reconnectPeriod: 0 });
   try {
-    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptlive`, app(`${online} live`, '#8CFF9E'), { retain: true, qos: 1 });
-    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptdaily`, app(`${plays} ${plays === 1 ? 'run' : 'runs'}`, '#F2C14E'), { retain: true, qos: 1 });
+    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptlive`, app(`${online} live`, ICON_LIVE, '#8CFF9E'), { retain: true, qos: 1 });
+    await client.publishAsync(`${prefix}/cmd/apps/pushed/cryptdaily`, app(String(plays), ICON_DAILY, '#F2C14E'), { retain: true, qos: 1 });
   } finally {
     await client.endAsync();
   }
