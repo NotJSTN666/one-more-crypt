@@ -7872,3 +7872,75 @@ html.calm .account-chip.merch-chip {
 .race-code-line .btn { width: auto; margin: 0; padding: 4px 12px; font-size: 12px; }
 .race-code-line small { flex-basis: 100%; text-align: center; color: var(--dim, #a89cb8); }
 .race-code-hint { margin-top: -4px; }
+
+/* ---------- player levels ---------- */
+.lv-badge {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 4px;
+  margin-left: 4px;
+  border: 1px solid #9a8fa8;
+  border-radius: 4px;
+  background: #2a2430;
+  color: #e8dcc4;
+  font-family: var(--pixel);
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  vertical-align: middle;
+  font-style: normal;
+  font-weight: normal;
+}
+.lv-badge.lv-bronze { border-color: #c8834a; background: #3a2414; color: #ffb98a; }
+.lv-badge.lv-silver { border-color: #c9d1e0; background: #23262e; color: #eef2fa; }
+.lv-badge.lv-gold { border-color: #f2c14e; background: #3a2c08; color: #ffe39a; box-shadow: 0 0 6px rgba(242, 193, 78, 0.35); }
+.lv-badge.lv-crimson { border-color: #ff4d5a; background: #3a0d14; color: #ffc0c6; box-shadow: 0 0 6px rgba(255, 77, 90, 0.4); }
+.lv-badge.lv-eternal {
+  border-color: #fff2c0;
+  background: linear-gradient(90deg, #3a2c08, #3a0d14, #23143a, #3a2c08);
+  background-size: 300% 100%;
+  color: #fff2c0;
+  box-shadow: 0 0 8px rgba(255, 242, 192, 0.5);
+  animation: lv-eternal 4s linear infinite;
+}
+@keyframes lv-eternal { to { background-position: 300% 0; } }
+
+.level-bar {
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  text-align: left;
+}
+.level-bar.up { border-color: var(--gold); box-shadow: 0 0 14px rgba(242, 193, 78, 0.25); }
+.lv-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.lv-head .lv-badge { margin-left: 0; font-size: 11px; line-height: 16px; min-width: 28px; }
+.lv-head b { font-family: var(--pixel); font-weight: normal; font-size: 13px; color: var(--text, #fff); }
+.lv-head span:last-child { margin-left: auto; color: var(--gold); }
+.lv-track { position: relative; height: 10px; margin-top: 8px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.lv-track i { position: absolute; top: 0; bottom: 0; left: 0; }
+.lv-track .lv-old { background: #8a6a2a; }
+.lv-track .lv-gain { width: 0; background: var(--gold); box-shadow: 0 0 8px rgba(242, 193, 78, 0.7); animation: lv-fill 1.1s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+@keyframes lv-fill { to { width: var(--w); } }
+.level-bar small { display: block; margin-top: 6px; font-size: 10px; color: var(--muted); }
+.lv-up { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin-bottom: 6px; font-family: var(--pixel); animation: lv-pop 0.6s 1.2s both; }
+.lv-up b { font-weight: normal; font-size: 18px; color: var(--gold); text-shadow: 0 0 10px rgba(242, 193, 78, 0.7); }
+.lv-up span { font-size: 12px; color: var(--muted); }
+@keyframes lv-pop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .lv-track .lv-gain { animation: none; width: var(--w); }
+  .lv-up, .lv-badge.lv-eternal { animation: none; }
+}
+
+.lv-frames { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 10px; }
+.level-road { display: grid; gap: 4px; }
+.lv-step { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--line); background: var(--panel); opacity: 0.6; }
+.lv-step.got { opacity: 1; }
+.lv-step.next { opacity: 1; border-color: var(--gold); }
+.lv-step .lv-badge { margin-left: 0; min-width: 30px; font-size: 10px; }
+.lv-what { flex: 1; min-width: 0; font-size: 12px; text-align: left; }
+.lv-what small { display: block; font-size: 10px; color: var(--muted); }
+.lv-state { font-size: 14px; }
+/* the Crypt Hall's six tabs: two rows of three on a phone */
+.tabs.hall-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 560px) { .tabs.hall-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

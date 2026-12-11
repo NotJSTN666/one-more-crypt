@@ -56,6 +56,91 @@ export function rankProgress(earned: number): { next: SoulRank | null; fraction:
   return { next, fraction: (earned - from) / (next.souls - from), needed: next.souls - earned };
 }
 
+// ---------- player levels ----------
+// A level for every player, from lifetime Souls: level L takes 12 × (L − 1)² Souls, so each level
+// asks a little more than the last. Every level pays a Souls gift, every 5th a cloak or an aura and
+// every 10th a title, all just for looks. Past level 100 the levels go on, as stars.
+
+export const LEVEL_SOULS = 12;
+/** The last level on the reward road. */
+export const LEVEL_ROAD = 100;
+
+/** Lifetime Souls needed for a level. */
+export const levelSouls = (level: number) => LEVEL_SOULS * Math.max(0, level - 1) ** 2;
+
+/** The level for this many lifetime Souls (1 at none). */
+export function levelFor(earned: number): number {
+  let l = 1 + Math.floor(Math.sqrt(Math.max(0, Number(earned) || 0) / LEVEL_SOULS));
+  while (levelSouls(l + 1) <= earned) l++;
+  while (l > 1 && levelSouls(l) > earned) l--;
+  return l;
+}
+
+/** Progress through the current level, 0..1, and the Souls still needed for the next. */
+export function levelProgress(earned: number): { level: number; fraction: number; needed: number } {
+  const level = levelFor(earned);
+  const from = levelSouls(level), to = levelSouls(level + 1);
+  return { level, fraction: Math.max(0, Math.min(1, (earned - from) / (to - from))), needed: Math.max(0, to - earned) };
+}
+
+/** The badge by a name: its frame changes every 20 levels. */
+export const LEVEL_BADGES = [
+  { from: 1, id: 'bone', name: 'Bone' },
+  { from: 20, id: 'bronze', name: 'Bronze' },
+  { from: 40, id: 'silver', name: 'Silver' },
+  { from: 60, id: 'gold', name: 'Gold' },
+  { from: 80, id: 'crimson', name: 'Crimson' },
+  { from: 100, id: 'eternal', name: 'Eternal' },
+] as const;
+
+export const levelBadge = (level: number) => [...LEVEL_BADGES].reverse().find((b) => level >= b.from) ?? LEVEL_BADGES[0];
+
+/** A level as the badge shows it: past 100, a star. */
+export const levelText = (level: number) => (level > LEVEL_ROAD ? `★${level}` : String(level));
+
+/** The titles on the reward road, every 10 levels. */
+export const LEVEL_TITLES: [number, string][] = [
+  [10, 'Lamplighter'], [20, 'Tomb-Treader'], [30, 'Candle-Burner'], [40, 'Deepwalker'], [50, 'Old Bones'],
+  [60, 'Gravewise'], [70, 'Night Owl'], [80, 'Crypt Veteran'], [90, 'The Undying'], [100, 'Centurion'],
+];
+
+/** The cloaks (look) and auras on the reward road, every 5 levels. */
+export const LEVEL_PIECES: Record<number, { look?: string; aura?: string }> = {
+  5: { look: 'lvwickweave' }, 15: { aura: 'lvtallow' }, 25: { look: 'lvlanternwool' }, 35: { aura: 'lvgravemist' },
+  45: { look: 'lvdeepdelver' }, 55: { aura: 'lvdeepwisps' }, 65: { look: 'lvgravewise' }, 75: { aura: 'lvstormborn' },
+  85: { look: 'lvveteran' }, 95: { look: 'lvlastcandle' }, 100: { aura: 'lvcenturion' },
+};
+
+export interface LevelReward {
+  level: number;
+  souls: number;
+  look?: string;
+  aura?: string;
+  /** A title id, `level:<n>`. */
+  title?: string;
+  /** A new badge frame starts here. */
+  badge?: string;
+}
+
+/** What reaching a level gives. */
+export function levelReward(level: number): LevelReward {
+  const r: LevelReward = { level, souls: level < 2 ? 0 : 10 + 2 * Math.min(level, LEVEL_ROAD) };
+  Object.assign(r, LEVEL_PIECES[level] ?? {});
+  if (LEVEL_TITLES.some(([n]) => n === level)) r.title = `level:${level}`;
+  const b = LEVEL_BADGES.find((x) => x.from === level && level > 1);
+  if (b) r.badge = b.name;
+  return r;
+}
+
+/** The next level that brings more than Souls, after this one. */
+export function nextLevelPiece(level: number): LevelReward | null {
+  for (let l = level + 1; l <= LEVEL_ROAD; l++) {
+    const r = levelReward(l);
+    if (r.look || r.aura || r.title || r.badge) return r;
+  }
+  return null;
+}
+
 // ---------- the Bestiary ----------
 
 export const BESTIARY_KINDS: EnemyKind[] = ['ghoul', 'bat', 'archer', 'brute', 'wraith', 'drowned', 'boneknight', 'imp', 'voideye', 'boss', 'abbot', 'lich'];
@@ -186,6 +271,8 @@ export const TITLES: TitleDef[] = [
   { id: 'welcome:7', name: 'Keeper of Seven Nights', how: 'Play on seven different days (Seven Nights).' },
   { id: 'midwinter:12', name: 'Keeper of Midwinter', how: 'Open all Twelve Gifts of Midwinter.' },
   { id: 'invite:10', name: 'The Crypt Crier', how: 'Bring 10 friends to the crypt.' },
+  // The reward road: a title every 10 levels.
+  ...LEVEL_TITLES.map(([n, name]) => ({ id: `level:${n}`, name, how: `Reach level ${n}.` })),
   // Given by hand to supporters (the patrons table), never sold in the game.
   { id: 'patron:1', name: 'Patron of the Crypt', how: 'Helped keep the crypt open. Thank you.', secret: true },
 ];
@@ -259,7 +346,7 @@ export interface LookDef {
   /** Colour of the drifting aura motes, if any. */
   aura: string | null;
   /** What unlocks it: an achievement, a Soul Rank (index) or a Bestiary tier. */
-  unlock: { feat: string } | { rank: number } | { beast: EnemyKind; tier: number } | { costume: string } | { podium: number } | { cost: number; season?: SeasonId; market?: true } | { streak: number } | { weekly: number } | { tops: number } | { heatWeek: number } | { story: number } | { season: SeasonId } | { shame: number } | { welcome: number } | { raid: number } | { invite: number } | { gift: string } | { midwinter: number };
+  unlock: { feat: string } | { rank: number } | { beast: EnemyKind; tier: number } | { costume: string } | { podium: number } | { cost: number; season?: SeasonId; market?: true } | { streak: number } | { weekly: number } | { tops: number } | { heatWeek: number } | { story: number } | { season: SeasonId } | { shame: number } | { welcome: number } | { raid: number } | { invite: number } | { gift: string } | { midwinter: number } | { level: number };
   how: string;
 }
 
@@ -464,6 +551,17 @@ LOOKS.push(
   { id: 'drownedcoral', name: 'Drowned Coral', cloak: { p: '#e06a5a', P: '#2a5a6a' }, aura: '#9fe8ff', ...market(1100) },
   { id: 'hexweaver', name: 'Hexweaver', cloak: { p: '#5a1a6a', P: '#0f0a14' }, aura: '#d3b0ff', ...market(1300) },
   { id: 'ivorysaint', name: 'Ivory Saint', cloak: { p: '#f4ecd8', P: '#c9a24a' }, aura: '#fff2c0', ...market(1500) },
+);
+
+// The reward road: a cloak at some of every 5 levels.
+const lvl = (n: number) => ({ unlock: { level: n }, how: `Reach level ${n}.` });
+LOOKS.push(
+  { id: 'lvwickweave', name: 'Wickweave', cloak: { p: '#c9b48a', P: '#6e5c3a' }, aura: '#ffcf7a', ...lvl(5) },
+  { id: 'lvlanternwool', name: 'Lantern Wool', cloak: { p: '#4a6a5a', P: '#22352c' }, aura: '#9be3b0', ...lvl(25) },
+  { id: 'lvdeepdelver', name: "Deepdelver's Coat", cloak: { p: '#3a4a6a', P: '#1a2236' }, aura: '#7fb4ff', ...lvl(45) },
+  { id: 'lvgravewise', name: 'Gravewise Robe', cloak: { p: '#6a5a8a', P: '#2e2440' }, aura: '#c9b0ff', ...lvl(65) },
+  { id: 'lvveteran', name: "Veteran's Mantle", cloak: { p: '#7a2a1a', P: '#c9a24a' }, aura: '#ff8a2a', ...lvl(85) },
+  { id: 'lvlastcandle', name: 'Last Candle', cloak: { p: '#1a1420', P: '#f2c14e' }, aura: '#fff2c0', ...lvl(95) },
 );
 
 export const LOOK_BY_ID = Object.fromEntries(LOOKS.map((l) => [l.id, l])) as Record<string, LookDef>;
@@ -871,6 +969,7 @@ export type AuraUnlock =
   | { invite: number }
   | { feat: string }
   | { gift: string }
+  | { level: number }
   | { cost: number; season?: SeasonId; market?: true };
 
 export interface AuraDef {
@@ -961,6 +1060,12 @@ export const AURAS: AuraDef[] = [
   { id: 'moonlit', name: 'Moonlit', style: 'moon', color: '#cfe0ff', unlock: { feat: 'ns25' }, how: 'Survive 25 minutes in the Night Shift.' },
   { id: 'blessedhalo', name: 'Halo of Blessings', style: 'sunburst', color: '#dcc4ff', unlock: { feat: 'nsblessed' }, how: 'Take 25 blessings in one Night Shift.' },
   { id: 'snowglobe', name: 'Snow Globe', style: 'snowglobe', color: '#c9f2ff', unlock: { cost: 3500, season: 'midwinter' }, how: 'Sold in the Ossuary during Midwinter (the day after Thanksgiving to January 6) for 3,500 Souls.' },
+  // The reward road: an aura at some of every 5 levels.
+  { id: 'lvtallow', name: 'Tallow Sparks', style: 'ember', color: '#ffd27a', unlock: { level: 15 }, how: 'Reach level 15.' },
+  { id: 'lvgravemist', name: 'Gravemist', style: 'mist', color: '#b8c4d8', unlock: { level: 35 }, how: 'Reach level 35.' },
+  { id: 'lvdeepwisps', name: 'Deep Wisps', style: 'wisps', color: '#7cf5c4', unlock: { level: 55 }, how: 'Reach level 55.' },
+  { id: 'lvstormborn', name: 'Stormborn', style: 'storm', color: '#b07cff', unlock: { level: 75 }, how: 'Reach level 75.' },
+  { id: 'lvcenturion', name: 'Hundredfold Crown', style: 'crown', color: '#f2c14e', unlock: { level: 100 }, how: 'Reach level 100.' },
 ];
 
 export const AURA_BY_ID = Object.fromEntries(AURAS.map((a) => [a.id, a])) as Record<string, AuraDef>;

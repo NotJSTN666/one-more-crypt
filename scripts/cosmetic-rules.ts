@@ -18,6 +18,7 @@ function rule(id: string, slot: Rule['slot'], u: AnyUnlock): Rule {
   if ('floor' in u) return { id, slot, kind: 'floor', n: Number(u.floor) };
   if ('streak' in u) return { id, slot, kind: 'streak', n: Number(u.streak) };
   if ('rank' in u) return { id, slot, kind: 'rank', n: Number(u.rank) };
+  if ('level' in u) return { id, slot, kind: 'level', n: Number(u.level) };
   if ('patron' in u) return { id, slot, kind: 'patron', n: 0 };
   if ('wins' in u) return { id, slot, kind: 'wins', n: Number(u.wins) };
   if ('podium' in u) return { id, slot, kind: 'podium', n: Number(u.podium) };

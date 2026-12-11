@@ -96,3 +96,36 @@ The simulation scripts live in the session scratchpad (`dailysim/sim/daily.ts` o
 4. **Who and what**: the player's name style, hero, outfit and final floor in the header, and "killed by" at the end.
 
 Check before building: that reading other players' logs is allowed by the database rules (the race already reads one run's log, so it likely is), and how big a deep Endless log is (floor 250 means thousands of moves), since it should load in one fetch on a phone.
+
+## Player levels (built Dec 11 2026, committed but not shipped)
+
+**Built, waiting to ship.** Every player has a level from their lifetime Souls: level L takes 12 × (L − 1)² Souls (`levelFor` in `src/progression.ts`). Checked against the real Souls numbers on Dec 11:
+
+| Player | Lifetime Souls | Level |
+|---|---|---|
+| Typical (middle) | 2.3k | 14 |
+| Top 25% | 8.8k | about 28 |
+| Top 10% | 20k | about 42 |
+| Top 1% | 98k | 91 |
+
+Level 100 is about 118k Souls. Past 100 the levels go on, and the badge shows a star.
+
+**What's in it**
+- **Results screen:** a level bar fills with the run's Souls, with a "Level up!" pop and the next unlock.
+- **Name badges:** a level badge sits by names on the Daily, Endless and Heat boards, yesterday's champion card and challenge boards. Its frame changes every 20 levels: bone, bronze, silver, gold, crimson, then an animated eternal frame from level 100.
+- **The reward road:** a new Levels tab in the Crypt Hall, plus a level bar at the top of the Hall. The Hall tile on the title screen reads "Lv 29 · Lich Lord".
+  - Every level pays 10 + 2 × level Souls. The gift goes to Souls to spend, not lifetime Souls, so it never feeds the level.
+  - Every 5th level brings a cloak (Wickweave, Lantern Wool, Deepdelver's Coat, Gravewise Robe, Veteran's Mantle, Last Candle) or an aura (Tallow Sparks, Gravemist, Deep Wisps, Stormborn, and the Hundredfold Crown at 100).
+  - Every 10th level brings a title: Lamplighter, Tomb-Treader, Candle-Burner, Deepwalker, Old Bones, Gravewise, Night Owl, Crypt Veteran, The Undying, Centurion.
+  - All of it is just for looks.
+- **Players already past a level** get every gift they've passed at the end of their next run, in one note ("Level 42! +2,214 Souls for levels 2–42").
+- **Tests:** `src/levels.test.ts`. The text is translated into all 8 languages; the cosmetic names stay in English, like the others.
+
+**To ship it**
+1. Run `supabase/cosmetic-rules.sql`. It adds the 11 level cosmetics, with kind `level`.
+2. Run the new `cosmetic_ok` (now 11 arguments; it drops the old 10-argument one) and `sane_meta` from `supabase/schema.sql`. Then the server takes off level cloaks, auras and titles that the account's checked Souls don't reach. Either step can go first: until both run, the server just lets the level pieces through.
+3. Push, and write that day's What's new entry (not before: one entry per day, never dated ahead).
+
+**Left for later**
+- Level gifts are paid at the end of a crypt run. Night Shift, Horde and Grave Shift Souls count toward the level, but their gifts wait for the next crypt run.
+- No badge yet in chat, in Crypt Race lobbies or on the Night Shift and Horde boards.

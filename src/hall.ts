@@ -1,4 +1,5 @@
 import { PORTAL } from './portal';
+import { levelHallHtml, levelRoadHtml } from './levels-ui';
 import { showSupportScreen } from './patron';
 import { pxi } from './pixel-icons';
 // The Crypt Hall: a trophy room for everything a player has done. Boss trophies on
@@ -1529,7 +1530,7 @@ export function drawHall(ctx: CanvasRenderingContext2D, d: HallData, t = 0) {
 
 // ---------- the screen ----------
 
-type HallTab = 'trophies' | 'titles' | 'name' | 'bestiary' | 'decorate';
+type HallTab = 'trophies' | 'levels' | 'titles' | 'name' | 'bestiary' | 'decorate';
 
 let anim = 0;
 
@@ -1713,18 +1714,20 @@ export function showHall(name: string, back: () => void, tab: HallTab = 'trophie
   const d = hallData(name, meta);
   const tabs: [HallTab, string][] = [
     ['trophies', 'Trophies'],
+    ['levels', 'Levels'],
     ['titles', 'Titles'],
     ['name', 'Name'],
     ['bestiary', 'Bestiary'],
     ['decorate', 'Decorate'],
   ];
-  const body = tab === 'titles' ? titlesBody() : tab === 'name' ? nameBody(name) : tab === 'bestiary' ? bestiaryBody(d) : tab === 'decorate' ? decorateBody(d) : trophiesBody(d);
+  const body = tab === 'levels' ? levelRoadHtml() : tab === 'titles' ? titlesBody() : tab === 'name' ? nameBody(name) : tab === 'bestiary' ? bestiaryBody(d) : tab === 'decorate' ? decorateBody(d) : trophiesBody(d);
   showOverlay('hall', `
     <h2>The Crypt Hall</h2>
     <canvas id="hall-canvas" class="hall-canvas" width="${W}" height="${H}" aria-label="Your trophy room"></canvas>
+    ${levelHallHtml(d.earned)}
     ${rankBar(d.earned)}
     <button class="btn" id="wardrobe">🎨 Wardrobe<small>Dress your heroes in cloaks and headwear</small></button>
-    <div class="tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
+    <div class="tabs hall-tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
     ${body}
     <div class="row">
       <button class="btn" id="hall-image">🖼️ Save image</button>

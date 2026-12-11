@@ -1,4 +1,5 @@
 import './style.css';
+import { levelBadgeHtml, levelResultHtml } from './levels-ui';
 import { raceCode as runRaceCode } from './ghost-match';
 import { relicIcon, boonIcon, iconCanvas, iconsFromEmoji } from './relic-icons';
 import { startEmojiIcons } from './emoji-icons';
@@ -22,7 +23,7 @@ import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryH
 import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
 import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
-import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
+import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, levelFor, levelText, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
 import { BRIGHTNESS, Renderer, brightLevel } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
@@ -2435,7 +2436,7 @@ function showTitle() {
       </div>
       <h2 class="title-section">Your crypt</h2>
       <div class="tiles">
-        ${titleTile('hall', pxi('castle'), 'Crypt Hall', `<span style="color:${rankFor(meta.earned).color}">${esc(rankFor(meta.earned).name)}</span>`)}
+        ${titleTile('hall', pxi('castle'), 'Crypt Hall', `<span style="color:${rankFor(meta.earned).color}"><span>Lv ${levelText(levelFor(meta.earned))}</span> · <span>${esc(rankFor(meta.earned).name)}</span></span>`)}
         ${titleTile('wardrobe', pxi('cloak'), 'Wardrobe', 'Dress your heroes')}
         ${titleTile('ossuary', pxi('ossuary'), 'Ossuary', `${pxi('skull')} ${ns(meta.souls)} Souls${meta.bought.includes(marketPiece(today).id) ? '' : ` · 🕯️ Today: ${esc(marketPiece(today).name)}`}`)}
         ${titleTile('grimoire', pxi('book'), 'Grimoire', 'Relics & combos')}
@@ -2617,7 +2618,7 @@ function championHtml(): string {
     <span class="champ-stage"><img class="champ-hero ${aura.cls}" style="${aura.style}" src="${heroPortrait(hero, {}, [], 6, look, head)}" alt="" width="72" height="72" /></span>
     <span class="champ-info">
       <small>👑 ${champion.me ? 'You won yesterday\'s crypt' : `Yesterday's champion · Daily #${today - 1}`}</small>
-      <span class="champ-name" data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>
+      <span class="champ-name" data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${levelBadgeHtml(r.earned)}
       ${title ? `<em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}
       <span class="champ-run">Floor ${r.floor} · ${esc(depthAt(r.floor).name)} · the ${esc(HERO_BY_ID[hero].name)}</span>
       <span class="champ-cta">${champion.me ? 'Every player sees you here today' : 'Can you go deeper today?'}</span>
@@ -3551,6 +3552,7 @@ function showDeath(r: RunResult, best: boolean) {
     ${best ? '<p class="streak">New deepest descent!</p>' : ''}
     ${ONLINE && !ch ? `<p class="rank-line ${daily ? 'daily-rank' : ''}" id="rank">${signedIn() ? 'Carving your name into the crypt…' : daily ? 'Counting the fallen…' : ''}</p>` : ''}
     ${lastReward ? `<p class="earned-line"><b>+${lastReward.souls.toLocaleString()} Souls</b><span>💀 ${meta.souls.toLocaleString()} to spend</span></p>` : ''}
+    ${lastReward?.level ? levelResultHtml(lastReward.level.before, lastReward.level.after) : ''}
     ${lastReward ? unlockHintHtml() : ''}
     ${earned.length ? `<p class="earned-feats">${earned.slice(0, 3).map((e) => `<span>${e}</span>`).join('')}${earned.length > 3 ? `<span>+${earned.length - 3} more</span>` : ''}</p>` : ''}
     ${lastWelcome ? seven : ''}
@@ -4007,7 +4009,7 @@ async function fillChallengeBoard(c: Challenge) {
         .slice(0, 10)
         .map(
           (row) => `<li class="${row.user_id === me ? 'me' : ''}"><span>${row.rank <= 3 ? ['🥇', '🥈', '🥉'][row.rank - 1] : `#${row.rank}`}</span>
-            <span class="who"><span data-pname="${esc(row.name)}">${esc(row.name)}</span>${row.creator ? ' <em class="title-tag">challenger</em>' : ''}</span>
+            <span class="who"><span data-pname="${esc(row.name)}">${esc(row.name)}</span>${levelBadgeHtml(row.earned)}${row.creator ? ' <em class="title-tag">challenger</em>' : ''}</span>
             <span class="fl">F${row.floor}<small>${row.kills} kills</small></span></li>`,
         )
         .join('')

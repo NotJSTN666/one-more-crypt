@@ -1155,7 +1155,9 @@ grant select on public.daily_resets to authenticated;
 create table if not exists public.cosmetic_rules (id text not null, slot text not null, kind text not null, n int not null default 0, primary key (slot, id));
 alter table public.cosmetic_rules enable row level security;
 
-create or replace function public.cosmetic_ok(s text, i text, bought jsonb, deep int, best int, rnk int, patron boolean, wins int, places int[], dailies int)
+-- (lvl, the player level, joined the arguments with player levels: the old 10-argument form goes.)
+drop function if exists public.cosmetic_ok(text, text, jsonb, int, int, int, boolean, int, int[], int);
+create or replace function public.cosmetic_ok(s text, i text, bought jsonb, deep int, best int, rnk int, patron boolean, wins int, places int[], dailies int, lvl int)
 returns boolean language sql stable set search_path = public as $$
   select coalesce((select case r.kind
       when 'cost' then bought ? i
@@ -1166,6 +1168,7 @@ returns boolean language sql stable set search_path = public as $$
       when 'wins' then wins >= r.n
       when 'podium' then r.n = any(places)
       when 'dailies' then dailies >= r.n
+      when 'level' then lvl >= r.n
       else true end
     from public.cosmetic_rules r where r.slot = s and r.id = i), true)
 $$;
@@ -1176,7 +1179,7 @@ declare
   ranks constant numeric[] := array[0, 200, 600, 1500, 4000, 10000, 25000, 50000, 100000];
   rank_names constant text[] := array['Grave Digger', 'Bone Collector', 'Crypt Keeper', 'Death Knight', 'Lich Lord', 'Lord of the Abyss', 'Soulreaver', 'Crypt Sovereign', 'The Eternal'];
   joined date; floors numeric; top int; days int; cap numeric; deep_cap int;
-  earned numeric; souls numeric; deep int; best int; total int; rnk int; is_patron boolean;
+  earned numeric; souls numeric; deep int; best int; total int; rnk int; lvl int; is_patron boolean;
   pods jsonb := '{}'; places int[] := '{}'; wins int := 0; spent numeric;
   k text; v jsonb; place int; h text; o jsonb; t text; n int;
   bought jsonb; vouch boolean;
@@ -1195,6 +1198,8 @@ begin
   souls := least(greatest(case when jsonb_typeof(m->'souls') = 'number' then (m->>'souls')::numeric else 0 end, 0), earned);
   m := m || jsonb_build_object('earned', earned, 'souls', souls);
   rnk := (select count(*) from unnest(ranks) r where r <= earned) - 1;
+  -- Player level: level L takes 12 × (L − 1)² lifetime Souls (levelFor in src/progression.ts).
+  lvl := 1 + floor(sqrt(earned / 12) + 0.000001)::int;
 
   -- Depth
   top := greatest(top + 10, 30);
@@ -1265,27 +1270,28 @@ begin
   if jsonb_typeof(m->'outfits') = 'object' then
     for h, o in select * from jsonb_each(m->'outfits') loop
       if jsonb_typeof(o) = 'object' then
-        if not cosmetic_ok('look', coalesce(o->>'look', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, array['outfits', h, 'look'], '""'); end if;
-        if not cosmetic_ok('head', coalesce(o->>'head', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, array['outfits', h, 'head'], '""'); end if;
-        if not cosmetic_ok('aura', coalesce(o->>'aura', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, array['outfits', h, 'aura'], '""'); end if;
+        if not cosmetic_ok('look', coalesce(o->>'look', ''), bought, deep, best, rnk, is_patron, wins, places, total, lvl) then m := jsonb_set(m, array['outfits', h, 'look'], '""'); end if;
+        if not cosmetic_ok('head', coalesce(o->>'head', ''), bought, deep, best, rnk, is_patron, wins, places, total, lvl) then m := jsonb_set(m, array['outfits', h, 'head'], '""'); end if;
+        if not cosmetic_ok('aura', coalesce(o->>'aura', ''), bought, deep, best, rnk, is_patron, wins, places, total, lvl) then m := jsonb_set(m, array['outfits', h, 'aura'], '""'); end if;
       end if;
     end loop;
   end if;
-  if not cosmetic_ok('look', coalesce(m->>'look', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, '{look}', '""'); end if;
+  if not cosmetic_ok('look', coalesce(m->>'look', ''), bought, deep, best, rnk, is_patron, wins, places, total, lvl) then m := jsonb_set(m, '{look}', '""'); end if;
   if jsonb_typeof(m->'nameStyle') = 'object' then
-    if not cosmetic_ok('ink', coalesce(m->'nameStyle'->>'ink', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, '{nameStyle,ink}', '""'); end if;
-    if not cosmetic_ok('fx', coalesce(m->'nameStyle'->>'fx', ''), bought, deep, best, rnk, is_patron, wins, places, total) then m := jsonb_set(m, '{nameStyle,fx}', '""'); end if;
+    if not cosmetic_ok('ink', coalesce(m->'nameStyle'->>'ink', ''), bought, deep, best, rnk, is_patron, wins, places, total, lvl) then m := jsonb_set(m, '{nameStyle,ink}', '""'); end if;
+    if not cosmetic_ok('fx', coalesce(m->'nameStyle'->>'fx', ''), bought, deep, best, rnk, is_patron, wins, places, total, lvl) then m := jsonb_set(m, '{nameStyle,fx}', '""'); end if;
   end if;
   t := coalesce(m->>'title', '');
   if (t ~ '^podium:[1-3]$' and not (split_part(t, ':', 2)::int = any(places)))
     or (t = 'patron:1' and not is_patron)
-    or (t like 'rank:%' and coalesce(array_position(rank_names, substr(t, 6)) - 1, 99) > rnk) then
+    or (t like 'rank:%' and coalesce(array_position(rank_names, substr(t, 6)) - 1, 99) > rnk)
+    or (t ~ '^level:[0-9]{1,4}$' and substr(t, 7)::int > lvl) then
     m := jsonb_set(m, '{title}', '""');
   end if;
   return m;
 end $$;
 revoke all on function public.sane_meta(uuid, jsonb) from public, anon, authenticated;
-revoke all on function public.cosmetic_ok(text, text, jsonb, int, int, int, boolean, int, int[], int) from public, anon, authenticated;
+revoke all on function public.cosmetic_ok(text, text, jsonb, int, int, int, boolean, int, int[], int, int) from public, anon, authenticated;
 
 create or replace function public.profiles_sane_meta() returns trigger language plpgsql security definer set search_path = public as $$
 begin

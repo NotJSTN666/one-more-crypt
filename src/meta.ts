@@ -14,7 +14,7 @@ import { ACT1_QUESTS } from './story';
 import { FUSIONS, RELICS, UNLOCKABLE_RELICS, type FusedId, type RelicId } from './relics';
 import {
   AURAS, AURA_BY_ID, DUNCE_AT, SHAME, BESTIARY_KINDS, BESTIARY_TITLES, DECOR_BY_ID, beastPlural, HEADS, HEAD_BY_ID, HERO_CLOAKS, HERO_COSTUMES, LOOKS, LOOK_BY_ID, SEASONS, SOUL_RANKS, TIER_SOULS, TITLES, TITLE_BY_ID, TITLE_TIER, WELCOME, MIDWINTER_GIFTS, STORY_ALL, RAID_REWARDS,
-  betterRun, bestiaryTiers, isMarket, shopPrice, marketPiece, marketPieces, masteryRank, MASTERY_SOULS, soulSurge, rankIndex, seasonOf, seasonOpen, type AuraDef, type BestRuns, type SeasonId, type HeadDef, type LookDef, type Outfit, type RunGoal, type Unlock, type WelcomeReward,
+  betterRun, bestiaryTiers, isMarket, levelFor, levelReward, shopPrice, marketPiece, marketPieces, masteryRank, MASTERY_SOULS, soulSurge, rankIndex, seasonOf, seasonOpen, type AuraDef, type BestRuns, type SeasonId, type HeadDef, type LookDef, type Outfit, type RunGoal, type Unlock, type WelcomeReward,
 } from './progression';
 import type { EnemyKind } from './game';
 
@@ -58,6 +58,8 @@ export interface Meta {
   /** Hero costumes earned by a feat within one run (records like floors are checked live). */
   heroUnlocks: Partial<Record<HeroId, string[]>>;
   rankSeen: number;
+  /** The highest level whose Souls gift has been paid (0: none yet, so the first check pays every level reached). */
+  levelPaid: number;
   /** Daily number -> place (1-3) for each Daily Descent finished on the podium. */
   podiums: Record<string, number>;
   /** The last daily already checked for a podium finish. */
@@ -218,7 +220,7 @@ const KEY = 'wardenfall:meta';
 function empty(): Meta {
   return {
     souls: 0, earned: 0, heroes: ['knight'], relics: [], achievements: {}, codex: {}, combos: {}, fusions: {}, elitesSlain: 0, hero: 'knight',
-    bestiary: {}, bestiaryTier: {}, best: {}, title: '', look: '', looksSeen: [], rankSeen: 0, heroStats: {}, heroBackfill: 0, epitaphs: [], outfits: {}, headsSeen: [], heroUnlocks: {},
+    bestiary: {}, bestiaryTier: {}, best: {}, title: '', look: '', looksSeen: [], rankSeen: 0, levelPaid: 0, heroStats: {}, heroBackfill: 0, epitaphs: [], outfits: {}, headsSeen: [], heroUnlocks: {},
     podiums: {}, podiumChecked: 0, bought: [], streak: { best: 0, count: 0, last: 0 },
     bounties: { day: 0, ids: [], progress: [], done: [] },
     weekly: {}, weeklyChecked: '',
@@ -416,6 +418,7 @@ export function mergeMeta(other: Partial<Meta> | null | undefined): boolean {
     else if (!mine.aura && o.aura) mine.aura = String(o.aura);
   }
   meta.rankSeen = Math.max(meta.rankSeen, other.rankSeen ?? 0);
+  meta.levelPaid = Math.max(meta.levelPaid ?? 0, Number(other.levelPaid) || 0);
   for (const [h, st] of Object.entries(other.heroStats ?? {})) mergeHeroStats(h as HeroId, st);
   meta.heroBackfill = Math.max(meta.heroBackfill, other.heroBackfill ?? 0);
   meta.epitaphs = [...new Set([...meta.epitaphs, ...(other.epitaphs ?? [])])];
@@ -900,6 +903,8 @@ export interface RunReward {
   lines: [string, number][];
   achievements: AchievementDef[];
   unlocks: UnlockNote[];
+  /** Lifetime Souls before and after the run, for the level bar. */
+  level?: { before: number; after: number };
 }
 
 /** Keep the best of two records for a hero (from another device, or rebuilt from past runs). */
@@ -944,6 +949,7 @@ export function noteStreak(s: { best: number; count: number; last: number; total
 
 /** Pay out Souls at the end of a run. */
 export function finishRunMeta(game: Game, streak: number): RunReward {
+  const earnedBefore = meta.earned;
   const lines = runSouls(game);
   // Soul Tithe (an Abyss boon): paid on top, outside the Soul Well's share.
   const tithe = game.boons.tithe * TITHE_SOULS;
@@ -985,7 +991,7 @@ export function finishRunMeta(game: Game, streak: number): RunReward {
   const shame = noteShame(game);
   const unlocks = [...shame, ...heatUnlocks(game), ...progressUnlocks(game)];
   saveMeta();
-  return { souls, lines, achievements, unlocks };
+  return { souls, lines, achievements, unlocks, level: { before: earnedBefore, after: meta.earned } };
 }
 
 // ---------- titles, looks and the Bestiary ----------
@@ -1046,6 +1052,7 @@ function unlockMet(u: Unlock): boolean {
   if ('welcome' in u) return meta.welcome.claimed >= u.welcome;
   if ('midwinter' in u) return meta.midwinter.best >= u.midwinter;
   if ('raid' in u) return raidWins() >= u.raid;
+  if ('level' in u) return levelFor(meta.earned) >= u.level;
   if ('invite' in u) return inviteMet(u.invite);
   if ('gift' in u) return meta.gifts.includes(u.gift);
   return (meta.bestiaryTier[u.beast] ?? 0) > u.tier;
@@ -1426,6 +1433,7 @@ export function titleUnlocked(id: string): boolean {
   if (kind === 'gift') return meta.gifts.includes(key);
   if (kind === 'beast') return (meta.bestiaryTier[key as EnemyKind] ?? 0) > TITLE_TIER;
   if (kind === 'rank') return meta.earned >= (SOUL_RANKS.find((r) => r.name === key)?.souls ?? Infinity);
+  if (kind === 'level') return levelFor(meta.earned) >= Number(key);
   if (kind === 'mastery') return masteryRank(meta.heroStats[key as HeroId]?.souls ?? 0) >= MASTERY_SOULS.length;
   return false;
 }
@@ -1488,6 +1496,7 @@ export function auraUnlocked(a: AuraDef): boolean {
   if ('invite' in u) return inviteMet(u.invite);
   if ('feat' in u) return Boolean(meta.achievements[u.feat]);
   if ('gift' in u) return meta.gifts.includes(u.gift);
+  if ('level' in u) return levelFor(meta.earned) >= u.level;
   return meta.bought.includes(a.id);
 }
 
@@ -1509,6 +1518,30 @@ export interface UnlockNote {
   icon: string;
   title: string;
   detail: string;
+}
+
+/**
+ * Pay the Souls gift of every level reached since the last one paid, and say so. The gift goes to
+ * Souls to spend, not lifetime Souls, so it never counts toward the next level.
+ */
+export function payLevels(): UnlockNote[] {
+  const level = levelFor(meta.earned);
+  const paid = meta.levelPaid ?? 0;
+  if (level <= paid) return [];
+  let gift = 0;
+  const titles: string[] = [];
+  for (let l = Math.max(2, paid + 1); l <= level; l++) {
+    const r = levelReward(l);
+    gift += r.souls;
+    if (r.title && TITLE_BY_ID[r.title]) titles.push(TITLE_BY_ID[r.title].name);
+  }
+  meta.levelPaid = level;
+  meta.souls += gift;
+  if (level < 2) return [];
+  const first = Math.max(2, paid + 1);
+  const notes: UnlockNote[] = [{ icon: '⬆️', title: `Level ${level}!`, detail: first < level ? `+${gift.toLocaleString()} Souls for levels ${first}–${level}` : `+${gift.toLocaleString()} Souls` }];
+  for (const t of titles) notes.push({ icon: '📜', title: t, detail: 'New title! Wear it from the Titles tab in your Hall.' });
+  return notes;
 }
 
 /** After a run: Bestiary milestones, new looks and Soul Rank-ups to announce. */
@@ -1542,6 +1575,7 @@ function progressUnlocks(game: Game): UnlockNote[] {
     meta.rankSeen = rank;
     notes.push({ icon: '👑', title: `Soul Rank: ${SOUL_RANKS[rank].name}`, detail: 'New title unlocked in your Hall' });
   }
+  notes.push(...payLevels());
   // A keeper's vault already holds every cosmetic, so pieces added later join it quietly
   // instead of each arriving as a new unlock.
   const wardrobe = (note: UnlockNote) => {
