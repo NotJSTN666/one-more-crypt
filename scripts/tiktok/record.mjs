@@ -328,14 +328,17 @@ if (idea.scene === 'night') {
   else if (idea.scene === 'horde') { await click('#delve'); await tick(20); await click('#horde'); await tick(30); await click('.hero-card.selected'); await tick(60); }
   else {
     await click('#delve'); await tick(20); await click('#endless'); await tick(30); await click('.hero-card.selected'); await tick(60);
-    await p.evaluate((floor) => { const g = window.cryptfall.game; g.floor = floor; g.player.maxHp = 80; g.player.hp = 80; g.relics = { ember: 2, storm: 1, fang: 1 }; g.enemies = []; g.checkCleared?.(); }, idea.floor ?? 44);
-    await tick(10);
-    for (let i = 0; i < 12; i++) { const d = await botDir(); if (!d) break; await p.keyboard.press(KEY[d.join(',')]); await tick(8); if (await p.evaluate(() => !!document.querySelector('.offer button'))) break; }
-    await until(() => !!document.querySelector('.offer button'), 120);
-    await p.keyboard.press('1'); await tick(40);
+    // `floor: 1` starts a fresh run as a player would, with no relics (and no relic pick before it)
+    if ((idea.floor ?? 44) > 1) {
+      await p.evaluate((floor) => { const g = window.cryptfall.game; g.floor = floor; g.player.maxHp = 80; g.player.hp = 80; g.relics = { ember: 2, storm: 1, fang: 1 }; g.enemies = []; g.checkCleared?.(); }, idea.floor ?? 44);
+      await tick(10);
+      for (let i = 0; i < 12; i++) { const d = await botDir(); if (!d) break; await p.keyboard.press(KEY[d.join(',')]); await tick(8); if (await p.evaluate(() => !!document.querySelector('.offer button'))) break; }
+      await until(() => !!document.querySelector('.offer button'), 120);
+      await p.keyboard.press('1'); await tick(40);
+    }
   }
-  // warm up a few steps (not recorded)
-  for (let i = 0; i < 40; i++) { await cryptStep(i); await tick(); }
+  // warm up a few steps (not recorded; `warm: 0` starts recording straight away)
+  for (let i = 0; i < (idea.warm ?? 40); i++) { await cryptStep(i); await tick(); }
   let i = 0;
   drive = async () => cryptStep(i++);
 }
@@ -350,6 +353,24 @@ let fusing = 0;
 let dying = false;
 let deadAt = 0;
 const marks = {};
+// Every hit on a foe, with the frame it lands on (marks.hits: [frame, amount, kind, crit]), so an
+// edit can show the real numbers.
+const watchHits = () => p.evaluate(() => {
+  const g = window.cryptfall?.game;
+  if (!g || g.__hitLog) return;
+  g.__hitLog = true;
+  window.__hits ??= [];
+  const dmg = g.damageEnemy.bind(g);
+  g.damageEnemy = (e, amount, kind, crit = false) => {
+    if (!e.dead && amount > 0 && !(e.shield > 0 && kind !== 'burn')) window.__hits.push([amount, kind, crit ? 1 : 0]);
+    return dmg(e, amount, kind, crit);
+  };
+});
+const takeHits = async () => {
+  await watchHits();
+  for (const h of await p.evaluate(() => (window.__hits ?? []).splice(0))) (marks.hits ??= []).push([frame, ...h]);
+};
+if (idea.scene !== 'night') await watchHits();
 for (let i = 0; i < (idea.jumps?.some((j) => j.death) ? total + 30 * FPS : total); i++) {
   // The Soul Forge: two relics become one, played over the run (the run waits while it plays).
   if (i === fuseAt) {
@@ -416,6 +437,7 @@ for (let i = 0; i < (idea.jumps?.some((j) => j.death) ? total + 30 * FPS : total
       await tick(3);
     }
   }
+  if (idea.scene !== 'night') await takeHits();
   await shot();
 }
 marks.end = frame / FPS;
