@@ -99,26 +99,28 @@ Check before building: that reading other players' logs is allowed by the databa
 
 ## Player levels (built Dec 11 2026, committed but not shipped)
 
-**Built, waiting to ship.** Every player has a level from their lifetime Souls: level L takes 12 × (L − 1)² Souls (`levelFor` in `src/progression.ts`). Checked against the real Souls numbers on Dec 11:
+**Built, waiting to ship.** Every player has a level, 1 to 99, from their lifetime Souls. It uses the old-school RPG experience curve, scaled to a tenth (`LEVEL_TABLE` in `src/progression.ts`). Each level takes about a tenth more Souls than the one before. The early levels come in a run or two; level 99 takes 1,303,443 Souls, and level 92 is halfway there. Checked against the real Souls numbers on Dec 11, nobody starts near the top:
 
 | Player | Lifetime Souls | Level |
 |---|---|---|
-| Typical (middle) | 2.3k | 14 |
-| Top 25% | 8.8k | about 28 |
-| Top 10% | 20k | about 42 |
-| Top 1% | 98k | 91 |
+| Bottom 25% | 365 | 18 |
+| Typical (middle) | 2.3k | 35 |
+| Top 25% | 8.8k | 48 |
+| Top 10% | 20k | 57 |
+| Top 1% | 98k | 72 |
+| Top player | 201k | 80 |
 
-Level 100 is about 118k Souls. Past 100 the levels go on, and the badge shows a star.
+The top player needs about 6.5 times their Souls to reach 99.
 
 **What's in it**
 - **Results screen:** a level bar fills with the run's Souls, with a "Level up!" pop and the next unlock.
-- **Name badges:** a level badge sits by names on the Daily, Endless and Heat boards, yesterday's champion card and challenge boards. Its frame changes every 20 levels: bone, bronze, silver, gold, crimson, then an animated eternal frame from level 100.
+- **Name badges:** a level badge sits by names on the Daily, Endless and Heat boards, yesterday's champion card and challenge boards. Its frame changes every 20 levels: bone, bronze, silver, gold, crimson, then an animated eternal frame at 99.
 - **The reward road:** a new Levels tab in the Crypt Hall, plus a level bar at the top of the Hall. The Hall tile on the title screen reads "Lv 29 · Lich Lord".
-  - Every level pays 10 + 2 × level Souls. The gift goes to Souls to spend, not lifetime Souls, so it never feeds the level.
-  - Every 5th level brings a cloak (Wickweave, Lantern Wool, Deepdelver's Coat, Gravewise Robe, Veteran's Mantle, Last Candle) or an aura (Tallow Sparks, Gravemist, Deep Wisps, Stormborn, and the Hundredfold Crown at 100).
-  - Every 10th level brings a title: Lamplighter, Tomb-Treader, Candle-Burner, Deepwalker, Old Bones, Gravewise, Night Owl, Crypt Veteran, The Undying, Centurion.
+  - Every level pays a twentieth of the Souls it took (5 at least). The gift goes to Souls to spend, not lifetime Souls, so it never feeds the level.
+  - Every 5th level brings a cloak (Wickweave, Lantern Wool, Deepdelver's Coat, Gravewise Robe, Veteran's Mantle, Last Candle) or an aura (Tallow Sparks, Gravemist, Deep Wisps, Stormborn, and the Crown of Ninety-Nine at 99).
+  - Every 10th level brings a title: Lamplighter, Tomb-Treader, Candle-Burner, Deepwalker, Old Bones, Gravewise, Night Owl, Crypt Veteran, The Undying, and Crypt Master at 99.
   - All of it is just for looks.
-- **Players already past a level** get every gift they've passed at the end of their next run, in one note ("Level 42! +2,214 Souls for levels 2–42").
+- **Players already past a level** get every gift they've passed at the end of their next run, in one note (for example "Level 35! +193 Souls for levels 2–35").
 - **Tests:** `src/levels.test.ts`. The text is translated into all 8 languages; the cosmetic names stay in English, like the others.
 
 **To ship it**

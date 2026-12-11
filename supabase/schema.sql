@@ -1178,6 +1178,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare
   ranks constant numeric[] := array[0, 200, 600, 1500, 4000, 10000, 25000, 50000, 100000];
   rank_names constant text[] := array['Grave Digger', 'Bone Collector', 'Crypt Keeper', 'Death Knight', 'Lich Lord', 'Lord of the Abyss', 'Soulreaver', 'Crypt Sovereign', 'The Eternal'];
+  levels constant numeric[] := array[0, 8, 17, 27, 38, 51, 65, 80, 96, 115, 135, 158, 183, 210, 241, 274, 311, 352, 397, 447, 501, 562, 629, 702, 784, 874, 973, 1082, 1203, 1336, 1483, 1645, 1824, 2022, 2240, 2481, 2747, 3040, 3364, 3722, 4117, 4552, 5033, 5564, 6151, 6798, 7512, 8301, 9172, 10133, 11194, 12366, 13659, 15087, 16663, 18404, 20325, 22446, 24788, 27374, 30228, 33380, 36859, 40701, 44942, 49625, 54795, 60503, 66805, 73762, 81444, 89925, 99289, 109627, 121042, 133644, 147558, 162920, 179880, 198606, 219281, 242108, 267311, 295137, 325859, 359779, 397229, 438577, 484229, 534633, 590283, 651725, 719562, 794461, 877155, 968457, 1069262, 1180560, 1303443];
   joined date; floors numeric; top int; days int; cap numeric; deep_cap int;
   earned numeric; souls numeric; deep int; best int; total int; rnk int; lvl int; is_patron boolean;
   pods jsonb := '{}'; places int[] := '{}'; wins int := 0; spent numeric;
@@ -1198,8 +1199,8 @@ begin
   souls := least(greatest(case when jsonb_typeof(m->'souls') = 'number' then (m->>'souls')::numeric else 0 end, 0), earned);
   m := m || jsonb_build_object('earned', earned, 'souls', souls);
   rnk := (select count(*) from unnest(ranks) r where r <= earned) - 1;
-  -- Player level: level L takes 12 × (L − 1)² lifetime Souls (levelFor in src/progression.ts).
-  lvl := 1 + floor(sqrt(earned / 12) + 0.000001)::int;
+  -- Player level, 1 to 99: the lifetime Souls each level takes (LEVEL_TABLE in src/progression.ts).
+  lvl := (select count(*) from unnest(levels) x where x <= earned);
 
   -- Depth
   top := greatest(top + 10, 30);

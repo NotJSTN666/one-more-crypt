@@ -297,7 +297,7 @@ insert into public.cosmetic_rules (id, slot, kind, n) values
   ('lvgravemist', 'aura', 'level', 35),
   ('lvdeepwisps', 'aura', 'level', 55),
   ('lvstormborn', 'aura', 'level', 75),
-  ('lvcenturion', 'aura', 'level', 100),
+  ('lvninetynine', 'aura', 'level', 99),
   ('skulls', 'decor', 'cost', 300),
   ('carpet', 'decor', 'cost', 500),
   ('cat', 'decor', 'cost', 700),

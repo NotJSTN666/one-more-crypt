@@ -3,7 +3,7 @@
 
 import { meta } from './meta';
 import {
-  AURA_BY_ID, LEVEL_BADGES, LEVEL_ROAD, LOOK_BY_ID, TITLE_BY_ID,
+  AURA_BY_ID, LEVEL_BADGES, LEVEL_MAX, LOOK_BY_ID, TITLE_BY_ID,
   levelBadge, levelFor, levelProgress, levelReward, levelText, nextLevelPiece, type LevelReward,
 } from './progression';
 
@@ -43,6 +43,7 @@ export function levelResultHtml(before: number, after: number): string {
 /** "190 Souls to level 15 · Next unlock at level 25: Lantern Wool cloak" */
 function nextLine(level: number, needed: number): string {
   const next = nextLevelPiece(level);
+  if (level >= LEVEL_MAX) return '<small><span>The top level. Your Souls keep counting.</span></small>';
   return `<small><span>${needed.toLocaleString()} Souls to level ${level + 1}</span>${next ? ` · <span>Next unlock at level ${next.level}:</span> <b class="lv-next">${esc(rewardWords(next).join(' · '))}</b>` : ''}</small>`;
 }
 
@@ -60,7 +61,7 @@ export function levelHallHtml(earned: number): string {
 export function levelRoadHtml(): string {
   const level = levelFor(meta.earned);
   const steps: string[] = [];
-  for (let l = 2; l <= LEVEL_ROAD; l++) {
+  for (let l = 2; l <= LEVEL_MAX; l++) {
     const r = levelReward(l);
     const words = rewardWords(r);
     if (!words.length) continue;
@@ -76,5 +77,5 @@ export function levelRoadHtml(): string {
   return `<p class="fine">Your level rises with every Soul you earn, in every mode. Each level pays Souls when you reach it, every fifth level brings a cloak or an aura, every tenth a title, and your badge gets a new frame every twentieth. All just for looks: wear them from the Wardrobe and the Titles tab.</p>
     <div class="lv-frames">${frames}</div>
     <div class="level-road">${steps.join('')}</div>
-    <p class="fine">Past level ${LEVEL_ROAD}, the levels go on, and your badge wears a star.</p>`;
+    <p class="fine">Each level takes about a tenth more Souls than the last, so the early ones come fast and the last ones take a long while: level 92 is halfway to 99.</p>`;
 }

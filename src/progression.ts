@@ -57,58 +57,70 @@ export function rankProgress(earned: number): { next: SoulRank | null; fraction:
 }
 
 // ---------- player levels ----------
-// A level for every player, from lifetime Souls: level L takes 12 × (L − 1)² Souls, so each level
-// asks a little more than the last. Every level pays a Souls gift, every 5th a cloak or an aura and
-// every 10th a title, all just for looks. Past level 100 the levels go on, as stars.
+// A level for every player, from lifetime Souls, on the old-school RPG curve: each level asks about
+// a tenth more than the one before, so the first levels come in a run or two and the last ones take
+// months (level 92 is halfway to 99 in Souls). Level 99 is the top. Every level pays a Souls gift,
+// every 5th a cloak or an aura and every 10th a title, all just for looks.
 
-export const LEVEL_SOULS = 12;
-/** The last level on the reward road. */
-export const LEVEL_ROAD = 100;
+/** The top level. */
+export const LEVEL_MAX = 99;
 
-/** Lifetime Souls needed for a level. */
-export const levelSouls = (level: number) => LEVEL_SOULS * Math.max(0, level - 1) ** 2;
+/** Lifetime Souls needed for each level, 1 to 99: a tenth of the classic experience table. */
+export const LEVEL_TABLE: number[] = (() => {
+  const t = [0, 0];
+  let points = 0;
+  for (let l = 1; l < LEVEL_MAX; l++) {
+    points += Math.floor(l + 300 * 2 ** (l / 7));
+    t.push(Math.floor(points / 4 / 10));
+  }
+  return t;
+})();
 
-/** The level for this many lifetime Souls (1 at none). */
+/** Lifetime Souls needed for a level (past the top: never). */
+export const levelSouls = (level: number) => (level <= 1 ? 0 : level > LEVEL_MAX ? Infinity : LEVEL_TABLE[level]);
+
+/** The level for this many lifetime Souls (1 at none, 99 at most). */
 export function levelFor(earned: number): number {
-  let l = 1 + Math.floor(Math.sqrt(Math.max(0, Number(earned) || 0) / LEVEL_SOULS));
-  while (levelSouls(l + 1) <= earned) l++;
-  while (l > 1 && levelSouls(l) > earned) l--;
+  const e = Math.max(0, Number(earned) || 0);
+  let l = 1;
+  while (l < LEVEL_MAX && LEVEL_TABLE[l + 1] <= e) l++;
   return l;
 }
 
-/** Progress through the current level, 0..1, and the Souls still needed for the next. */
+/** Progress through the current level, 0..1, and the Souls still needed for the next (0 at the top). */
 export function levelProgress(earned: number): { level: number; fraction: number; needed: number } {
   const level = levelFor(earned);
+  if (level >= LEVEL_MAX) return { level, fraction: 1, needed: 0 };
   const from = levelSouls(level), to = levelSouls(level + 1);
   return { level, fraction: Math.max(0, Math.min(1, (earned - from) / (to - from))), needed: Math.max(0, to - earned) };
 }
 
-/** The badge by a name: its frame changes every 20 levels. */
+/** The badge by a name: its frame changes every 20 levels, and once more at the top. */
 export const LEVEL_BADGES = [
   { from: 1, id: 'bone', name: 'Bone' },
   { from: 20, id: 'bronze', name: 'Bronze' },
   { from: 40, id: 'silver', name: 'Silver' },
   { from: 60, id: 'gold', name: 'Gold' },
   { from: 80, id: 'crimson', name: 'Crimson' },
-  { from: 100, id: 'eternal', name: 'Eternal' },
+  { from: 99, id: 'eternal', name: 'Eternal' },
 ] as const;
 
 export const levelBadge = (level: number) => [...LEVEL_BADGES].reverse().find((b) => level >= b.from) ?? LEVEL_BADGES[0];
 
-/** A level as the badge shows it: past 100, a star. */
-export const levelText = (level: number) => (level > LEVEL_ROAD ? `★${level}` : String(level));
+/** A level as the badge shows it. */
+export const levelText = (level: number) => String(level);
 
-/** The titles on the reward road, every 10 levels. */
+/** The titles on the reward road, every 10 levels and at the top. */
 export const LEVEL_TITLES: [number, string][] = [
   [10, 'Lamplighter'], [20, 'Tomb-Treader'], [30, 'Candle-Burner'], [40, 'Deepwalker'], [50, 'Old Bones'],
-  [60, 'Gravewise'], [70, 'Night Owl'], [80, 'Crypt Veteran'], [90, 'The Undying'], [100, 'Centurion'],
+  [60, 'Gravewise'], [70, 'Night Owl'], [80, 'Crypt Veteran'], [90, 'The Undying'], [99, 'Crypt Master'],
 ];
 
 /** The cloaks (look) and auras on the reward road, every 5 levels. */
 export const LEVEL_PIECES: Record<number, { look?: string; aura?: string }> = {
   5: { look: 'lvwickweave' }, 15: { aura: 'lvtallow' }, 25: { look: 'lvlanternwool' }, 35: { aura: 'lvgravemist' },
   45: { look: 'lvdeepdelver' }, 55: { aura: 'lvdeepwisps' }, 65: { look: 'lvgravewise' }, 75: { aura: 'lvstormborn' },
-  85: { look: 'lvveteran' }, 95: { look: 'lvlastcandle' }, 100: { aura: 'lvcenturion' },
+  85: { look: 'lvveteran' }, 95: { look: 'lvlastcandle' }, 99: { aura: 'lvninetynine' },
 };
 
 export interface LevelReward {
@@ -124,7 +136,8 @@ export interface LevelReward {
 
 /** What reaching a level gives. */
 export function levelReward(level: number): LevelReward {
-  const r: LevelReward = { level, souls: level < 2 ? 0 : 10 + 2 * Math.min(level, LEVEL_ROAD) };
+  // a twentieth of the Souls the level took, 5 at least
+  const r: LevelReward = { level, souls: level < 2 || level > LEVEL_MAX ? 0 : Math.max(5, Math.round((levelSouls(level) - levelSouls(level - 1)) / 20)) };
   Object.assign(r, LEVEL_PIECES[level] ?? {});
   if (LEVEL_TITLES.some(([n]) => n === level)) r.title = `level:${level}`;
   const b = LEVEL_BADGES.find((x) => x.from === level && level > 1);
@@ -134,7 +147,7 @@ export function levelReward(level: number): LevelReward {
 
 /** The next level that brings more than Souls, after this one. */
 export function nextLevelPiece(level: number): LevelReward | null {
-  for (let l = level + 1; l <= LEVEL_ROAD; l++) {
+  for (let l = level + 1; l <= LEVEL_MAX; l++) {
     const r = levelReward(l);
     if (r.look || r.aura || r.title || r.badge) return r;
   }
@@ -1065,7 +1078,7 @@ export const AURAS: AuraDef[] = [
   { id: 'lvgravemist', name: 'Gravemist', style: 'mist', color: '#b8c4d8', unlock: { level: 35 }, how: 'Reach level 35.' },
   { id: 'lvdeepwisps', name: 'Deep Wisps', style: 'wisps', color: '#7cf5c4', unlock: { level: 55 }, how: 'Reach level 55.' },
   { id: 'lvstormborn', name: 'Stormborn', style: 'storm', color: '#b07cff', unlock: { level: 75 }, how: 'Reach level 75.' },
-  { id: 'lvcenturion', name: 'Hundredfold Crown', style: 'crown', color: '#f2c14e', unlock: { level: 100 }, how: 'Reach level 100.' },
+  { id: 'lvninetynine', name: 'Crown of Ninety-Nine', style: 'crown', color: '#f2c14e', unlock: { level: 99 }, how: 'Reach level 99, the top.' },
 ];
 
 export const AURA_BY_ID = Object.fromEntries(AURAS.map((a) => [a.id, a])) as Record<string, AuraDef>;
