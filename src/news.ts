@@ -23,6 +23,14 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-11',
+    title: 'Arrows your way',
+    notes: [
+      "🎮 On phones and tablets you can now make the on-screen arrows bigger (Normal, Large or Huge) and put them on the left, in the middle or on the right. Find both in Settings, or in the pause menu mid-run. They change the arrows on your isle too.",
+    ],
+    go: ['settings'],
+  },
+  {
     date: '2026-12-10',
     title: 'Turn up the light',
     notes: [

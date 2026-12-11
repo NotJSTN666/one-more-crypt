@@ -465,12 +465,14 @@ html.calm #stage.danger #board { animation: none; }
 
 /* ---------- d-pad (touch only) ---------- */
 
+/* --pad-k (the Arrow size setting) scales the arrows; --pad-justify (Arrow position) puts them left, centre or right. */
 #dpad {
   display: none;
-  grid-template-columns: repeat(3, 64px);
-  grid-template-rows: repeat(3, 48px);
+  grid-template-columns: repeat(3, calc(64px * var(--pad-k, 1)));
+  grid-template-rows: repeat(3, calc(48px * var(--pad-k, 1)));
   gap: 6px;
-  justify-content: center;
+  justify-content: var(--pad-justify, center);
+  padding: 0 6px;
   margin-top: auto;
 }
 
@@ -484,7 +486,7 @@ html.calm #stage.danger #board { animation: none; }
   background: var(--panel);
   border: 1px solid var(--line);
   border-bottom-width: 3px;
-  font-size: 16px;
+  font-size: calc(16px * var(--pad-k, 1));
   color: var(--muted);
 }
 
@@ -2330,10 +2332,11 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 
 .hollow-dpad {
   display: grid;
-  grid-template-columns: repeat(3, 68px);
-  grid-template-rows: repeat(3, 52px);
+  grid-template-columns: repeat(3, calc(68px * var(--pad-k, 1)));
+  grid-template-rows: repeat(3, calc(52px * var(--pad-k, 1)));
   gap: 6px;
-  justify-content: center;
+  justify-content: var(--pad-justify, center);
+  padding: 0 6px;
   margin-top: 12px;
   touch-action: none;
   user-select: none;
@@ -2344,7 +2347,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   background: var(--panel);
   border: 1px solid var(--line);
   border-bottom-width: 3px;
-  font-size: 18px;
+  font-size: calc(18px * var(--pad-k, 1));
   color: var(--muted);
   -webkit-touch-callout: none;
 }
@@ -2364,8 +2367,8 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 /* Short screens: smaller arrows, so they and the map both fit. */
 @media (max-height: 620px) {
   .hollow-dpad {
-    grid-template-columns: repeat(3, 60px);
-    grid-template-rows: repeat(3, 42px);
+    grid-template-columns: repeat(3, calc(60px * var(--pad-k, 1)));
+    grid-template-rows: repeat(3, calc(42px * var(--pad-k, 1)));
     gap: 4px;
     margin-top: 8px;
   }

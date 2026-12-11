@@ -95,6 +95,19 @@ if (MIDWINTER) {
   document.body.classList.add('midwinter');
 }
 
+/** On-screen arrow sizes (k scales the arrows) and sides, for touch screens. */
+const PAD_SIZES = [
+  { name: 'Normal', k: 1 },
+  { name: 'Large', k: 1.25 },
+  { name: 'Huge', k: 1.5 },
+] as const;
+const PAD_SIDES = [
+  { name: 'Center', justify: 'center' },
+  { name: 'Left', justify: 'start' },
+  { name: 'Right', justify: 'end' },
+] as const;
+const padSize = () => PAD_SIZES[save.padSize] ?? PAD_SIZES[0];
+const padSide = () => PAD_SIDES[save.padSide] ?? PAD_SIDES[0];
 /** The player's display settings, applied to the board. */
 function applyDisplay() {
   renderer.shakeOn = !save.shakeOff;
@@ -102,8 +115,20 @@ function applyDisplay() {
   renderer.brightness = save.brightness;
   const { lift } = brightLevel(save.brightness);
   canvas.style.filter = lift === 1 ? '' : `brightness(${lift})`;
+  // the on-screen arrows (the crypt's and the isle's): bigger for bigger thumbs, and on either side
+  const root = document.documentElement.style;
+  root.setProperty('--pad-k', String(padSize().k));
+  root.setProperty('--pad-justify', padSide().justify);
 }
 applyDisplay();
+const touchScreen = () => matchMedia('(pointer: coarse)').matches;
+/** The arrow settings' next value, round and back to the first. */
+function stepPad(what: 'padSize' | 'padSide') {
+  save[what] = ((save[what] || 0) + 1) % (what === 'padSize' ? PAD_SIZES : PAD_SIDES).length;
+  writeSave(save);
+  applyDisplay();
+  fitBoard();
+}
 /** The Brightness setting's next level, round from Brightest back to Normal. */
 function stepBrightness() {
   save.brightness = (BRIGHTNESS.indexOf(brightLevel(save.brightness)) + 1) % BRIGHTNESS.length;
@@ -146,7 +171,8 @@ function fitBoard() {
   const touch = matchMedia('(pointer: coarse)').matches;
   // On a computer the board sits between the side columns and takes the full height.
   const desk = matchMedia(DESKTOP).matches;
-  const reserved = desk ? 48 : (touch ? 330 : 190) + (tutorial ? 40 : 0);
+  // (bigger on-screen arrows take more of the height: three rows of 48px, grown by the Arrow size setting)
+  const reserved = desk ? 48 : (touch ? 330 + Math.round(3 * 48 * (padSize().k - 1)) : 190) + (tutorial ? 40 : 0);
   const room = desk ? $('stage').clientWidth - 8 : width;
   const size = Math.max(200, Math.min(room, window.innerHeight - reserved));
   renderer.resize(size);
@@ -1327,6 +1353,9 @@ function showSettings(back: () => void, openThemes = false) {
     ${row('set-shake', '📳', 'Screen shake', !save.shakeOff, 'A short shake on big hits')}
     ${row('set-contrast', '🔲', 'High contrast', save.highContrast, 'Light walls with bright edges, a plain floor, outlined foes, no fog')}
     <button class="btn setting-row ${save.brightness ? 'on' : ''}" id="set-bright"><span>☀️ Brightness</span><b>${brightLevel(save.brightness).name}</b><small>Lifts the dark on the board, if the crypt is hard to see. Tap to change</small></button>
+${touchScreen() ? `
+    <button class="btn setting-row ${save.padSize ? 'on' : ''}" id="set-pad-size"><span>🎮 Arrow size</span><b>${padSize().name}</b><small>Bigger on-screen arrows, so they're easier to hit. Tap to change</small></button>
+    <button class="btn setting-row ${save.padSide ? 'on' : ''}" id="set-pad-side"><span>↔️ Arrow position</span><b>${padSide().name}</b><small>Which side of the screen the arrows sit on. Tap to change</small></button>` : ''}
     ${row('set-calm', '🌀', 'Calm motion', calmChosen(), 'Skip the Soul Forge\'s fusion and soften movement')}
     ${row('set-dmg', '🔢', 'Damage numbers', dmgNumbers(), 'Show the damage over each hit in the Night Shift')}
     ${ONLINE ? `<h3 class="shop-head">Online</h3>
@@ -1365,6 +1394,14 @@ function showSettings(back: () => void, openThemes = false) {
   });
   on('#set-bright', () => {
     stepBrightness();
+    again();
+  });
+  on('#set-pad-size', () => {
+    stepPad('padSize');
+    again();
+  });
+  on('#set-pad-side', () => {
+    stepPad('padSide');
     again();
   });
   on('#set-calm', () => {
@@ -3390,6 +3427,10 @@ function showPause() {
       <button class="btn" id="contrast">🔲 High contrast: ${save.highContrast ? 'On' : 'Off'}</button>
     </div>
     <button class="btn" id="bright">☀️ Brightness: ${brightLevel(save.brightness).name}</button>
+    ${touchScreen() ? `<div class="row grid2">
+      <button class="btn" id="pad-size">🎮 Arrow size: ${padSize().name}</button>
+      <button class="btn" id="pad-side">↔️ Arrows: ${padSide().name}</button>
+    </div>` : ''}
     <button class="btn" id="abandon">${hordeFight ? 'End the run<small>Your score so far still counts</small>' : raidFight ? 'End the fight<small>Your damage so far still counts</small>' : `Abandon run<small>${daily ? "Counts as today's attempt" : story ? 'Back to Gravesend' : 'Back to the title'}</small>`}</button>
   `);
   portalPlaying(false);
@@ -3422,6 +3463,16 @@ function showPause() {
     stepBrightness();
     const btn = overlay.querySelector('#bright');
     if (btn) btn.textContent = `☀️ Brightness: ${brightLevel(save.brightness).name}`;
+  });
+  on('#pad-size', () => {
+    stepPad('padSize');
+    const btn = overlay.querySelector('#pad-size');
+    if (btn) btn.textContent = `🎮 Arrow size: ${padSize().name}`;
+  });
+  on('#pad-side', () => {
+    stepPad('padSide');
+    const btn = overlay.querySelector('#pad-side');
+    if (btn) btn.textContent = `↔️ Arrows: ${padSide().name}`;
   });
   on('#help', () => {
     hideOverlay();
