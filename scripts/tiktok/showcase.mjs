@@ -13,6 +13,7 @@
 // Writes <out>/frames/*.jpg at 30 a second and <out>/marks.json (the cuts, the end, and every
 // sound effect with its time) for showcase-sound.mjs. Needs the dev server: npx vite --port 5199
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { installTag } from './tag.mjs';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 const BROWSER = existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {};
@@ -35,6 +36,8 @@ const p = await b.newPage(shape === 'tall'
 const errs = [];
 p.on('pageerror', (e) => errs.push(String(e)));
 await p.addInitScript({ path: new URL('./shim.js', import.meta.url).pathname });
+// the address on every frame (CLEAN takes leave it to the compositor that draws the words)
+if (!CLEAN) await installTag(p, { wide: shape !== 'tall' });
 
 // ---- the rival for the race: a real run of one crypt, served in place of the server's ----
 let ghostRow = null;

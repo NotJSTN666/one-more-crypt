@@ -8,6 +8,7 @@
 // companion and relics, optionally firing the ultimate or bringing in a boss), 'crypt' (deep in
 // Endless), 'horde' or 'daily'. `fuse: { a, b, out, name, at }` plays a Soul Forge fusion of
 // those relics `at` seconds in; `end: false` leaves off the end card. Needs the dev server: npx vite --port 5199
+import { installTag } from './tag.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -30,6 +31,8 @@ const WIDE = process.env.SHAPE === 'wide';
 // VIEW=<w>x<h> (wide only): a smaller page, scaled up to 1920x1080, so the board fills more of the frame.
 const [vw, vh] = (process.env.VIEW ?? '1280x720').split('x').map(Number);
 const p = await b.newPage(WIDE ? { viewport: { width: vw, height: vh }, deviceScaleFactor: 1920 / vw } : { viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+// NOTAG=1: leave the address off, for footage that a compositor tags itself.
+if (!process.env.NOTAG) await installTag(p, { wide: WIDE });
 const errs = [];
 p.on('pageerror', (e) => errs.push(String(e)));
 // AT=<ISO time>: the page's clock reads as this moment (say, to film tomorrow's crypt tonight).
@@ -195,7 +198,7 @@ const centre = () => p.evaluate(() => {
   const big = [...document.querySelectorAll('canvas')].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 200 && !(r.width >= innerWidth - 2 && r.height >= innerHeight - 2)).sort((a, b) => b.width * b.height - a.width * a.height)[0];
   if (!big) return;
   const shift = Math.max(0, Math.round(innerHeight * 0.5 - (big.top + big.bottom) / 2));
-  for (const el of document.body.children) if (el.id !== 'tt-hook' && el.id !== 'tt-end' && el.tagName !== 'SCRIPT') el.style.transform = `translateY(${shift}px)`;
+  for (const el of document.body.children) if (el.id !== 'tt-hook' && el.id !== 'tt-end' && el.id !== 'omc-tag' && el.tagName !== 'SCRIPT') el.style.transform = `translateY(${shift}px)`;
 });
 const hideHook = (on) => p.evaluate((on) => { document.getElementById('tt-hook').style.display = on ? 'none' : ''; }, on);
 await hideHook(true);

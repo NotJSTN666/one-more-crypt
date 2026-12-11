@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { installTag } from './tag.mjs';
 
 const BROWSER = existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {};
 const OUT = process.argv[2] ?? 'out/tiktok/themes';
@@ -25,6 +26,7 @@ mkdirSync(`${OUT}/frames`, { recursive: true });
 const b = await chromium.launch(BROWSER);
 const ctx = await b.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 await ctx.route('**/test.supabase.co/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+await installTag(ctx);
 const p = await ctx.newPage();
 const errs = [];
 p.on('pageerror', (e) => errs.push(String(e)));
@@ -113,7 +115,7 @@ await p.evaluate(() => {
   const big = [...document.querySelectorAll('canvas')].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 200 && !(r.width >= innerWidth - 2 && r.height >= innerHeight - 2)).sort((a, b) => b.width - a.width)[0];
   if (!big) return;
   const shift = Math.round(innerHeight * 0.5 - (big.top + big.bottom) / 2);
-  for (const el of document.body.children) if (!el.id.startsWith('tt-') && el.tagName !== 'SCRIPT' && el.tagName !== 'CANVAS') el.style.transform = `translateY(${shift}px)`;
+  for (const el of document.body.children) if (!el.id.startsWith('tt-') && el.id !== 'omc-tag' && el.tagName !== 'SCRIPT' && el.tagName !== 'CANVAS') el.style.transform = `translateY(${shift}px)`;
 });
 
 // ---- the bot: the nearest foe, else the stairs ----
