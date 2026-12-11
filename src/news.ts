@@ -28,6 +28,9 @@ export const NEWS: NewsDay[] = [
     notes: [
       "☀️ New Brightness setting, in Settings and the pause menu: Normal, Bright, Brighter or Brightest. Each step thins the dark over the board and lights up the whole crypt, for screens where it looks too dark. The Abyss stays as dark as ever.",
     ],
+    fixes: [
+      "❄️ Breaking a bone pile no longer makes the Midwinter snow, holly and other floor decorations jump around across the board.",
+    ],
     go: ['settings'],
   },
   {
