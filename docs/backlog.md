@@ -81,3 +81,18 @@ The bot plays worse than strong players: two-thirds of its runs die before floor
 Simulate all four parts together with the bot before shipping: depth, lowest health on a floor past 60, turns per floor, and how often a floor's last foe is left alive while Death closes in.
 
 The simulation scripts live in the session scratchpad (`dailysim/sim/daily.ts` over the Endless bot). Rebuild them from these notes if they're gone.
+
+## Watch replays of leaderboard runs (from Sabre, feedback, Dec 11 2026)
+
+**The idea.** Let players watch the best runs from the leaderboards to learn how strong players approach a floor. Leave out the Daily that's still open, so nobody can copy today's route. Add speed controls (0.5x, 1x, 2x, 4x) so long runs can be watched in a reasonable time, and show the relic choices: what was offered and what was picked.
+
+**What's already there.** Every run on a leaderboard is saved with its full move log (`runs.log`), and `Game.replay(mode, seed, dailyNo, log)` rebuilds a run from it. This is how runs resume after a reload. The Crypt Race rival (`src/ghosts.ts`) already plays back another player's real run move by move. A replay viewer can reuse both. Nothing new needs storing.
+
+**Plan for a future update.**
+
+1. **A Watch button on leaderboard rows**, for past Dailies (the #57 tab and older), Endless and Horde. Never for the open Daily: hide it while `daily_no` is today's, and make the server refuse that day's logs too, not only the button.
+2. **A player screen**: the board drawn by the normal renderer, stepping through the log at the chosen speed (0.5x, 1x, 2x, 4x), with pause, step forward and a floor scrubber (jump to floor N by replaying up to it without drawing).
+3. **Relic picks**: at each relic offer, show the offered cards with the pick lit up for a moment. The offers come from the seed, so the replay can rebuild them; the log already holds the choice.
+4. **Who and what**: the player's name style, hero, outfit and final floor in the header, and "killed by" at the end.
+
+Check before building: that reading other players' logs is allowed by the database rules (the race already reads one run's log, so it likely is), and how big a deep Endless log is (floor 250 means thousands of moves), since it should load in one fetch on a phone.
