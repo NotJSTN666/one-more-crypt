@@ -23,7 +23,7 @@ import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } f
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
 import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
 import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
-import { Renderer } from './render';
+import { BRIGHTNESS, Renderer, brightLevel } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
@@ -99,8 +99,17 @@ if (MIDWINTER) {
 function applyDisplay() {
   renderer.shakeOn = !save.shakeOff;
   renderer.contrast = save.highContrast;
+  renderer.brightness = save.brightness;
+  const { lift } = brightLevel(save.brightness);
+  canvas.style.filter = lift === 1 ? '' : `brightness(${lift})`;
 }
 applyDisplay();
+/** The Brightness setting's next level, round from Brightest back to Normal. */
+function stepBrightness() {
+  save.brightness = (BRIGHTNESS.indexOf(brightLevel(save.brightness)) + 1) % BRIGHTNESS.length;
+  writeSave(save);
+  applyDisplay();
+}
 
 let game: Game;
 let lastResult: RunResult | null = null;
@@ -1317,6 +1326,7 @@ function showSettings(back: () => void, openThemes = false) {
     <h3 class="shop-head">Display</h3>
     ${row('set-shake', '📳', 'Screen shake', !save.shakeOff, 'A short shake on big hits')}
     ${row('set-contrast', '🔲', 'High contrast', save.highContrast, 'Light walls with bright edges, a plain floor, outlined foes, no fog')}
+    <button class="btn setting-row ${save.brightness ? 'on' : ''}" id="set-bright"><span>☀️ Brightness</span><b>${brightLevel(save.brightness).name}</b><small>Lifts the dark on the board, if the crypt is hard to see. Tap to change</small></button>
     ${row('set-calm', '🌀', 'Calm motion', calmChosen(), 'Skip the Soul Forge\'s fusion and soften movement')}
     ${row('set-dmg', '🔢', 'Damage numbers', dmgNumbers(), 'Show the damage over each hit in the Night Shift')}
     ${ONLINE ? `<h3 class="shop-head">Online</h3>
@@ -1351,6 +1361,10 @@ function showSettings(back: () => void, openThemes = false) {
     save.highContrast = !save.highContrast;
     writeSave(save);
     applyDisplay();
+    again();
+  });
+  on('#set-bright', () => {
+    stepBrightness();
     again();
   });
   on('#set-calm', () => {
@@ -3375,6 +3389,7 @@ function showPause() {
       <button class="btn" id="shake">📳 Screen shake: ${save.shakeOff ? 'Off' : 'On'}</button>
       <button class="btn" id="contrast">🔲 High contrast: ${save.highContrast ? 'On' : 'Off'}</button>
     </div>
+    <button class="btn" id="bright">☀️ Brightness: ${brightLevel(save.brightness).name}</button>
     <button class="btn" id="abandon">${hordeFight ? 'End the run<small>Your score so far still counts</small>' : raidFight ? 'End the fight<small>Your damage so far still counts</small>' : `Abandon run<small>${daily ? "Counts as today's attempt" : story ? 'Back to Gravesend' : 'Back to the title'}</small>`}</button>
   `);
   portalPlaying(false);
@@ -3402,6 +3417,11 @@ function showPause() {
     applyDisplay();
     const btn = overlay.querySelector('#contrast');
     if (btn) btn.textContent = `🔲 High contrast: ${save.highContrast ? 'On' : 'Off'}`;
+  });
+  on('#bright', () => {
+    stepBrightness();
+    const btn = overlay.querySelector('#bright');
+    if (btn) btn.textContent = `☀️ Brightness: ${brightLevel(save.brightness).name}`;
   });
   on('#help', () => {
     hideOverlay();

@@ -26,6 +26,8 @@ export interface Save {
   /** Display settings: no screen shake, and the high-contrast board. */
   shakeOff: boolean;
   highContrast: boolean;
+  /** How much the dark on the board is lifted: 0 as made, up to 3 (see BRIGHTNESS in render.ts). */
+  brightness: number;
   seenHelp: boolean;
   tutorialDone: boolean;
   /** True once the player has seen (or skipped) the sign-in screen. */
@@ -51,6 +53,7 @@ function empty(): Save {
     musicOff: false,
     shakeOff: false,
     highContrast: false,
+    brightness: 0,
     seenHelp: false,
     tutorialDone: false,
     seenLogin: false,

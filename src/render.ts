@@ -87,6 +87,21 @@ function spritePixels(kind: EnemyKind | HTMLCanvasElement): { x: number; y: numb
 /** How long a Grave Magnet pull takes to fly in (seconds). */
 const FLIGHT_S = 0.5;
 
+/**
+ * The Brightness setting, for screens where the crypt reads too dark: each level thins the dark
+ * laid over the board (`dark`, a share of its usual strength) and brightens the board as a whole
+ * (`lift`, a CSS brightness on the canvas). Level 0 is the crypt as made.
+ */
+export const BRIGHTNESS = [
+  { name: 'Normal', dark: 1, lift: 1 },
+  { name: 'Bright', dark: 0.72, lift: 1.1 },
+  { name: 'Brighter', dark: 0.5, lift: 1.2 },
+  { name: 'Brightest', dark: 0.3, lift: 1.32 },
+] as const;
+export function brightLevel(n: number) {
+  return BRIGHTNESS[Math.max(0, Math.min(BRIGHTNESS.length - 1, Math.floor(n) || 0))];
+}
+
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private scale = 1;
@@ -163,9 +178,10 @@ export class Renderer {
    * spikes and bursting corpses), so the board stays readable. See turn-note.ts.
    */
   private fx = 1;
-  /** Player settings: screen shake on or off, and the high-contrast board. */
+  /** Player settings: screen shake on or off, the high-contrast board, and how far the dark is lifted (a BRIGHTNESS level). */
   shakeOn = true;
   contrast = false;
+  brightness = 0;
   private hurtFlash = 0;
   private healFlash = 0;
   private time = 0;
@@ -2849,7 +2865,7 @@ export class Renderer {
       [BOARD_W, 0, BOARD_W - edge, 0, BOARD_W - edge, 0, edge, BOARD_H],
     ]) {
       const v = ctx.createLinearGradient(x0, y0, x1, y1);
-      v.addColorStop(0, 'rgba(4, 2, 8, 0.4)');
+      v.addColorStop(0, `rgba(4, 2, 8, ${0.4 * brightLevel(this.brightness).dark})`);
       v.addColorStop(1, 'rgba(4, 2, 8, 0)');
       ctx.fillStyle = v;
       ctx.fillRect(rx, ry, rw, rh);
@@ -2936,7 +2952,8 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = dark ? 1 : 0.8;
+    // The Abyss's dark is part of its challenge, so the Brightness setting leaves it as it is.
+    ctx.globalAlpha = dark ? 1 : 0.8 * brightLevel(this.brightness).dark;
     ctx.drawImage(this.lightCanvas, -10, -10, BOARD_W + 20, BOARD_H + 20);
     ctx.restore();
     // Each light's own colour, added on top.

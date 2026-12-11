@@ -23,6 +23,14 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-10',
+    title: 'Turn up the light',
+    notes: [
+      "☀️ New Brightness setting, in Settings and the pause menu: Normal, Bright, Brighter or Brightest. Each step thins the dark over the board and lights up the whole crypt, for screens where it looks too dark. The Abyss stays as dark as ever.",
+    ],
+    go: ['settings'],
+  },
+  {
     date: '2026-12-09',
     title: 'The deep, rebalanced',
     notes: [
