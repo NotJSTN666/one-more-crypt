@@ -6144,6 +6144,8 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 /* Rest sits apart from the relic cards, so a slip below the last card doesn't rest. */
 #rest { margin-top: 20px; }
 #rest.confirm { border-color: var(--gold); color: var(--gold); }
+.melt-offer button.confirm { outline: 2px solid #ff9a4d; outline-offset: -2px; }
+.melt-offer button.confirm .tag { color: #ff9a4d; }
 
 /* The title's More drawer: everything that isn't today's crypt or Delve deeper. */
 .title-drawer {

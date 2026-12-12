@@ -153,6 +153,8 @@ export type GameEvent =
   | { t: 'toll' }
   | { t: 'ring'; x: number; y: number }
   | { t: 'fuse'; id: FusedId; from: [RelicId, RelicId] }
+  /** A relic melted down at the Soul Forge. */
+  | { t: 'melt'; id: RelicId }
   | { t: 'relic'; id: RelicId }
   /** A bone pile smashed, or a cracked wall struck (`open` once it gives way). */
   | { t: 'crumble'; x: number; y: number; what: 'bones' | 'crack'; open?: boolean }
@@ -208,6 +210,8 @@ export const TITHE_SOULS = 25;
 export interface Feature extends Pos {
   kind: FeatureKind;
   used: boolean;
+  /** A Soul Forge where a relic has been melted down already (once a forge). */
+  melted?: boolean;
 }
 
 /** A tile that will be struck at the start of the foes' next turn. */
@@ -284,6 +288,8 @@ export interface RunConfig {
   stack?: boolean;
   /** The late-game rules (log version 26 and later; the Daily from LATE_DAILY): see LATE_LOG_VERSION. */
   late?: boolean;
+  /** Relics can be melted down at the Soul Forge (log version 27 and later): see MELT_LOG_VERSION. */
+  melt?: boolean;
 }
 
 // ---------- Heat ----------
@@ -536,6 +542,15 @@ export const DEEP_FOES_HP = 5;
  * Miasma joins the pool. The Daily also stacks relics like Endless. Logged like 25.
  */
 const LATE_LOG_VERSION = 26;
+/**
+ * Adds melting at the Soul Forge, once a forge (not the Horde's): give up a common, rare or
+ * cursed relic you hold, and take back the max HP it gave or cost you (a Heart's 3, the Crown's 3,
+ * the Glass Cannon's cut, a Soul Lantern's share of what it grew). Then pick one of up to three
+ * relics of the same rarity, or keep nothing. Logged as `n` and the relic's place among
+ * meltOptions() in two base-36 digits; the pick after it as a digit, or `s` to keep nothing.
+ * Always comes with the late rules (version 26).
+ */
+const MELT_LOG_VERSION = 27;
 export const LATE_FROM = 60;
 export const LATE_HUNT_DMG = 4;
 /** Late rules: past LATE_FROM foe health compounds, in thousandths a floor (Endless; the Daily's Hunt). */
@@ -710,6 +725,12 @@ export class Game {
   private phylacteryUsed = false;
   /** Late rules: max HP the Soul Lantern has added so far (it stops at LANTERN_CAP a copy). */
   private lanternHp = 0;
+  /** Max HP each Glass Cannon took when it was picked up, so melting one gives it back. */
+  private glassCuts: number[] = [];
+  /** The relics on offer after a melt, while one is being chosen. */
+  meltOffer: RelicDef[] | null = null;
+  /** The base-36 digits of a melt read so far from the log (after its `n`). */
+  private meltDigits: string | null = null;
   /** Late rules: the Barbarian's Rage held after a hit (the share of health missing, and turns left). */
   private rageHold = { share: 0, turns: 0 };
   private nextId = 1;
@@ -869,6 +890,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.melt) return `#${MELT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.late) return `#${LATE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.stack) return `#${STACK_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.retune) return `#${RETUNE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1894,7 +1916,7 @@ export class Game {
 
   /** Fuse the chosen option at the Soul Forge the player is standing on. */
   forge(index: number) {
-    if (this.phase !== 'event' || this.feature?.kind !== 'forge') return;
+    if (this.phase !== 'event' || this.feature?.kind !== 'forge' || this.meltOffer) return;
     const f = this.forgeOptions()[index];
     if (!f) return;
     for (const id of f.from) {
@@ -1904,12 +1926,7 @@ export class Game {
     }
     this.relics[f.id] = 1;
     this.relicLog.push(f.id);
-    const all = withFusions(this.relics);
-    this.boost = {};
-    for (const [id, n] of Object.entries(all)) {
-      const extra = (n ?? 0) - this.own(id as RelicId);
-      if (extra) this.boost[id as RelicId] = extra;
-    }
+    this.refreshBoost();
     const grow = f.id === 'dragon' ? 6 : f.id === 'dracolich' ? 10 : 0;
     if (grow) {
       this.changeMaxHp(grow);
@@ -1923,6 +1940,69 @@ export class Game {
     this.feature.used = true;
     this.phase = 'play';
     if (this.config.surge) this.restoreFeature();
+  }
+
+  /** What the fused relics count as on top of the relics held. */
+  private refreshBoost() {
+    const all = withFusions(this.relics);
+    this.boost = {};
+    for (const [id, n] of Object.entries(all)) {
+      const extra = (n ?? 0) - this.own(id as RelicId);
+      if (extra) this.boost[id as RelicId] = extra;
+    }
+  }
+
+  /** Relics that can be melted down at this Soul Forge: the commons, rares and cursed ones held, in pool order. */
+  meltOptions(): RelicId[] {
+    return RELICS.filter((r) => (r.rarity === 'common' || r.rarity === 'rare' || r.rarity === 'cursed') && this.own(r.id) > 0).map((r) => r.id);
+  }
+
+  /** Whether a relic can be melted at the Soul Forge the hero stands on. */
+  canMelt(): boolean {
+    const f = this.feature;
+    return Boolean(this.config.melt && !this.config.surge && this.phase === 'event' && f?.kind === 'forge' && !f.used && !f.melted && !this.meltOffer && this.meltOptions().length);
+  }
+
+  /** Melt down a relic (its place in meltOptions()) at the Soul Forge, undoing the max HP it gave or cost, then offer one of its rarity. */
+  melt(index: number) {
+    if (!this.canMelt()) return;
+    const id = this.meltOptions()[index];
+    if (!id) return;
+    const had = this.own(id);
+    this.relics[id] = had - 1;
+    if (!this.relics[id]) delete this.relics[id];
+    this.relicLog.splice(this.relicLog.lastIndexOf(id), 1);
+    if (id === 'heart') this.changeMaxHp(-3);
+    else if (id === 'crown') this.changeMaxHp(3);
+    else if (id === 'glass') {
+      const cut = this.glassCuts.pop() ?? 0;
+      if (cut) this.changeMaxHp(cut);
+    } else if (id === 'lantern') {
+      // Its share of the max HP the lanterns grew goes with it.
+      const back = Math.round(this.lanternHp / had);
+      this.lanternHp -= back;
+      if (back) this.changeMaxHp(-back);
+    }
+    this.refreshBoost();
+    this.feature!.melted = true;
+    this.events.push({ t: 'melt', id });
+    this.log += 'n' + index.toString(36).padStart(2, '0');
+    const rarity = RELIC_BY_ID[id].rarity;
+    const rng = mulberry32(hashSeed(this.seed, 'melt', this.floor));
+    const pool = RELICS.filter((r) => r.rarity === rarity && r.id !== id && this.inPool(r) && !(this.config.retune && r.id === 'heretic'));
+    const picks: RelicDef[] = [];
+    while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    this.meltOffer = picks.length ? picks : null;
+  }
+
+  /** Take a relic offered after a melt (its index), or keep nothing (-1). The hero stays at the forge. */
+  takeMelt(index: number) {
+    if (!this.meltOffer) return;
+    const pick = index >= 0 ? this.meltOffer[index] : null;
+    if (index >= 0 && !pick) return;
+    this.meltOffer = null;
+    if (pick) this.addRelic(pick.id);
+    this.log += pick ? String(index) : 's';
   }
 
   /** Horde: put back whatever was on the arena floor before the Soul Forge opened. */
@@ -1943,7 +2023,7 @@ export class Game {
 
   /** Accept or walk away from the floor event the player is standing on. */
   resolveEvent(accept: boolean) {
-    if (this.phase !== 'event' || !this.feature) return;
+    if (this.phase !== 'event' || !this.feature || this.meltOffer) return;
     const f = this.feature;
     // Horde: walking away from the forge goes back to the same relics.
     if (this.config.surge && f.kind === 'forge' && !accept) {
@@ -1997,7 +2077,9 @@ export class Game {
     } else if (id === 'crown') {
       this.changeMaxHp(-3);
     } else if (id === 'glass') {
+      const before = this.player.maxHp;
       this.changeMaxHp(-Math.ceil(this.player.maxHp / 3));
+      this.glassCuts.push(before - this.player.maxHp);
     }
   }
 
@@ -3323,9 +3405,10 @@ export class Game {
     const linger = Number(m[1]) >= LINGER_LOG_VERSION && mode === 'endless';
     const retune = Number(m[1]) >= RETUNE_LOG_VERSION;
     const late = Number(m[1]) >= LATE_LOG_VERSION;
+    const melt = Number(m[1]) >= MELT_LOG_VERSION;
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;
@@ -3357,6 +3440,19 @@ export class Game {
 
   /** Play one logged input (a single character of a run log). A race feeds a rival's board with these as they arrive. */
   applyInput(ch: string) {
+    // A melt is `n` and two base-36 digits; the pick after it, a digit or `s`.
+    if (this.meltDigits !== null) {
+      this.meltDigits += ch;
+      if (this.meltDigits.length < 2) return;
+      const index = parseInt(this.meltDigits, 36);
+      this.meltDigits = null;
+      return this.melt(index);
+    }
+    if (this.meltOffer && (ch === 's' || /^\d$/.test(ch))) return this.takeMelt(ch === 's' ? -1 : Number(ch));
+    if (ch === 'n') {
+      if (this.canMelt()) this.meltDigits = '';
+      return;
+    }
     const moves: Record<string, [number, number]> = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0], W: [0, 0] };
     if (moves[ch]) this.act(moves[ch][0], moves[ch][1]);
     else if (ch === 'r') this.choose(-1);

@@ -924,6 +924,10 @@ function processEvents() {
     if (ev.t === 'reaper' && game.floor === game.reaperFloor()) renderer.banner('DEATH WALKS THESE FLOORS', '#d3b0ff');
     if (ev.t === 'stir') renderer.banner('DEATH STIRS', '#d3b0ff');
     if (ev.t === 'boon') renderer.banner(`${BOON_BY_ID[ev.id].name.toUpperCase()}`, '#b07cff');
+    if (ev.t === 'melt') {
+      renderer.banner(`${RELIC_BY_ID[ev.id].name.toUpperCase()} MELTED`, '#ff9a4d');
+      sfx.relic();
+    }
     if (ev.t === 'fuse') {
       const def = RELIC_BY_ID[ev.id];
       renderer.banner(`${def.name.toUpperCase()}!`, def.rarity === 'ascended' ? '#fff2c0' : '#7fb4ff');
@@ -3235,7 +3239,8 @@ function choiceKey(e: KeyboardEvent) {
   }
 }
 
-function showForge() {
+function showForge(): void {
+  if (game.meltOffer) return showMeltOffer();
   const options = game.forgeOptions();
   const deep = game.floor >= ASCEND_FLOOR;
   const cards = options
@@ -3264,9 +3269,11 @@ function showForge() {
     <div class="offer event-offer">
       ${cards}
       ${!options.length && game.config.deep ? '<button class="fused" id="stoke"><span class="emoji">🔥</span><span><span class="name">Stoke the forge</span><span class="desc">Gain a random Abyss boon.</span></span></button>' : ''}
+      ${game.canMelt() ? '<button class="cursed" id="to-melt"><span class="emoji">🫗</span><span><span class="name">Melt a relic</span><span class="desc">Give one relic you hold to the fire, and pick another of its kind (or none). Once a forge.</span></span></button>' : ''}
       <button class="rare" id="leave"><span class="emoji">${game.config.surge ? '↩️' : '🚶'}</span><span><span class="name">${game.config.surge ? 'Back to the relics' : FEATURES.forge.leave}</span></span></button>
     </div>
     ${yourRelicsBtn()}`);
+  on('#to-melt', showMeltPick);
   on('#leave-top', () => resolveEvent(false));
   on('#see-build', () => showBuild('build', showForge));
   overlay.querySelectorAll<HTMLButtonElement>('.offer button[data-i]').forEach((b) => b.addEventListener('click', () => forgePick(Number(b.dataset.i))));
@@ -3276,6 +3283,101 @@ function showForge() {
   choiceShownAt = performance.now();
   // Start on the first fusion, not the Back button above it.
   selectChoice(game.config.surge && options.length ? 1 : 0);
+}
+
+/** What melting a relic does to max HP, for its card on the melt screen. */
+function meltHpNote(id: RelicId): string {
+  if (id === 'heart') return 'You lose the 3 max HP it gave.';
+  if (id === 'crown') return 'You get back the 3 max HP it cost.';
+  if (id === 'glass') return 'You get back the max HP it cut.';
+  if (id === 'lantern') return game.own('lantern') > 1 ? 'You lose its share of the max HP your lanterns grew.' : 'You lose the max HP it grew.';
+  return '';
+}
+
+/** Pick the relic to melt at the Soul Forge. Melting can't be undone, so a card asks for a second tap. */
+function showMeltPick(): void {
+  if (!game.canMelt()) return showForge();
+  const cards = game
+    .meltOptions()
+    .map((id, i) => {
+      const r = RELIC_BY_ID[id];
+      const have = game.own(id);
+      const hp = meltHpNote(id);
+      return { name: r.name, html: `<button class="${r.rarity}" data-m="${i}">
+        <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
+        <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${have > 1 ? ` · ×${have}, melts one` : ''}</span>
+        <span class="desc">${relicText(r.desc(have))}${hp ? ` <b>${hp}</b>` : ''}</span></span>
+      </button>` };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => c.html)
+    .join('');
+  showOverlay('event', `
+    <h2>Melt a relic</h2>
+    <p class="sub">The fire takes one relic for good, then offers you up to three of the same kind. You can keep none of them.</p>
+    <button class="btn" id="leave-top">↩️ Back to the forge<small>Melt nothing</small></button>
+    <div class="offer event-offer melt-offer">${cards}</div>
+    ${yourRelicsBtn()}`);
+  on('#leave-top', showForge);
+  on('#see-build', () => showBuild('build', showMeltPick));
+  overlay.querySelectorAll<HTMLButtonElement>('.offer button[data-m]').forEach((b) =>
+    b.addEventListener('click', (e) => {
+      if (strayTap(e)) return;
+      if (b.classList.contains('confirm')) return meltPick(Number(b.dataset.m));
+      overlay.querySelectorAll('.offer .confirm').forEach((o) => o.classList.remove('confirm'));
+      b.classList.add('confirm');
+      b.querySelector('.tag')!.textContent = 'TAP AGAIN TO MELT';
+    }),
+  );
+  (document.activeElement as HTMLElement | null)?.blur();
+  choiceShownAt = performance.now();
+  selectChoice(1);
+}
+
+function meltPick(i: number) {
+  if (!game.canMelt()) return;
+  clockInput();
+  game.melt(i);
+  hideOverlay();
+  processEvents();
+}
+
+/** After a melt: one of up to three relics of the melted one's rarity, or nothing. */
+function showMeltOffer(): void {
+  const offer = game.meltOffer;
+  if (!offer) return showForge();
+  const cards = offer
+    .map((r, i) => {
+      const have = game.own(r.id);
+      return `<button class="${r.rarity}" data-i="${i}">
+        <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
+        <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${have ? ` · OWNED ×${have}` : ''}</span>
+        <span class="desc">${relicText(r.desc(have + 1))}</span></span>
+      </button>`;
+    })
+    .join('');
+  showOverlay('event', `
+    <h2>From the ashes</h2>
+    <p class="sub">Take one relic in its place, or keep nothing.</p>
+    <div class="offer event-offer">
+      ${cards}
+      <button class="rare" id="keep-none"><span class="emoji">🚫</span><span><span class="name">Keep nothing</span><span class="desc">Walk on lighter.</span></span></button>
+    </div>
+    ${yourRelicsBtn()}`);
+  on('#see-build', () => showBuild('build', showMeltOffer));
+  overlay.querySelectorAll<HTMLButtonElement>('.offer button[data-i]').forEach((b) => b.addEventListener('click', (e) => !strayTap(e) && meltTake(Number(b.dataset.i))));
+  on('#keep-none', () => meltTake(-1));
+  (document.activeElement as HTMLElement | null)?.blur();
+  choiceShownAt = performance.now();
+  selectChoice(0);
+}
+
+function meltTake(i: number) {
+  if (!game.meltOffer) return;
+  clockInput();
+  game.takeMelt(i);
+  hideOverlay();
+  processEvents();
 }
 
 function forgePick(i: number) {
@@ -4931,6 +5033,7 @@ function noteTurn(events: GameEvent[]) {
     else if (ev.t === 'timestop') lines.push('⏳ Time stopped: every foe frozen');
     else if (ev.t === 'summon') lines.push('🦴 A boss raised a minion');
     else if (ev.t === 'relic') lines.push(`🎁 Took ${RELIC_BY_ID[ev.id].name}`);
+    else if (ev.t === 'melt') lines.push(`🔥 Melted ${RELIC_BY_ID[ev.id].name}`);
   }
   if (!lines.length) return;
   const last = turnLog[turnLog.length - 1];

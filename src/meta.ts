@@ -676,6 +676,12 @@ export const RETUNE_DAILY = 58;
 /** The daily crypt is identical for everyone; Endless uses your hero and unlocks. */
 /** The late rules (relic stacking, harder-hitting deep Hunt foes, Phasing elites, Miasma and the rest) join the Daily from this crypt. */
 export const LATE_DAILY = 61;
+/**
+ * Melting relics at the Soul Forge is built but held for a coming update. To ship it, set
+ * MELT_LIVE (Endless and the story get it at once) and MELT_DAILY to the first Daily it joins.
+ */
+export const MELT_LIVE = false;
+export const MELT_DAILY = Number.POSITIVE_INFINITY;
 
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Daily #1 ran with the launch relic set; new relics join from Daily #2.
@@ -698,6 +704,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
       config.stack = true;
       config.late = true;
     }
+    if (MELT_LIVE && dailyNo >= MELT_DAILY && config.late) config.melt = true;
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
@@ -713,6 +720,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   config.retune = true;
   // The late rules: Endless and the story from today (the Daily from LATE_DAILY).
   config.late = true;
+  if (MELT_LIVE) config.melt = true;
   return config;
 }
 
