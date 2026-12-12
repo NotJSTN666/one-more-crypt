@@ -40,6 +40,7 @@ export const NEWS: NewsDay[] = [
       "📅 The Daily joins in from tomorrow's crypt, #61: relics that grow with every copy stack without limit, past floor 60 Hunt foes grow tougher every floor and hit harder, and the thrall, Rage, Lantern and Miasma changes apply. Expect scores a little different from before. Today's Daily keeps the old rules.",
     ],
     fixes: [
+      "⚒️ Six forged relics still described their old effects after the recent relic changes: Dragonheart, Dracolich, Berserker's Oath, Death's Wager, Eternal Flame and Immortal Heart. Their cards now say what they really do. They already worked the new way, so no run played differently. Thanks to Sabre for the report.",
       "🔮 The Mage can now cast Magic Missile at the Bell Tolls boss. The arena had left it out, so the Mage could only hit up close.",
       "🧱 Opening a secret wall or breaking a bone pile no longer reshuffles the floor around it or moves the wall candles.",
       "🏷️ On the leaderboards a player's title now sits under their name, so it isn't cut off beside it.",
