@@ -1323,7 +1323,8 @@ grant select on public.meta_resets to authenticated;
 -- ---------- replays (Dec 12 2026) ----------
 -- Watching a leaderboard run from its seed and input log. The Daily and Horde still open are
 -- refused, so nobody can copy today's route; the table itself hides other players' runs of the
--- open Daily too, and the Daily board (which shows no logs) reads them as its owner instead.
+-- open Daily too. The Daily board still lists them through daily_board_rows(), which hands over
+-- every column the board shows and never the log (the view itself keeps the caller's rights).
 create or replace function public.replay_run(p_mode text, p_user uuid default null, p_name text default null, p_daily int default null, p_floor int default null, p_kills int default null, p_turns int default null, p_score int default null)
 returns json language plpgsql stable security definer set search_path = public as $$
 declare v_seed bigint; v_log text;
@@ -1345,4 +1346,13 @@ grant execute on function public.replay_run(text, uuid, text, int, int, int, int
 
 drop policy if exists "runs are public" on public.runs;
 create policy "runs are public" on public.runs for select using (mode <> 'daily' or daily_no < public.current_daily_no() or user_id = auth.uid());
-alter view public.leaderboard_daily set (security_invoker = off);
+create or replace function public.daily_board_rows()
+returns table (daily_no int, user_id uuid, floor int, kills int, turns int, relics text, killed_by text, seconds int, hero text)
+language sql stable security definer set search_path = public as $$
+  select r.daily_no, r.user_id, r.floor, r.kills, r.turns, r.relics, r.killed_by, r.seconds, substring(r.log from '^#[0-9]+\|([a-z]+)\|')
+  from public.runs r where r.mode = 'daily'
+$$;
+revoke all on function public.daily_board_rows() from public;
+grant execute on function public.daily_board_rows() to anon, authenticated;
+create or replace view public.leaderboard_daily with (security_invoker = on) as select r.daily_no, r.user_id, p.name, r.floor, r.kills, r.turns, r.relics, r.killed_by, rank() over (partition by r.daily_no order by r.floor desc, r.kills desc, r.turns asc) as rank, left(p.meta->>'title', 40) as title, case when jsonb_typeof(p.meta->'earned') = 'number' then least(greatest((p.meta->>'earned')::numeric, 0), 1000000000)::bigint else 0 end as earned, r.hero, left(coalesce(p.meta->'outfits'->r.hero->>'look', p.meta->>'look'), 24) as outfit_look, left(p.meta->'outfits'->r.hero->>'head', 24) as outfit_head, r.seconds, left(p.meta->'outfits'->r.hero->>'aura', 24) as outfit_aura from public.daily_board_rows() r join public.profiles p on p.id = r.user_id;
+grant select on public.leaderboard_daily to anon, authenticated;
