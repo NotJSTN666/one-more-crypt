@@ -181,31 +181,30 @@ Plain and a little dry. The sound effects fill the gaps.
 
 | Starts | Time | On screen | Say |
 |---|---|---|---|
-| 0:00.0 | 1.8 s | Elite walks through the wall | "They walk through walls now." |
-| 0:01.8 | 1.6 s | Floors 61, 70, 80 | "Tougher every floor past sixty." |
-| 0:03.4 | 1.6 s | Miasma splash | "New relic: Miasma." |
-| 0:05.0 | 1.6 s | Board, ▶ tapped | "Watch the top runs." |
-| 0:06.6 | 1.6 s | Replay at 4x, slider | "Up to four times speed." |
-| 0:08.2 | 1.6 s | Relic offer, pick lit | "See every relic they took." |
-| 0:09.8 | 1.8 s | Level up, 59 → 60 | "Your Souls earn levels now." |
-| 0:11.6 | 1.4 s | Levels road | "Ninety-nine of them." |
-| 0:13.0 | 1.6 s | End card | "The Daily joins in tomorrow." |
+| 0:00.0 | 1.8 s | Elite walks through the wall | "This one walks through walls." |
+| 0:01.8 | 1.6 s | Floors 62, 71, 78 | "Past sixty, they get tougher." |
+| 0:03.4 | 1.6 s | Miasma splash | "There's a new relic, Miasma." |
+| 0:05.0 | 1.6 s | Board, ▶ tapped | "Watch the best runs now," |
+| 0:06.6 | 1.6 s | Replay at 4x, slider | "up to four times faster," |
+| 0:08.2 | 1.6 s | Relic offer, pick lit | "and see what they picked." |
+| 0:09.8 | 1.8 s | Level up, 59 → 60 | "Your Souls earn levels now," |
+| 0:11.6 | 1.4 s | Levels road | "up to ninety-nine." |
+| 0:13.0 | 1.6 s | End card | "See you in tomorrow's Daily." |
 
-39 words in 14.6 seconds. No line goes over about 3 words a second.
+43 words in 14.6 seconds, about 3 a second. Lines 4–6 and 7–8 are one sentence each: keep going
+through the commas instead of stopping. (Rewritten Dec 12 after a second humanizer pass: the first
+script was a row of slogan fragments.)
 
 Say Miasma as "my-AZ-muh".
 
 Whole script in one go:
 
-> They walk through walls now.
-> Tougher every floor past sixty.
-> New relic: Miasma.
-> Watch the top runs.
-> Up to four times speed.
-> See every relic they took.
-> Your Souls earn levels now.
-> Ninety-nine of them.
-> The Daily joins in tomorrow.
+> This one walks through walls.
+> Past sixty, they get tougher.
+> There's a new relic, Miasma.
+> Watch the best runs now, up to four times faster, and see what they picked.
+> Your Souls earn levels now, up to ninety-nine.
+> See you in tomorrow's Daily.
 
 ### Post (humanizer pass done)
 
