@@ -74,6 +74,10 @@ export const SHOP_URL = 'https://shop.onemorecrypt.com/';
 /** The shop's launch code: the link applies it at checkout. Shown in the merch pop-up until `until` (the end of 2026, Central). */
 export const PROMO = { code: 'FIRSTFLOOR', off: 15, uses: 10, url: 'https://shop.onemorecrypt.com/promo/FIRSTFLOOR', until: Date.UTC(2027, 0, 1, 6) };
 export const DISCORD_URL = 'https://discord.gg/V454sdbTQH';
+export const TIKTOK_URL = 'https://www.tiktok.com/@onemorecrypt';
+
+/** The TikTok account, beside the X link. Never linked on game portals. */
+export const followTikTokHtml = PORTAL ? '' : `<a class="follow-x tiktok" href="${TIKTOK_URL}" target="_blank" rel="noopener">♪ TikTok</a>`;
 
 /** The community server: results, deep runs, bugs and ideas. */
 export const discordHtml = `<a class="follow-x discord" href="${DISCORD_URL}" target="_blank" rel="noopener">💬 Join the Discord</a>`;

@@ -43,7 +43,7 @@ import { showWardrobe } from './wardrobe';
 import { IMPACT, animateReveal, playFusion, tintOf } from './fusefx';
 import { howToHtml, startHowTo } from './howto';
 import { RELIC_COACH, TUTORIAL } from './tutorial';
-import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, discordHtml, followXHtml, kofiHtml, merchHtml, SHOP_URL, PROMO, playTime, shareText, siteUrl } from './share';
+import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, discordHtml, followXHtml, followTikTokHtml, kofiHtml, merchHtml, SHOP_URL, PROMO, playTime, shareText, siteUrl } from './share';
 import { installMode, onInstallChange, promptInstall, setupInstall } from './install';
 import { bountiesHtml, bountyList, progressBounties } from './bounties';
 import { enableReminders, loadReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, timeZone } from './push';
@@ -2463,7 +2463,7 @@ function showTitle() {
       </div>
       </div>
     </details>
-    <div class="foot-links">${followXHtml}${discordHtml}${kofiHtml}${merchHtml}${PORTAL ? '' : `<a class="follow-x" href="./guide/" target="_blank" rel="noopener">${pxi('book')} Guide</a>`}<a class="follow-x privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener">${pxi('lock')} Privacy</a></div>
+    <div class="foot-links">${followXHtml}${followTikTokHtml}${discordHtml}${kofiHtml}${merchHtml}${PORTAL ? '' : `<a class="follow-x" href="./guide/" target="_blank" rel="noopener">${pxi('book')} Guide</a>`}<a class="follow-x privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener">${pxi('lock')} Privacy</a></div>
     ${playOffer(PORTAL) ? `<a class="follow-x testers-link play-link" href="${PLAY_URL}" target="_blank" rel="noopener">${pxi('phone')} Get it on Google Play</a>` : ''}
     ${testerOffer(PORTAL) ? '<button type="button" class="follow-x testers-link" id="title-testers">' + pxi('phone') + ' Android testers needed</button>' : ''}
   `);

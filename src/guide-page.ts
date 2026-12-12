@@ -11,6 +11,7 @@ const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const LINKS = {
   discord: 'https://discord.gg/V454sdbTQH',
   x: 'https://x.com/OneMoreCrypt',
+  tiktok: 'https://www.tiktok.com/@onemorecrypt',
   kofi: 'https://ko-fi.com/onemorecrypt',
 };
 
@@ -240,7 +241,7 @@ ${FAQ.map(([q, a]) => `    <dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('\n')}
 </main>
 <footer>
   <div class="wrap">
-    <a href="../">Play</a>·<a href="${LINKS.discord}" rel="noopener">Discord</a>·<a href="${LINKS.x}" rel="noopener">X</a>·<a href="${LINKS.kofi}" rel="noopener">Ko-fi</a>·<a href="../press/">Press kit</a>·<a href="../privacy.html">Privacy</a>
+    <a href="../">Play</a>·<a href="${LINKS.discord}" rel="noopener">Discord</a>·<a href="${LINKS.x}" rel="noopener">X</a>·<a href="${LINKS.tiktok}" rel="noopener">TikTok</a>·<a href="${LINKS.kofi}" rel="noopener">Ko-fi</a>·<a href="../press/">Press kit</a>·<a href="../privacy.html">Privacy</a>
   </div>
 </footer>
 </body>

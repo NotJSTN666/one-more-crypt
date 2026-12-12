@@ -35,6 +35,7 @@ export const NEWS: NewsDay[] = [
       "🧟 Thralls hit for a fifth of your attack (or their old amount, if more) with a tenth of your max HP, so the Necromancer's army still counts deep down.",
       "☁️ New rare relic, Miasma: each hit you land also deals 5% of its damage to every other foe on the floor, up to 20% with 4 copies.",
       "🔥 Reach floor 100 on Heat 5 for the Thin Blood, Thick Skull feat, 1,500 Souls and the Slag Helm.",
+      "🎵 One More Crypt is on TikTok: short clips of runs and what's new. Tap TikTok at the bottom of the title screen.",
       "📅 The Daily joins in from tomorrow's crypt, #61: relics that grow with every copy stack without limit, past floor 60 Hunt foes grow tougher every floor and hit harder, and the thrall, Rage, Lantern and Miasma changes apply. Expect scores a little different from before. Today's Daily keeps the old rules.",
     ],
     fixes: [
