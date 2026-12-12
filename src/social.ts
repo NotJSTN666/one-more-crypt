@@ -18,6 +18,8 @@ import {
   heatBoard,
   dailyBoard,
   hordeBoard,
+  replayRun,
+  type ReplayQuery,
   nightBoard,
   type HordeRow,
   type NightRow,
@@ -61,6 +63,7 @@ import { levelBadgeHtml } from './levels-ui';
 import { HEAD_BY_ID, HEAT_WEEKLY, LOOK_BY_ID, PODIUM, TOP_TENTH, WEEKLY, rankFor, titleFxClass } from './progression';
 import { HERO_BY_ID, dailyHero, type HeroId } from './content';
 import { auraClass } from './aura';
+import { showReplay, type ReplayInfo } from './replay';
 import { heroPortrait } from './hero';
 import { BACKFILL_VERSION, backfillHeroes, grantHeatWeekly, grantPatron, grantPodium, grantTop, grantVault, grantWeekly, meta, mergeMeta, noteDeepest, noteStreak, onMetaChange, replaceMeta, saveMeta, type Meta } from './meta';
 import { currentStreak, streakStats, writeSave, type Save } from './storage';
@@ -1167,8 +1170,10 @@ function prizeStripHtml(tab: Tab, period: EndlessPeriod, today: number): string 
   return `<div class="prize-strip"><small>🏆 ${when}, the top places win:</small><div class="prize-list">${prizes}</div></div>`;
 }
 
-export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BOARD_FIRST, period: EndlessPeriod = 'all') {
+export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BOARD_FIRST, period: EndlessPeriod = 'all', hordeDay = 0) {
   const today = dailyNumber();
+  const horde = hordeDay > 0 && hordeDay < today ? hordeDay : today;
+  const again = () => showLeaderboard(back, tab, limit, period, horde);
   const tabs: [Tab, string][] = [
     ['today', `Daily #${today}`],
     ['yesterday', `#${today - 1}`],
@@ -1190,9 +1195,11 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
         ? `<div class="subtabs" role="tablist" aria-label="Period">${PERIODS.filter(([p]) => tab === 'endless' || (p !== 'day' && p !== 'heat')).map(
             ([p, label]) => `<button role="tab" data-period="${p}" aria-selected="${p === period}">${label}</button>`,
           ).join('')}</div>`
-        : ''
+        : tab === 'horde' && today > 1
+          ? `<div class="subtabs" role="tablist" aria-label="Day"><button role="tab" data-hday="${today}" aria-selected="${horde === today}">Today</button><button role="tab" data-hday="${today - 1}" aria-selected="${horde !== today}">#${today - 1}</button></div>`
+          : ''
     }
-    <p class="fine">${tab === 'horde' ? `Today's Horde #${today}: everyone's best score. ` : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${tab === 'endless' && period === 'heat' ? 'This week\'s best Heat runs (since Monday, Central Time): highest Heat first, then deepest. ' : tab === 'endless' && period !== 'all' ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.</p>
+    <p class="fine">${tab === 'horde' ? (horde === today ? `Today's Horde #${today}: everyone's best score. ` : `Horde #${horde}: everyone's best score. `) : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${tab === 'endless' && period === 'heat' ? 'This week\'s best Heat runs (since Monday, Central Time): highest Heat first, then deepest. ' : tab === 'endless' && period !== 'all' ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.${tab === 'yesterday' || tab === 'endless' || (tab === 'horde' && horde < today) ? ' <span>Tap ▶ to watch a run.</span>' : ''}</p>
     ${prizeStripHtml(tab, period, today)}
     <div id="board-body" class="board"><p class="sub">Summoning the dead…</p></div>
     ${signedIn() && !unclaimed() ? '' : `<button class="btn" id="join">${unclaimed() ? `Claim your name<small>You're on the boards as ${esc(playerName())}</small>` : 'Claim a name to join'}</button>`}
@@ -1201,7 +1208,9 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
     b.addEventListener('click', () => showLeaderboard(back, b.dataset.tab as Tab)),
   );
   document.querySelectorAll<HTMLButtonElement>('.subtabs button').forEach((b) =>
-    b.addEventListener('click', () => showLeaderboard(back, tab === 'night' ? 'night' : 'endless', BOARD_FIRST, b.dataset.period as EndlessPeriod)),
+    b.addEventListener('click', () =>
+      b.dataset.hday ? showLeaderboard(back, 'horde', BOARD_FIRST, 'all', Number(b.dataset.hday)) : showLeaderboard(back, tab === 'night' ? 'night' : 'endless', BOARD_FIRST, b.dataset.period as EndlessPeriod),
+    ),
   );
   on('#back', back);
   on('#back-top', back);
@@ -1227,15 +1236,20 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
     return;
   }
   if (tab === 'horde') {
-    void hordeBoard(today)
+    void hordeBoard(horde)
       .then((rows) => {
         const body = document.getElementById('board-body');
         if (screen !== 'board' || !body) return;
-        body.innerHTML = hordeBoardHtml(rows ?? []);
+        const list = rows ?? [];
+        body.innerHTML = hordeBoardHtml(list, horde < today);
         paintBoardNames(body);
         body.querySelectorAll<HTMLElement>('[data-hall]').forEach((li) =>
-          li.addEventListener('click', () => showPublicHall(li.dataset.hall!, () => showLeaderboard(back, 'horde'))),
+          li.addEventListener('click', () => showPublicHall(li.dataset.hall!, again)),
         );
+        wireWatch(body, (i) => {
+          const r = list[i];
+          return r && { q: { mode: 'horde', name: r.name, daily: horde, score: r.score }, info: { mode: 'horde', dailyNo: horde, name: r.name, earned: r.earned, hero: r.hero, look: r.outfit_look, head: r.outfit_head, aura: r.outfit_aura, label: `Horde #${horde}` } };
+        }, again);
       })
       .catch(() => {
         const body = document.getElementById('board-body');
@@ -1251,8 +1265,20 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
         if (screen !== 'board') return;
         const body = document.getElementById('board-body');
         if (!body) return;
-        body.innerHTML = boardHtml(b, uid, tab, n < BOARD_MORE, champs, period);
+        const watchable = tab === 'endless' || tab === 'yesterday';
+        body.innerHTML = boardHtml(b, uid, tab, n < BOARD_MORE, champs, period, watchable);
         paintBoardNames(body);
+        const rows = b.me ? [...b.rows, b.me] : b.rows;
+        const day = tab === 'today' ? today : today - 1;
+        if (watchable)
+          wireWatch(body, (i) => {
+            const r = rows[i];
+            if (!r) return null;
+            const info = { name: r.name, earned: r.earned, hero: r.hero, look: r.outfit_look, head: r.outfit_head, aura: r.outfit_aura };
+            return tab === 'endless'
+              ? { q: { mode: 'endless', user: r.user_id, floor: r.floor, kills: r.kills, turns: r.turns }, info: { ...info, mode: 'endless', dailyNo: 0, label: r.heat ? `Endless · Heat ${r.heat}` : 'Endless' } }
+              : { q: { mode: 'daily', user: r.user_id, daily: day }, info: { ...info, mode: 'daily', dailyNo: day, label: `Daily #${day}` } };
+          }, () => showLeaderboard(back, tab, n, period));
         body.querySelectorAll<HTMLElement>('[data-hall]').forEach((li) =>
           li.addEventListener('click', () => showPublicHall(li.dataset.hall!, () => showLeaderboard(back, tab, n, period))),
         );
@@ -1325,8 +1351,8 @@ function boardPortrait(r: Pick<BoardRow, 'hero' | 'outfit_look' | 'outfit_head' 
 }
 
 /** Today's Horde: each player's best score, with the wave it reached. */
-function hordeBoardHtml(rows: HordeRow[]): string {
-  if (!rows.length) return '<p class="sub">Nobody has held the crypt yet today. Be the first.</p>';
+function hordeBoardHtml(rows: HordeRow[], watchable = false): string {
+  if (!rows.length) return watchable ? '<p class="sub">Nobody held the crypt that day.</p>' : '<p class="sub">Nobody has held the crypt yet today. Be the first.</p>';
   const me = playerName();
   return `
     <p class="sub">${rows.length} ${rows.length === 1 ? 'defender' : 'defenders'} on the board</p>
@@ -1335,11 +1361,12 @@ function hordeBoardHtml(rows: HordeRow[]): string {
         const hero = (HERO_BY_ID[r.hero as HeroId] ? r.hero : 'knight') as HeroId;
         const aura = auraClass(r.outfit_aura);
         const title = titleName(r.title);
-        return `<li class="${r.name === me ? 'me' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
+        return `<li class="${r.name === me ? 'me' : ''}${watchable ? ' watchable' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
           <span class="rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}</span>
           <img class="board-hero ${aura.cls}" style="${aura.style}" src="${boardPortrait({ hero, outfit_look: r.outfit_look, outfit_head: r.outfit_head })}" alt="" width="24" height="24" />
           <span class="who"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}${title ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}<small>${esc(HERO_BY_ID[hero].name)}</small></span>
           <span class="depth">${r.score.toLocaleString()}<small>wave ${r.wave} · ${r.kills} kills</small></span>
+          ${watchable ? watchButton(r.name, i) : ''}
         </li>`;
       })
       .join('')}</ol>`;
@@ -1367,22 +1394,59 @@ function nightBoardHtml(rows: NightRow[], period: 'all' | 'week'): string {
       .join('')}</ol>`;
 }
 
-function boardHtml(b: Board, uid: string | null, tab: Tab, canShowMore: boolean, champs: Set<string>, period: EndlessPeriod = 'all'): string {
+/** The ▶ on a row of a board that's closed: watch that run. */
+function watchButton(name: string, i: number): string {
+  return `<button class="watch-btn" data-watch="${i}" aria-label="Watch ${esc(name)}'s run" title="Watch this run">▶</button>`;
+}
+
+type WatchTarget = { q: ReplayQuery; info: Omit<ReplayInfo, 'seed' | 'log'> } | null;
+
+/** The ▶ buttons on a board open that run in the replay player (and never the row's Hall). */
+function wireWatch(root: ParentNode, target: (i: number) => WatchTarget, back: () => void) {
+  root.querySelectorAll<HTMLButtonElement>('[data-watch]').forEach((b) =>
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = target(Number(b.dataset.watch));
+      if (!t || b.disabled) return;
+      b.disabled = true;
+      b.textContent = '…';
+      void replayRun(t.q)
+        .then((run) => {
+          if (screen !== 'board') return;
+          if (!run) {
+            toast("That run can't be watched.");
+            b.disabled = false;
+            b.textContent = '▶';
+            return;
+          }
+          showReplay({ ...t.info, ...run }, back, paintBoardNames);
+        })
+        .catch((err) => {
+          toast((err as Error).message || 'Could not load that run.');
+          b.disabled = false;
+          b.textContent = '▶';
+        });
+    }),
+  );
+}
+
+function boardHtml(b: Board, uid: string | null, tab: Tab, canShowMore: boolean, champs: Set<string>, period: EndlessPeriod = 'all', watchable = false): string {
   if (!b.rows.length) {
     const none = tab !== 'endless' ? 'Nobody has fallen yet today. Be the first.' : period === 'heat' ? 'No Heat runs yet. Reach floor 150 in Endless to open Heat 1.' : period === 'day' ? 'No endless runs yet today. Be the first.' : period === 'week' ? 'No endless runs yet this week. Be the first.' : 'No endless runs yet.';
     return `<p class="sub">${none}</p>`;
   }
-  const row = (r: BoardRow) => `
-    <li class="${r.user_id === uid ? 'me' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
+  const row = (r: BoardRow, i: number) => `
+    <li class="${r.user_id === uid ? 'me' : ''}${watchable ? ' watchable' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
       <span class="rank">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : `#${r.rank}`}</span>
       <img class="board-hero ${auraClass(r.outfit_aura).cls}" style="${auraClass(r.outfit_aura).style}" src="${boardPortrait(r)}" alt="" width="24" height="24" />
       <span class="who"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}${champs.has(r.user_id) ? ' <span class="reigning" title="Reigning champion: won yesterday\'s Daily Descent">👑</span>' : ''}${titleName(r.title) ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(titleName(r.title))}</em>` : ''}<small>${iconsFromEmoji(String(r.relics ?? ''))}</small></span>
       <span class="depth">${r.heat ? `<b class="heat-tag">🔥${Number(r.heat)}</b> ` : ''}F${r.floor}<small>${r.kills} kills${r.seconds ? ` · ⏱ ${playTime(r.seconds)}` : ''}</small></span>
+      ${watchable ? watchButton(r.name, i) : ''}
     </li>`;
   const meOutside = b.me && !b.rows.some((r) => r.user_id === b.me!.user_id);
   return `
     <p class="sub">${b.total} ${b.total === 1 ? 'soul' : 'souls'} ${tab === 'endless' ? 'ranked' : 'descended'}</p>
-    <ol>${b.rows.map(row).join('')}</ol>
+    <ol>${b.rows.map((r, i) => row(r, i)).join('')}</ol>
     ${canShowMore && b.total > b.rows.length ? `<button class="btn" id="board-more">Show more<small>${b.total <= BOARD_MORE ? `See all ${b.total}` : `Top ${BOARD_MORE} of ${b.total}`}</small></button>` : ''}
-    ${meOutside ? `<ol class="mine">${row(b.me!)}</ol>` : ''}`;
+    ${meOutside ? `<ol class="mine">${row(b.me!, b.rows.length)}</ol>` : ''}`;
 }

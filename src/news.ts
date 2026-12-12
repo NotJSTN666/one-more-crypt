@@ -23,6 +23,23 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-12',
+    title: 'Levels, replays and a deadlier deep',
+    notes: [
+      "⭐ Player levels, 1 to 99, from all the Souls you've ever earned. A bar fills on the results screen, your level shows by your name on the boards, and the new Levels tab in your Crypt Hall shows the road: Souls at every level, a cloak or aura every 5th, a title every 10th and a new badge frame every 20th. Level 99 takes over a million Souls.",
+      "▶️ Watch the best runs: tap ▶ on a row of yesterday's Daily, any Endless board or yesterday's Horde to watch that run move by move, at 0.5x to 4x, with pause, step and a floor slider. Each relic offer shows what was picked. Today's Daily can't be watched until it's over.",
+      "♾️ Endless gets tough sooner: past floor 60 (not 100) foes grow tougher every floor, and it compounds, so no build outruns them for good. Expect your deepest runs to end a few dozen floors earlier, to foes as well as Death. New Endless runs only.",
+      "👻 Past floor 60, elites can be Phasing: they walk straight through walls, so a doorway won't hold them back.",
+      "🏮 The Soul Lantern now stops growing at +30 max HP per copy in a run (it still heals you every 6 kills).",
+      "🪓 The Barbarian's Rage now counts the share of your health that's missing, so it works with a big health pool, and it holds at its height for 3 turns after you're hit instead of fading as soon as you heal.",
+      "🧟 Thralls hit for a fifth of your attack (or their old amount, if more) with a tenth of your max HP, so the Necromancer's army still counts deep down.",
+      "☁️ New rare relic, Miasma: each hit you land also deals 5% of its damage to every other foe on the floor, up to 20% with 4 copies.",
+      "🔥 Reach floor 100 on Heat 5 for the Thin Blood, Thick Skull feat, 1,500 Souls and the Slag Helm.",
+      "📅 The Daily joins in from tomorrow's crypt, #61: relics that grow with every copy stack without limit, past floor 60 Hunt foes grow tougher every floor and hit harder, and the thrall, Rage, Lantern and Miasma changes apply. Expect scores a little different from before. Today's Daily keeps the old rules.",
+    ],
+    go: ['endless'],
+  },
+  {
     date: '2026-12-11',
     title: 'Arrows your way',
     notes: [

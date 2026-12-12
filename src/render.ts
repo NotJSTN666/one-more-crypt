@@ -352,7 +352,7 @@ export class Renderer {
             melee: '#ffffff', burn: '#ff8a2a', thorns: '#7f9a52', bolt: '#9fe8ff',
             burst: '#d23a46', pierce: '#ffffff', whirl: '#c9d1e0', hellfire: '#ff5a2a',
             spike: '#c9d1e0', mask: '#7f9a52', ally: '#7ee081', claw: '#ff4d5a',
-            orbit: '#d3b0ff', dart: '#e8dcc4',
+            orbit: '#d3b0ff', dart: '#e8dcc4', miasma: '#9fd36a',
           };
           // Your own blows cut a visible arc across the foe, angled from where you stand.
           if (ev.kind === 'melee' || ev.kind === 'pierce' || ev.kind === 'whirl') {
@@ -363,6 +363,8 @@ export class Renderer {
           if (!busy || ev.crit || ev.kind === 'melee' || ev.kind === 'pierce')
             this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: ev.crit ? 0.32 : 0.2, color: ev.crit ? '#f2c14e' : colors[ev.kind] ?? '#ffffff', r: ev.crit ? 13 : 8 });
           if (ev.kind === 'thorns') this.thornsAt(g.player, ev);
+          // Miasma: a wisp of green rises off every foe it reaches
+          if (ev.kind === 'miasma') this.burstParticles(ev.x, ev.y, Math.random() < 0.5 ? '#9fd36a' : '#b48aff', 3, 0.6);
           if (ev.kind === 'mask') {
             // a puff of plague rolls off the hero onto the foe
             const dx = ev.x - g.player.x;

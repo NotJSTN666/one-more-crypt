@@ -7944,3 +7944,45 @@ html.calm .account-chip.merch-chip {
 /* the Crypt Hall's six tabs: two rows of three on a phone */
 .tabs.hall-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 560px) { .tabs.hall-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ---------- replays: the ▶ on closed boards, and the player ---------- */
+.board li.watchable { grid-template-columns: 34px 26px 1fr auto 34px; }
+.watch-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--gold);
+  font-size: 13px;
+  line-height: 1;
+}
+.watch-btn:hover,
+.watch-btn:focus-visible { border-color: var(--gold); outline: none; }
+.watch-btn:disabled { opacity: 0.6; }
+.replay-head { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; text-align: left; margin: 4px 0 10px; }
+.replay-head img { grid-row: span 2; image-rendering: pixelated; }
+.replay-head .who { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay-head small { color: var(--muted); font-size: 12px; }
+.replay-board { position: relative; display: flex; justify-content: center; }
+.replay-board canvas { display: block; image-rendering: pixelated; border: 1px solid var(--line); }
+.replay-offer {
+  position: absolute;
+  inset: auto 8px 8px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border: 1px solid var(--line);
+}
+.replay-offer p { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-align: center; }
+.replay-offer .offer { margin: 0; gap: 4px; }
+.replay-offer .offer button { padding: 6px 8px; grid-template-columns: 30px 1fr; gap: 8px; opacity: 0.55; pointer-events: none; }
+.replay-offer .offer button.selected { opacity: 1; border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.replay-offer .offer .emoji { font-size: 20px; }
+.replay-note { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 10px; background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+.replay-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 10px 0 4px; }
+.replay-bar .btn.small { width: auto; min-width: 44px; padding: 6px 12px; margin: 0; }
+.replay-speeds { display: inline-flex; gap: 4px; }
+.replay-speeds button { padding: 6px 10px; background: transparent; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; color: var(--muted); }
+.replay-speeds button[aria-pressed='true'] { color: var(--text); border-color: var(--gold); }
+.replay-scrub { display: grid; gap: 4px; margin: 6px 0; font-size: 12px; color: var(--muted); }
+.replay-scrub input { width: 100%; accent-color: var(--gold); }

@@ -6,7 +6,8 @@ import { trafficSource } from './source';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Mode } from './game';
 import { siteUrl } from './share';
-import { weekStart } from './daily';
+import { dailyNumber, weekStart } from './daily';
+import { hashSeed } from './rng';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -1293,4 +1294,45 @@ export async function watchChat(onLine: (line: ChatLine) => void, onTyping: (id:
     })
     .subscribe();
   return (id, name) => void channel.send({ type: 'broadcast', event: 'typing', payload: { id, name } });
+}
+
+// ---------- replays ----------
+
+/** A finished run to watch: its seed and full input log (header first). */
+export interface ReplayRun { seed: number; log: string }
+
+/** What picks out one leaderboard run to watch. Never the Daily or Horde that's still open: the server refuses those too. */
+export type ReplayQuery =
+  | { mode: 'daily'; user: string; daily: number }
+  | { mode: 'endless'; user: string; floor: number; kills: number; turns: number }
+  | { mode: 'horde'; name: string; daily: number; score: number };
+
+const cleanReplay = (r: Record<string, unknown> | null | undefined): ReplayRun | null =>
+  r && typeof r.log === 'string' && r.log.startsWith('#') && Number.isFinite(Number(r.seed)) ? { seed: Number(r.seed), log: r.log } : null;
+
+/** A leaderboard run's seed and log, or null if it can't be had (gone, or still open). */
+export async function replayRun(q: ReplayQuery): Promise<ReplayRun | null> {
+  if (!ONLINE) return null;
+  if ((q.mode === 'daily' || q.mode === 'horde') && q.daily >= dailyNumber()) return null;
+  const sb = await client();
+  const args = {
+    p_mode: q.mode,
+    p_user: q.mode === 'horde' ? null : q.user,
+    p_name: q.mode === 'horde' ? q.name : null,
+    p_daily: q.mode === 'endless' ? null : q.daily,
+    p_floor: q.mode === 'endless' ? q.floor : null,
+    p_kills: q.mode === 'endless' ? q.kills : null,
+    p_turns: q.mode === 'endless' ? q.turns : null,
+    p_score: q.mode === 'horde' ? q.score : null,
+  };
+  const { data, error } = await sb.rpc('replay_run', args);
+  // (a Horde's crypt comes from its day alone)
+  if (!error) return cleanReplay(q.mode === 'horde' && data ? { ...(data as Record<string, unknown>), seed: hashSeed('horde', q.daily) } : (data as Record<string, unknown> | null));
+  // Before the server has replay_run: past Dailies and Endless runs can still be read straight from the runs.
+  if (error.code !== 'PGRST202' || q.mode === 'horde') throw friendly(error, 'Could not load that run.');
+  let sel = sb.from('runs').select('seed, log').eq('user_id', q.user).eq('mode', q.mode);
+  sel = q.mode === 'daily' ? sel.eq('daily_no', q.daily) : sel.eq('floor', q.floor).eq('kills', q.kills).eq('turns', q.turns);
+  const res = await sel.order('created_at', { ascending: false }).limit(1);
+  if (res.error) throw friendly(res.error, 'Could not load that run.');
+  return cleanReplay((res.data ?? [])[0] as Record<string, unknown> | undefined);
 }

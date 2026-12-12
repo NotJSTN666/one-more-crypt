@@ -4,6 +4,15 @@ Ideas parked for future updates. Not started unless noted.
 
 ## Endless gets easy and samey after about floor 50–80 (from Noi, Discord, Dec 2026)
 
+**Built Dec 12 2026, shipping with the late rules (run log version 26, `config.late`).** All five directions below, for new Endless and story runs:
+- Foe health grows past floor 60 (`LATE_FROM`), compounding 2.5% a floor (`LATE_GROWTH`, whole-number steps in `compound()` so every browser agrees). Damage keeps the old half-rate growth.
+- Soul Lantern growth stops at +30 max HP per copy in a run (`LANTERN_CAP`).
+- Phasing elites past floor 60: walkers (Ghoul, Brute, Drowned, Bone Knight, Monk) pass through walls like Wraiths; other foes that roll it become Swift.
+- Barbarian's Rage: the share of health missing times attack when that beats the old flat bonus, held 3 turns after a hit (`RAGE_HOLD`).
+- Heat reward: floor 100 on Heat 5 earns the Thin Blood, Thick Skull feat (1,500 Souls) and the Slag Helm.
+
+Bot check (24 runs each, the crypts of Dailies #47–58 played as Endless): median depth of runs past floor 50 went from 223 to 190, every deep run still ending to Death. The bot still almost never gets hit (lowest health on a floor past 60 stays around 96%), because its attack one-shots most foes; tougher foes slow it down so Death catches it sooner. Watch real runs after the push: if top players still never get hurt, raise `LATE_GROWTH` or let deep foe damage compound too.
+
 **What players said.** Noi was the Barbarian, and reached floor 220 in about 25 minutes, roughly 8 seconds a floor.
 
 - After about floor 80, Endless becomes "super easy and samey". The right items break the game's original style of play.
@@ -49,6 +58,10 @@ Once a run passes floor 50, the foes stop ending it; only Death does.
 
 ## The late Daily: few choices, and foes that can't hurt you (from Stephoid_Creatur, feedback, Dec 10 2026)
 
+**Built Dec 12 2026: the Daily gets the late rules from Daily #61 (`LATE_DAILY`, Dec 13).** All four parts of the plan below: stacking, Hunt foes past floor 60 hitting 4% harder a floor (`LATE_HUNT_DMG`) with health compounding 2% a floor (`LATE_HUNT_GROWTH`), thralls at 20% of attack and a tenth of max HP (`THRALL_SHARE`), and the Miasma relic (rare, 5% a copy, capped at 4 copies even when stacking). The Endless changes above (Lantern cap, Phasing elites, Rage) come with them. #61 rather than #60 because #60 opens before the push and everyone on a day plays the same rules.
+
+Bot check, same 24 crypts: median depth past floor 50 was 94 with stacking alone and is 88 with all four parts (today's rules: about 85), so depth stays above today's. The health target was missed: the bot's lowest health on a floor past 60 is still about 92% (10th percentile), against the 60–75% aimed for. As in Endless, foes rarely live long enough to swing. Revisit with real #61+ runs.
+
 **What the player said.** Seven Dailies (#52–58), the best three ending to Death on floors 98, 107 and 131.
 
 - There seems to be a limit on items and on HP, and in the late game you only have about 5 items to choose from.
@@ -84,6 +97,8 @@ The simulation scripts live in the session scratchpad (`dailysim/sim/daily.ts` o
 
 ## Watch replays of leaderboard runs (from Sabre, feedback, Dec 11 2026)
 
+**Built Dec 12 2026.** A ▶ on rows of yesterday's Daily, every Endless board and yesterday's Horde (a new Today / yesterday switch on the Horde tab) opens `src/replay.ts`: the normal renderer, 0.5x–4x, pause, step, a floor slider (it replays to that floor without drawing), and each relic offer shown with the pick lit. Logs are small (the biggest in two weeks was about 5 KB). The server side is `replay_run` in `supabase/schema.sql`, which refuses the open Daily and Horde; the same SQL hides other players' open-Daily rows from the table and turns the Daily board view into an owner-run view so it still sees them. Until that SQL runs, past Dailies and Endless fall back to reading `runs` directly and Horde replays say they can't be watched.
+
 **The idea.** Let players watch the best runs from the leaderboards to learn how strong players approach a floor. Leave out the Daily that's still open, so nobody can copy today's route. Add speed controls (0.5x, 1x, 2x, 4x) so long runs can be watched in a reasonable time, and show the relic choices: what was offered and what was picked.
 
 **What's already there.** Every run on a leaderboard is saved with its full move log (`runs.log`), and `Game.replay(mode, seed, dailyNo, log)` rebuilds a run from it. This is how runs resume after a reload. The Crypt Race rival (`src/ghosts.ts`) already plays back another player's real run move by move. A replay viewer can reuse both. Nothing new needs storing.
@@ -97,7 +112,7 @@ The simulation scripts live in the session scratchpad (`dailysim/sim/daily.ts` o
 
 Check before building: that reading other players' logs is allowed by the database rules (the race already reads one run's log, so it likely is), and how big a deep Endless log is (floor 250 means thousands of moves), since it should load in one fetch on a phone.
 
-## Player levels (built Dec 11 2026, committed but not shipped)
+## Player levels (built Dec 11 2026, shipping Dec 12)
 
 **Built, waiting to ship.** Every player has a level, 1 to 99, from their lifetime Souls. It uses the old-school RPG experience curve, scaled to a tenth (`LEVEL_TABLE` in `src/progression.ts`). Each level takes about a tenth more Souls than the one before. The early levels come in a run or two; level 99 takes 1,303,443 Souls, and level 92 is halfway there. Checked against the real Souls numbers on Dec 11, nobody starts near the top:
 

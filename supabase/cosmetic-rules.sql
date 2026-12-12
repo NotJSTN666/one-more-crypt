@@ -130,6 +130,7 @@ insert into public.cosmetic_rules (id, slot, kind, n) values
   ('endlesscrown', 'head', 'trust', 0),
   ('gildeddiadem', 'head', 'trust', 0),
   ('cindercrown', 'head', 'trust', 0),
+  ('slaghelm', 'head', 'trust', 0),
   ('silvercirclet', 'head', 'podium', 2),
   ('jester', 'head', 'cost', 400),
   ('toadstool', 'head', 'cost', 500),

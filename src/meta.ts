@@ -674,6 +674,9 @@ export const HUNT_DAILY = 46;
 export const RETUNE_DAILY = 58;
 
 /** The daily crypt is identical for everyone; Endless uses your hero and unlocks. */
+/** The late rules (relic stacking, harder-hitting deep Hunt foes, Phasing elites, Miasma and the rest) join the Daily from this crypt. */
+export const LATE_DAILY = 61;
+
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Daily #1 ran with the launch relic set; new relics join from Daily #2.
   // The Soul Forge opens with Daily #2, so everyone in a daily crypt plays the same rules.
@@ -691,6 +694,10 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
     if (dailyNo >= MISSILE_DAILY) config.missile = true;
     if (dailyNo >= HUNT_DAILY) config.hunt = true;
     if (dailyNo >= RETUNE_DAILY) config.retune = true;
+    if (dailyNo >= LATE_DAILY) {
+      config.stack = true;
+      config.late = true;
+    }
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
@@ -704,6 +711,8 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Relics stack past their old limits, and deep foes grow tougher (Endless only).
   if (mode === 'endless') config.stack = true;
   config.retune = true;
+  // The late rules: Endless and the story from today (the Daily from LATE_DAILY).
+  config.late = true;
   return config;
 }
 
@@ -858,6 +867,7 @@ export function checkRun(game: Game): AchievementDef[] {
     ['deathsdoor', Boolean(game.config.reaper) && game.floor >= REAPER_FLOOR],
     ['outran', Boolean(game.config.reaper) && game.floor >= REAPER_FLOOR + 25],
     ['cheated', Boolean(game.config.reaper) && game.floor >= REAPER_FLOOR + 50],
+    ['thinblood', game.mode === 'endless' && (game.config.heat ?? 0) >= HEAT_MAX && game.floor >= 100],
     ['butcher', game.kills >= 100],
     ['massacre', s.maxKillsInTurn >= 5],
     ['annihilate', s.maxHit >= 50],

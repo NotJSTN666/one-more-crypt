@@ -49,7 +49,7 @@ export function hordeHero(dailyNo: number): HeroId {
 
 // ---------- elites ----------
 
-export type EliteMod = 'shielded' | 'swift' | 'vampiric' | 'splitting' | 'explosive';
+export type EliteMod = 'shielded' | 'swift' | 'vampiric' | 'splitting' | 'explosive' | 'phasing';
 
 export const ELITES: Record<EliteMod, { name: string; color: string; desc: string }> = {
   shielded: { name: 'Shielded', color: '#9fe8ff', desc: 'Blocks the first hit.' },
@@ -57,9 +57,12 @@ export const ELITES: Record<EliteMod, { name: string; color: string; desc: strin
   vampiric: { name: 'Vampiric', color: '#d23a46', desc: 'Heals when it wounds you.' },
   splitting: { name: 'Splitting', color: '#7f9a52', desc: 'Splits in two when slain.' },
   explosive: { name: 'Explosive', color: '#ff8a2a', desc: 'Explodes when slain, hurting everything nearby.' },
+  // Only past floor 60 with the late rules (see Game.pickElite).
+  phasing: { name: 'Phasing', color: '#b48aff', desc: 'Walks through walls.' },
 };
 
-export const ELITE_MODS = Object.keys(ELITES) as EliteMod[];
+/** The elite powers any floor can roll. Phasing joins them only deep down, with the late rules. */
+export const ELITE_MODS: EliteMod[] = ['shielded', 'swift', 'vampiric', 'splitting', 'explosive'];
 
 // ---------- floor events ----------
 
@@ -244,6 +247,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'nsdawn', name: 'Dawnbringer', desc: 'Survive the Night Shift until dawn.', souls: 1000 },
   { id: 'nsmother', name: 'Mother of Night', desc: 'Take down the Night Mother.', souls: 600 },
   { id: 'nsnightmare', name: 'Into the Nightmare', desc: 'Last 5 minutes in the Nightmare after dawn.', souls: 800 },
+  // The late rules: the top of the Heat ladder.
+  { id: 'thinblood', name: 'Thin Blood, Thick Skull', desc: 'Reach floor 100 on Heat 5.', souls: 1500 },
 ];
 
 /** Dailies played in all, and the achievement each count earns. */

@@ -59,6 +59,8 @@ export type RelicId =
   | 'quiver'
   // Added with the retuned rules (run log version 24)
   | 'sanguine'
+  // Added with the late rules (run log version 26)
+  | 'miasma'
   // Fused at the Soul Forge, never offered
   | FusedId;
 
@@ -85,6 +87,8 @@ export interface RelicDef {
   horde?: 14 | 15 | 16;
   /** Only ever offered under the retuned rules (run log version 24), so older runs replay unchanged. */
   retune?: true;
+  /** Only ever offered under the late rules (run log version 26), so older runs replay unchanged. */
+  late?: true;
 }
 
 export const RELICS: RelicDef[] = [
@@ -98,7 +102,7 @@ export const RELICS: RelicDef[] = [
   { id: 'bloom', name: 'Corpse Bloom', emoji: '💥', rarity: 'common', maxStack: 5, desc: (n) => `Slain foes burst, dealing ${n} damage to adjacent foes.` },
   { id: 'dust', name: 'Grave Dust', emoji: '🌫️', rarity: 'common', maxStack: 3, desc: (n) => `${Math.min(50, n * 20)}% chance to dodge attacks.` },
   { id: 'mark', name: "Hunter's Mark", emoji: '🎯', rarity: 'common', maxStack: 5, desc: (n) => `Your first hit on each foe deals +${n * 2} damage.` },
-  { id: 'lantern', name: 'Soul Lantern', emoji: '🏮', rarity: 'common', maxStack: 5, desc: (n) => `Every 6 kills, gain +${n} max HP.` },
+  { id: 'lantern', name: 'Soul Lantern', emoji: '🏮', rarity: 'common', maxStack: 5, desc: (n) => `Every 6 kills, heal ${n} and gain +${n} max HP (up to +${30 * n} in the crypts).` },
   { id: 'crown', name: 'Cursed Crown', emoji: '👑', rarity: 'cursed', maxStack: 3, desc: () => `+2 attack, but -3 max HP.` },
   { id: 'pact', name: 'Blood Pact', emoji: '🩸', rarity: 'rare', maxStack: 3, desc: (n) => `At a quarter of your max HP or less (4 HP at least), deal ${n + 1}x damage.` },
   { id: 'whirl', name: 'Whirling Blade', emoji: '🌀', rarity: 'common', maxStack: 5, desc: (n) => `Your attacks also hit every other adjacent foe for ${n}.` },
@@ -146,6 +150,8 @@ export const RELICS: RelicDef[] = [
   { id: 'quiver', name: 'Bone Quiver', emoji: '🏹', rarity: 'common', maxStack: 3, horde: 16, desc: (n) => `Every step fires ${n === 1 ? 'a bone dart' : `${n} bone darts`} in random directions, each dealing 2 damage to the first foe within 5 steps.` },
   // With the retuned rules: a blade for big health pools.
   { id: 'sanguine', name: 'Sanguine Blade', emoji: '🗡️', rarity: 'rare', maxStack: 3, retune: true, desc: (n) => `+${n} attack for every 5 max HP you have, but each attack costs you 2 HP (never below 1).` },
+  // With the late rules: a poison cloud that finishes off the stragglers.
+  { id: 'miasma', name: 'Miasma', emoji: '☁️', rarity: 'rare', maxStack: 4, late: true, desc: (n) => `Each hit you land also deals ${Math.min(4, n) * 5}% of its damage to every other foe on the floor.` },
 ];
 
 /** How many steps away the Grave Magnet reaches with this many held. */

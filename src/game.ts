@@ -96,7 +96,7 @@ export function isBoss(e: { kind: EnemyKind }): boolean {
 
 export type HitKind =
   | 'melee' | 'burn' | 'thorns' | 'bolt' | 'burst' | 'pierce' | 'whirl' | 'hellfire'
-  | 'spike' | 'mask' | 'ally' | 'claw' | 'orbit' | 'dart';
+  | 'spike' | 'mask' | 'ally' | 'claw' | 'orbit' | 'dart' | 'miasma';
 
 export type GameEvent =
   | { t: 'pattack'; dir: Pos }
@@ -282,6 +282,8 @@ export interface RunConfig {
   retune?: boolean;
   /** Endless relics stack past their old limits, and deep foes grow tougher (log version 25 and later): see STACK_LOG_VERSION. */
   stack?: boolean;
+  /** The late-game rules (log version 26 and later; the Daily from LATE_DAILY): see LATE_LOG_VERSION. */
+  late?: boolean;
 }
 
 // ---------- Heat ----------
@@ -523,6 +525,42 @@ const RETUNE_LOG_VERSION = 24;
 const STACK_LOG_VERSION = 25;
 export const DEEP_FOES_FROM = 100;
 export const DEEP_FOES_HP = 5;
+/**
+ * The late game (log version 26: Endless, and the Daily from LATE_DAILY). Past LATE_FROM:
+ * - Endless foes grow by DEEP_FOES_HP% a floor from LATE_FROM instead of DEEP_FOES_FROM;
+ * - in the Daily's Hunt, foe damage grows LATE_HUNT_DMG% a floor too, so a big health pool still gets hurt;
+ * - elites can be Phasing (they walk through walls, so a doorway is no fortress).
+ * Everywhere: the Soul Lantern's max HP stops at LANTERN_CAP a copy (it still heals), the
+ * Barbarian's Rage counts the share of health missing and holds RAGE_HOLD turns after a hit,
+ * thralls hit for THRALL_SHARE% of your attack (with a tenth of your max HP as health), and
+ * Miasma joins the pool. The Daily also stacks relics like Endless. Logged like 25.
+ */
+const LATE_LOG_VERSION = 26;
+export const LATE_FROM = 60;
+export const LATE_HUNT_DMG = 4;
+/** Late rules: past LATE_FROM foe health compounds, in thousandths a floor (Endless; the Daily's Hunt). */
+export const LATE_GROWTH = 25;
+export const LATE_HUNT_GROWTH = 20;
+
+const compounded = new Map<number, number>();
+/** (1 + perMille/1000)^n, in thousandths, built up a whole number at a time so every browser gets the same answer. */
+export function compound(perMille: number, n: number): number {
+  const key = perMille * 100000 + n;
+  let m = compounded.get(key);
+  if (m === undefined) {
+    m = 1000;
+    for (let i = 0; i < n; i++) m += Math.floor((m * perMille) / 1000);
+    compounded.set(key, m);
+  }
+  return m;
+}
+export const LANTERN_CAP = 30;
+export const RAGE_HOLD = 3;
+export const THRALL_SHARE = 20;
+/** Miasma: each hit you land splashes this share (per copy) of its damage on every other foe. */
+export const MIASMA_SHARE = 5;
+/** Foes that walk to you on foot, and so can be Phasing. */
+const WALKERS: EnemyKind[] = ['ghoul', 'brute', 'drowned', 'boneknight', 'monk'];
 /** Turns on a floor before Death comes for a lingerer, before his own floors (99.9% of floors take fewer). */
 export const LINGER_TURNS = 60;
 export const LINGER_BOSS_TURNS = 80;
@@ -670,6 +708,10 @@ export class Game {
     return this.shieldCharges;
   }
   private phylacteryUsed = false;
+  /** Late rules: max HP the Soul Lantern has added so far (it stops at LANTERN_CAP a copy). */
+  private lanternHp = 0;
+  /** Late rules: the Barbarian's Rage held after a hit (the share of health missing, and turns left). */
+  private rageHold = { share: 0, turns: 0 };
   private nextId = 1;
   private steps = 0;
   /** The turn the Mage last cast a Magic Missile. */
@@ -686,7 +728,7 @@ export class Game {
     this.seed = seed;
     this.dailyNo = dailyNo;
     // Relics that came with the retune (the Sanguine Blade) only exist under its rules, so older runs keep their offers.
-    const pool = config.pool.filter((id) => !RELIC_BY_ID[id]?.retune || config.retune);
+    const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late));
     this.config = pool.length === config.pool.length ? config : { ...config, pool };
     this.combat = mulberry32(hashSeed(seed, 'combat'));
     const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0);
@@ -725,13 +767,24 @@ export class Game {
   get atk(): number {
     let atk = 1 + this.r('whetstone') + 2 * this.r('crown') + 4 * this.r('glass') + this.harvestBonus + this.boons.edge;
     const missing = this.player.maxHp - this.player.hp;
-    if (this.hero === 'barbarian') atk += Math.floor(missing / 3);
+    if (this.hero === 'barbarian') atk += this.rage(atk, missing);
     if (this.hero === 'mage') atk += 2;
     if (this.r('idol') && this.player.hp * 2 <= this.player.maxHp) atk += this.r('idol');
     atk += this.sanguineEdge();
     // With the fairer rules the Glass Cannon grows: one more for every 4 attack.
     if (this.hero === 'mage' && this.config.fair) atk += Math.floor(atk / 4);
     return atk;
+  }
+
+  /**
+   * The Barbarian's Rage: a third of the health missing, or (late rules) the attack times the share
+   * of health missing when that's more, held at its height for RAGE_HOLD turns after a hit.
+   */
+  private rage(atk: number, missing: number): number {
+    const flat = Math.floor(missing / 3);
+    if (!this.config.late) return flat;
+    const share = Math.max(missing / this.player.maxHp, this.rageHold.turns > 0 ? this.rageHold.share : 0);
+    return Math.max(flat, Math.floor(atk * share));
   }
 
   /** The Knight's Second Wind: 1 HP, or with the fairer rules a tenth of max HP (at least 1). */
@@ -816,6 +869,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.late) return `#${LATE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.stack) return `#${STACK_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.retune) return `#${RETUNE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.linger) return `#${LINGER_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1051,8 +1105,21 @@ export class Game {
       if (!spot) break;
       const kind = weightedPick(rng, pool, (p) => p.w).kind;
       const e = this.makeEnemy(kind, spot.x, spot.y);
-      if (rng() < eliteChance) this.makeElite(e, ELITE_MODS[Math.floor(rng() * ELITE_MODS.length)]);
+      if (rng() < eliteChance) this.makeElite(e, this.pickElite(rng, e));
     }
+  }
+
+  /** An elite's power. Late rules, past LATE_FROM: walkers can be Phasing too. */
+  private pickElite(rng: Rng, e: Enemy): EliteMod {
+    const late = this.config.late && this.mode !== 'horde' && this.floor > LATE_FROM;
+    const mods: EliteMod[] = late ? [...ELITE_MODS, 'phasing'] : ELITE_MODS;
+    const mod = mods[Math.floor(rng() * mods.length)];
+    return mod === 'phasing' && !WALKERS.includes(e.kind) ? 'swift' : mod;
+  }
+
+  /** Whether a foe walks through walls: the Wraith, and Phasing elites. */
+  private ghostly(e: Enemy): boolean {
+    return e.kind === 'wraith' || e.elite === 'phasing';
   }
 
   private makeElite(e: Enemy, mod: EliteMod) {
@@ -1203,9 +1270,15 @@ export class Game {
     const hpBonus = scaled ? Math.floor(((this.floor - 1) / 4 + late) * (1 + 0.05 * hunted) + info.hp * 0.05 * hunted) : 0;
     const dmgBonus = scaled ? Math.floor((this.floor - 1) / 6) + Math.floor(late / 3) + Math.floor(hunted / 3) : 0;
     // Endless stacking: past DEEP_FOES_FROM, DEEP_FOES_HP% more health a floor and half that in damage.
-    const deeper = scaled && this.config.stack && this.mode === 'endless' ? Math.max(0, this.floor - DEEP_FOES_FROM) : 0;
-    const deepHp = Math.floor(((info.hp + hpBonus) * DEEP_FOES_HP * deeper) / 100);
-    const deepDmg = Math.floor(((info.dmg + dmgBonus) * DEEP_FOES_HP * deeper) / 200);
+    // (late rules: from LATE_FROM)
+    const deeper = scaled && this.config.stack && this.mode === 'endless' ? Math.max(0, this.floor - (this.config.late ? LATE_FROM : DEEP_FOES_FROM)) : 0;
+    // Late rules, the Hunt: past LATE_FROM damage grows LATE_HUNT_DMG% a floor as well.
+    const lateHunt = scaled && this.config.late && this.config.hunt ? Math.max(0, this.floor - LATE_FROM) : 0;
+    // (late rules: health compounds instead, so no build outgrows the foes for good)
+    const deepHp = this.config.late
+      ? Math.floor(((info.hp + hpBonus) * (compound(LATE_GROWTH, deeper) - 1000)) / 1000) + Math.floor(((info.hp + hpBonus) * (compound(LATE_HUNT_GROWTH, lateHunt) - 1000)) / 1000)
+      : Math.floor(((info.hp + hpBonus) * DEEP_FOES_HP * deeper) / 100);
+    const deepDmg = Math.floor(((info.dmg + dmgBonus) * DEEP_FOES_HP * deeper) / 200) + Math.floor(((info.dmg + dmgBonus) * LATE_HUNT_DMG * lateHunt) / 100);
     // Heat 1: a quarter more health on every foe (bosses too); Heat 4: they hit 1 harder.
     const hide = this.heatAt(1) && kind !== 'thrall' && kind !== 'hound' ? Math.floor((info.hp + hpBonus) / 4) : 0;
     const teeth = this.heatAt(4) && kind !== 'thrall' && kind !== 'hound' ? 1 : 0;
@@ -1263,6 +1336,11 @@ export class Game {
     t.ally = true;
     t.maxHp = t.hp = 2 + Math.floor(this.floor / 4);
     t.dmg = 1 + Math.floor(this.floor / 6);
+    // Late rules: a share of your attack and a tenth of your max HP, when that's more.
+    if (this.config.late) {
+      t.dmg = Math.max(t.dmg, Math.floor((this.atk * THRALL_SHARE) / 100));
+      t.maxHp = t.hp = Math.max(t.hp, Math.floor(this.player.maxHp / 10));
+    }
     this.events.push({ t: 'raise', x, y });
     this.stats.maxAllies = Math.max(this.stats.maxAllies, this.allies.length);
     this.stats.raised++;
@@ -1618,6 +1696,8 @@ export class Game {
         if (other && other !== e) this.damageEnemy(other, whirl, 'whirl');
       }
     }
+    // Miasma: a share of the blow seeps into every other foe on the floor.
+    this.miasma(e, dmg);
     // The Sanguine Blade drinks from you: 2 HP an attack, never below 1.
     const blood = this.r('sanguine') ? Math.min(2, this.player.hp - 1) : 0;
     if (blood > 0) {
@@ -2011,7 +2091,10 @@ export class Game {
       this.heal(this.r('fang'));
     }
     if (this.r('lantern') && this.kills % 6 === 0) {
-      this.changeMaxHp(this.r('lantern'));
+      // Late rules: its max HP stops at LANTERN_CAP a copy; it still heals.
+      const grow = this.config.late ? Math.max(0, Math.min(this.r('lantern'), LANTERN_CAP * this.r('lantern') - this.lanternHp)) : this.r('lantern');
+      if (grow > 0) this.changeMaxHp(grow);
+      this.lanternHp += grow;
       this.heal(this.r('lantern'));
     }
     if (this.r('harvest')) this.harvestBonus += this.r('harvest');
@@ -2103,6 +2186,10 @@ export class Game {
     const hpBefore = this.player.hp;
     this.player.hp -= amount;
     this.hurtThisFloor = true;
+    if (this.config.late && this.hero === 'barbarian' && this.player.hp > 0) {
+      const share = (this.player.maxHp - this.player.hp) / this.player.maxHp;
+      this.rageHold = { share: Math.max(share, this.rageHold.turns > 0 ? this.rageHold.share : 0), turns: RAGE_HOLD };
+    }
     this.events.push({ t: 'hurt', amount, src: from, id: src?.id, elite: src?.elite, before: hpBefore });
     if (src?.elite === 'vampiric') src.hp = Math.min(src.maxHp, src.hp + 1);
     if (src && this.r('thorns')) this.damageEnemy(src, this.r('thorns'), 'thorns');
@@ -2242,6 +2329,7 @@ export class Game {
 
   private endTurn() {
     this.turns++;
+    if (this.rageHold.turns > 0) this.rageHold.turns--;
     this.turnRelics();
     // Plague Mask: whatever stands next to you at the end of your turn suffers.
     const mask = this.r('mask');
@@ -2283,7 +2371,7 @@ export class Game {
       }
       const moves = e.elite === 'swift' ? 2 : 1;
       for (let i = 0; i < moves && !e.dead && !this.isOver(); i++) {
-        this.enemyAct(e, e.kind === 'wraith' ? ghostDist : dist);
+        this.enemyAct(e, this.ghostly(e) ? ghostDist : dist);
       }
       if (this.isOver()) break;
     }
@@ -2818,11 +2906,12 @@ export class Game {
           rest = 1;
         }
         if (k === 'lich') continue;
-        const map = k === 'wraith' ? ghostDist : dist;
+        const ghost = this.ghostly(e);
+        const map = ghost ? ghostDist : dist;
         if (map[e.y * W + e.x] === 2 && DIRS.some((d) => {
           const x = e.x + d.x;
           const y = e.y + d.y;
-          return this.inBounds(x, y) && (k === 'wraith' || !this.isWall(x, y)) && map[y * W + x] === 1;
+          return this.inBounds(x, y) && (ghost || !this.isWall(x, y)) && map[y * W + x] === 1;
         })) near = true;
       }
       add(ENEMY_INFO[e.kind].name, melee, hits, e);
@@ -2861,6 +2950,14 @@ export class Game {
     if (depth <= 0) return 0;
     if (this.config.retune) return depth * (this.mode === 'daily' ? 2 : 1);
     return Math.ceil((this.player.maxHp * depth * 3) / 100);
+  }
+
+  /** Miasma: MIASMA_SHARE% a copy (up to 4) of a blow you land reaches every other foe on the floor. */
+  private miasma(hit: Enemy, dmg: number) {
+    const n = Math.min(4, this.r('miasma'));
+    const each = n ? Math.floor((dmg * MIASMA_SHARE * n) / 100) : 0;
+    if (each <= 0) return;
+    for (const other of this.alive) if (other !== hit && !other.dead) this.damageEnemy(other, each, 'miasma');
   }
 
   /** The Sanguine Blade's extra attack: a fifth of max HP a copy. */
@@ -2903,6 +3000,16 @@ export class Game {
       if (e.kind === 'drowned') {
         if (e.hp < e.maxHp) e.hp++;
       } else if (!isBoss(e) && e.turns % 2 === 0) return;
+    }
+    // A Phasing elite walks through walls (a Brute still rests between steps).
+    if (e.elite === 'phasing' && WALKERS.includes(e.kind)) {
+      if (e.kind === 'brute' && e.rest > 0) {
+        e.rest--;
+        return;
+      }
+      this.meleeOrMove(e, dist, true);
+      if (e.kind === 'brute') e.rest = 1;
+      return;
     }
     switch (e.kind) {
       case 'ghoul':
@@ -3215,8 +3322,10 @@ export class Game {
     const hunt = Number(m[1]) === HUNT_LOG_VERSION || (Number(m[1]) > HUNT_LOG_VERSION && mode === 'daily');
     const linger = Number(m[1]) >= LINGER_LOG_VERSION && mode === 'endless';
     const retune = Number(m[1]) >= RETUNE_LOG_VERSION;
-    const stack = Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless';
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}) };
+    const late = Number(m[1]) >= LATE_LOG_VERSION;
+    // Stacking came to Endless in 25, and to the Daily with the late rules.
+    const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

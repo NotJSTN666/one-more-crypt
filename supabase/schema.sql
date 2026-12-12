@@ -1319,3 +1319,30 @@ grant select on public.meta_resets to authenticated;
 -- once, with <CLOCK_PREFIX> replaced by the value of the function's CLOCK_PREFIX secret.
 -- create extension if not exists pg_cron;
 -- select cron.schedule('crypt-clock', '* * * * *', $$ select net.http_post(url := 'https://uxhxvfcdpmolznjwydcy.supabase.co/functions/v1/crypt-clock', headers := '{"Content-Type": "application/json", "x-clock-key": "<CLOCK_PREFIX>"}'::jsonb, body := '{}'::jsonb) $$);
+
+-- ---------- replays (Dec 12 2026) ----------
+-- Watching a leaderboard run from its seed and input log. The Daily and Horde still open are
+-- refused, so nobody can copy today's route; the table itself hides other players' runs of the
+-- open Daily too, and the Daily board (which shows no logs) reads them as its owner instead.
+create or replace function public.replay_run(p_mode text, p_user uuid default null, p_name text default null, p_daily int default null, p_floor int default null, p_kills int default null, p_turns int default null, p_score int default null)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v_seed bigint; v_log text;
+begin
+  if p_mode in ('daily', 'horde') and (p_daily is null or p_daily >= current_daily_no()) then return null; end if;
+  if p_mode = 'daily' then
+    select r.seed, r.log into v_seed, v_log from runs r where r.mode = 'daily' and r.user_id = p_user and r.daily_no = p_daily order by r.created_at desc limit 1;
+  elsif p_mode = 'endless' then
+    select r.seed, r.log into v_seed, v_log from runs r where r.mode = 'endless' and r.user_id = p_user and r.floor = p_floor and r.kills = p_kills and r.turns = p_turns order by r.created_at desc limit 1;
+  elsif p_mode = 'horde' then
+    select h.log into v_log from horde_runs h join profiles p on p.id = h.user_id where p.name = p_name and h.daily_no = p_daily and h.score = p_score order by h.created_at limit 1;
+  else
+    return null;
+  end if;
+  if v_log is null then return null; end if;
+  return json_build_object('seed', v_seed, 'log', v_log);
+end $$;
+grant execute on function public.replay_run(text, uuid, text, int, int, int, int, int) to anon, authenticated;
+
+drop policy if exists "runs are public" on public.runs;
+create policy "runs are public" on public.runs for select using (mode <> 'daily' or daily_no < public.current_daily_no() or user_id = auth.uid());
+alter view public.leaderboard_daily set (security_invoker = off);
