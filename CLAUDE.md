@@ -11,3 +11,6 @@
 - Before handing over any post, caption, on-screen video text or voice-over script, give it a
   humanizer pass: follow `.claude/skills/humanizer/SKILL.md` with the game's own notes in
   `.claude/skills/humanizer/one-more-crypt.md`.
+- When handing the owner a post in chat, put the title in one code block and the body in
+  another (one block per field the site asks for), so each copies with one tap. Notes go
+  outside the blocks.
