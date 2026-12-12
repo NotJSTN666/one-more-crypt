@@ -162,8 +162,8 @@ try {
       label: leader.fresh ? 'New endless record' : 'Reigning endless champion',
       image,
       text: (leader.fresh
-        ? [`🏆 New endless record: ${leader.name} reached floor ${leader.floor} as the ${hero}, with ${leader.kills} kills.`, 'The deepest anyone has ever gone. For now.']
-        : [`🏆 Reigning endless champion: ${leader.name}, floor ${leader.floor} as the ${hero}.`, 'Nobody has gone deeper. Will you?']
+        ? [`🏆 New Endless record: ${leader.name} reached floor ${leader.floor} as the ${hero}, with ${leader.kills} kills.`, 'Can you go deeper?']
+        : [`🏆 Endless champion: ${leader.name}, floor ${leader.floor} as the ${hero}.`, 'Nobody has gone deeper yet. Will you?']
       ).concat(SITE).join('\n'),
     });
   } else {
@@ -187,7 +187,7 @@ try {
       text: [
         crowned,
         `Reached floor ${champ.floor} with ${champ.kills} kills as the ${hero}.`,
-        'Long may they reign. Think you can take the crown?',
+        `Today's Daily is open. Think you can beat floor ${champ.floor}?`,
         SITE,
       ].join('\n'),
     });

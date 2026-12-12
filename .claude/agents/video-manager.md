@@ -89,6 +89,9 @@ priority and status. Leave status as `idea`.
   videos meant for game portals.
 - **Gifts and cosmetics** are only for looks; never say they give power.
 - **Privacy:** no private player details, emails or the owner's personal details anywhere.
+- **Writing:** every hook, caption, on-screen line, post and voice-over line gets a humanizer
+  pass before it goes in the plan: follow `.claude/skills/humanizer/SKILL.md` and
+  `.claude/skills/humanizer/one-more-crypt.md`. Spoken lines must fit their beat when read aloud.
 - Write only `docs/video-plan.md`. Don't commit or push; the main session reviews it.
 
 When you finish, reply with the top 5 (one line each) and anything you couldn't find out.

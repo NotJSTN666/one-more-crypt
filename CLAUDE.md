@@ -6,3 +6,8 @@
 - Center everything: titles, pictures, the address tag, on the frame's middle line (x 540 of 1080).
 - Keep them snappy: about 10–15 seconds, a new beat every 1–2 seconds, the hook in the first second.
   The nightly recap film is exactly 10 seconds.
+
+## Writing (posts, captions, recap lines, voice-overs, What's new)
+- Before handing over any post, caption, on-screen video text or voice-over script, give it a
+  humanizer pass: follow `.claude/skills/humanizer/SKILL.md` with the game's own notes in
+  `.claude/skills/humanizer/one-more-crypt.md`.
