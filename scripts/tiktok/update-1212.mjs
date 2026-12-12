@@ -12,6 +12,7 @@
 //   9. (end card: held frames for the compositor)            48
 //
 //   node scripts/tiktok/update-1212.mjs <out dir> <replay.json>
+//   ONLY=miasma node scripts/tiktok/update-1212.mjs <out dir> <replay.json>   (beat 3 alone, to splice in)
 //
 // <replay.json> is { seed, log, floor, turns, kills, hero }: an honest bot run (nothing changed
 // mid-run), so the replay player can rebuild it from the seed and the inputs. The board around it
@@ -26,6 +27,7 @@ const OUT = process.argv[2];
 const REPLAY = JSON.parse(readFileSync(process.argv[3], 'utf8'));
 const FPS = 30;
 const PAGE = 'http://localhost:5199/';
+const ONLY = process.env.ONLY ?? '';
 rmSync(`${OUT}/frames`, { recursive: true, force: true });
 mkdirSync(`${OUT}/frames`, { recursive: true });
 
@@ -221,6 +223,7 @@ await seed(27370);
 await stage();
 await hookSfx();
 
+if (!ONLY) {
 // ============ 1. Phasing: through the wall ============
 await startEndless();
 await hookSfx();
@@ -243,7 +246,6 @@ const lane = await p.evaluate(() => {
         e.elite = 'phasing';
         e.hp = e.maxHp = 400;
         e.rest = 0;
-        g.enemies.push(e);
         return { x, y, dx, dy, wy: y + 2 * dy };
       }
     }
@@ -294,36 +296,44 @@ for (const f of [62, 71, 78]) {
   }
 }
 
+}
+
 // ============ 3. Miasma ============
+if (ONLY) {
+  await startEndless();
+  await hookSfx();
+  await guard();
+}
 await toFloor(66);
 await guard();
 await tick(60);
 const ring = await p.evaluate(() => {
   const g = window.cryptfall.game, P = g.player;
-  g.relics = { ...g.relics, miasma: 4, whetstone: 9 };
+  // big hits, so the share every other foe takes reads at a glance (4 copies: a fifth of each blow)
+  g.relics = { ...g.relics, miasma: 4, whetstone: 55 };
   for (const e of g.enemies) e.dead = true;
   g.enemies = [];
-  const free = (x, y) => x >= 0 && y >= 0 && x < 7 && y < 7 && !(x === P.x && y === P.y) && !g.isWall(x, y) && !g.isLava?.(x, y) && !(g.stairs && x === g.stairs.x && y === g.stairs.y);
-  // the hero near the middle
-  for (const [x, y] of [[3, 3], [3, 4], [2, 3], [4, 3], [3, 2], [2, 4], [4, 4]]) if (free(x, y) || (x === P.x && y === P.y)) { P.x = x; P.y = y; break; }
-  const kinds = ['ghoul', 'archer', 'brute', 'wraith', 'bat', 'imp'];
-  const spots = [];
-  for (let r = 1; r <= 3 && spots.length < kinds.length; r++)
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
-      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free(P.x + dx, P.y + dy) && spots.length < kinds.length && !(r === 1 && dx && dy)) spots.push([P.x + dx, P.y + dy]);
-  kinds.slice(0, spots.length).forEach((k, i) => {
-    const e = g.makeEnemy(k, spots[i][0], spots[i][1]);
-    e.asleep = true;
+  const free = (x, y) => x >= 0 && y >= 0 && x < 7 && y < 7 && !(x === P.x && y === P.y) && !g.isWall(x, y) && !g.isLava?.(x, y) && !g.isWater?.(x, y) && !(g.stairs && x === g.stairs.x && y === g.stairs.y);
+  // all of it in the board's lower rows: the words cover the top two
+  for (const [x, y] of [[3, 4], [2, 4], [4, 4], [3, 5]]) if (free(x, y) || (x === P.x && y === P.y)) { P.x = x; P.y = y; break; }
+  const near = [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => [P.x + dx, P.y + dy]).find(([x, y]) => free(x, y));
+  // the rest spread out, none next to the hero, so only the one in front is struck
+  const far = [[-2, 0], [2, 0], [-2, 2], [2, 2], [0, 2], [-3, 1], [3, 1], [-2, -1], [2, -1], [-1, 2], [1, 2], [-3, -1], [3, -1]]
+    .map(([dx, dy]) => [P.x + dx, P.y + dy]).filter(([x, y]) => y >= 3 && free(x, y)).slice(0, 5);
+  const kinds = ['ghoul', 'brute', 'archer', 'wraith', 'imp', 'bat'];
+  [near, ...far].filter(Boolean).forEach(([x, y], i) => {
+    const e = g.makeEnemy(kinds[i % kinds.length], x, y);
+    e.asleep = false;
     e.elite = null;
-    e.hp = e.maxHp = 2000;
-    g.enemies.push(e);
+    e.hp = e.maxHp = 5000;
+    // (makeEnemy puts it on the board already)
   });
   g.stairsOpen = false;
-  // (the ring stays put for the shot: nothing hits back)
+  // (the foes stay put for the shot: nothing hits back)
   g.enemyAct = () => {};
-  const first = g.enemies.find((e) => Math.abs(e.x - P.x) + Math.abs(e.y - P.y) === 1);
-  return first ? { dx: first.x - P.x, dy: first.y - P.y, py: P.y } : { dx: 0, dy: 0, py: P.y };
+  return near ? { dx: near[0] - P.x, dy: near[1] - P.y, py: P.y, n: far.length } : { dx: 0, dy: 0, py: P.y, n: far.length };
 });
+console.log('miasma: foes besides the target', ring.n);
 await p.evaluate(() => window.cryptfall.renderer.consume?.(window.cryptfall.game.events.splice(0)));
 await tick(4);
 beat(await tileY(ring.py));
@@ -332,6 +342,14 @@ for (let i = 0; i < 48; i++) {
   await shot();
 }
 await keepSfx();
+if (ONLY) {
+  marks.sfx = sounds;
+  marks.total = frame / FPS;
+  writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks));
+  console.log(JSON.stringify({ frames: frame, focus: marks.focus }), errs.length ? `errors: ${errs.slice(0, 3).join(' | ')}` : '');
+  await b.close();
+  process.exit(0);
+}
 
 // ============ 4. the board, ▶ ============
 await stage();
