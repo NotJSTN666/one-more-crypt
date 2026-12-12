@@ -1183,6 +1183,32 @@ details.card summary {
   white-space: nowrap;
 }
 
+/* The name, its marks and its level badge on one line: only a long name gives way, never the badge.
+   (The padding gives a name style's glow and drips room inside the clip.) */
+.board .who-line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.board .who-line > * { flex: none; }
+.board .who-line > .patron-mark, .board .who-line > .reigning { margin-left: 4px; }
+.board .who-line > [data-pname] {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.3em 0 0.7em;
+  margin: -0.3em 0 -0.7em;
+}
+
+/* On a phone the stats under the floor take two short lines, leaving the name more room. */
+@media (max-width: 560px) {
+  .board .depth small > span { display: block; }
+  .board .depth small > .sep { display: none; }
+}
+.board .depth small > .sep { font-style: normal; }
+
 /* Online now: a small green dot after a player's name. */
 .online-dot {
   display: inline-block;

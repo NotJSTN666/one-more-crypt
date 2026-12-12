@@ -1365,8 +1365,8 @@ function hordeBoardHtml(rows: HordeRow[], watchable = false): string {
         return `<li class="${r.name === me ? 'me' : ''}${watchable ? ' watchable' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
           <span class="rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}</span>
           <img class="board-hero ${aura.cls}" style="${aura.style}" src="${boardPortrait({ hero, outfit_look: r.outfit_look, outfit_head: r.outfit_head })}" alt="" width="24" height="24" />
-          <span class="who"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}${title ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}<small>${esc(HERO_BY_ID[hero].name)}</small></span>
-          <span class="depth">${r.score.toLocaleString()}<small>wave ${r.wave} · ${r.kills} kills</small></span>
+          <span class="who"><span class="who-line"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}</span>${title ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}<small>${esc(HERO_BY_ID[hero].name)}</small></span>
+          <span class="depth">${r.score.toLocaleString()}<small><span>wave ${r.wave}</span><i class="sep"> · </i><span>${r.kills} kills</span></small></span>
           ${watchable ? watchButton(r.name, i) : ''}
         </li>`;
       })
@@ -1388,8 +1388,8 @@ function nightBoardHtml(rows: NightRow[], period: 'all' | 'week'): string {
         return `<li class="${r.name === me ? 'me' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
           <span class="rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}</span>
           <img class="board-hero ${aura.cls}" style="${aura.style}" src="${boardPortrait({ hero, outfit_look: r.outfit_look, outfit_head: r.outfit_head })}" alt="" width="24" height="24" />
-          <span class="who"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}${title ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}<small>${esc(HERO_BY_ID[hero].name)}</small></span>
-          <span class="depth">💀 ${r.kills.toLocaleString()}<small>${time(r.seconds)} · level ${r.level}</small></span>
+          <span class="who"><span class="who-line"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}</span>${title ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}<small>${esc(HERO_BY_ID[hero].name)}</small></span>
+          <span class="depth">💀 ${r.kills.toLocaleString()}<small><span>${time(r.seconds)}</span><i class="sep"> · </i><span>level ${r.level}</span></small></span>
         </li>`;
       })
       .join('')}</ol>`;
@@ -1440,8 +1440,8 @@ function boardHtml(b: Board, uid: string | null, tab: Tab, canShowMore: boolean,
     <li class="${r.user_id === uid ? 'me' : ''}${watchable ? ' watchable' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
       <span class="rank">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : `#${r.rank}`}</span>
       <img class="board-hero ${auraClass(r.outfit_aura).cls}" style="${auraClass(r.outfit_aura).style}" src="${boardPortrait(r)}" alt="" width="24" height="24" />
-      <span class="who"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}${champs.has(r.user_id) ? ' <span class="reigning" title="Reigning champion: won yesterday\'s Daily Descent">👑</span>' : ''}${titleName(r.title) ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(titleName(r.title))}</em>` : ''}<small>${iconsFromEmoji(String(r.relics ?? ''))}</small></span>
-      <span class="depth">${r.heat ? `<b class="heat-tag">🔥${Number(r.heat)}</b> ` : ''}F${r.floor}<small>${r.kills} kills${r.seconds ? ` · ⏱ ${playTime(r.seconds)}` : ''}</small></span>
+      <span class="who"><span class="who-line"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}${champs.has(r.user_id) ? ' <span class="reigning" title="Reigning champion: won yesterday\'s Daily Descent">👑</span>' : ''}</span>${titleName(r.title) ? ` <em class="title-tag ${titleFxClass(r.title)}">${esc(titleName(r.title))}</em>` : ''}<small>${iconsFromEmoji(String(r.relics ?? ''))}</small></span>
+      <span class="depth">${r.heat ? `<b class="heat-tag">🔥${Number(r.heat)}</b> ` : ''}F${r.floor}<small><span>${r.kills} kills</span>${r.seconds ? `<i class="sep"> · </i><span>⏱ ${playTime(r.seconds)}</span>` : ''}</small></span>
       ${watchable ? watchButton(r.name, i) : ''}
     </li>`;
   const meOutside = b.me && !b.rows.some((r) => r.user_id === b.me!.user_id);

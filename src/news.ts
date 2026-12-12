@@ -41,6 +41,7 @@ export const NEWS: NewsDay[] = [
       "🔮 The Mage can now cast Magic Missile at the Bell Tolls boss. The arena had left it out, so the Mage could only hit up close.",
       "🧱 Opening a secret wall or breaking a bone pile no longer reshuffles the floor around it or moves the wall candles.",
       "🏷️ On the leaderboards a player's title now sits under their name, so it isn't cut off beside it.",
+      "📏 On phones, long names on the leaderboards no longer end in \"...\" and hide the level badge: the kills and time take two short lines, so names get more room, and the badge always shows.",
       "📱 The first time you open the Android app, it now asks whether you've played before, so you can sign in before your first run instead of starting as a guest.",
     ],
     go: ['endless'],
