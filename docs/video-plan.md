@@ -164,7 +164,7 @@ blurred. The take only has to hold 48 frames of anything. trailer-sound.mjs fade
 |---|---|
 | 1 | PHASING ELITES, PAST FLOOR 60 (kicker) / They walk through walls now |
 | 2 | FLOOR 61, FLOOR 70, FLOOR 80 (stamps) / Tougher every floor past 60 |
-| 3 | New rare relic: Miasma / Each hit splashes every other foe |
+| 3 | New rare relic: Miasma / Hit one, and every other foe gets hurt too |
 | 4 | Tap ▶ to watch a top run |
 | 5 | 0.5x to 4x, with a floor slider |
 | 6 | See what they picked |
@@ -174,7 +174,12 @@ blurred. The take only has to hold 48 frames of anything. trailer-sound.mjs fade
 
 Beat 9's Daily line is only true on Dec 12. If it goes out later, use "The Daily has them too, from #61".
 
-### Voice-over (14.6 s)
+### Voice-over (17 s)
+
+The owner's notes on the first cut (Dec 12): the Miasma shot didn't show what it does, the levels
+line sounded odd, and the end card went by too fast to read. So beat 3 was re-recorded alone
+(`ONLY=miasma`: one hit of 56, an 11 on each of five other foes, all in the board's lower rows), the
+levels line was re-recorded, and the end card holds 2.4 s longer (`HOLD` in edit.html; 17 s in all).
 
 Read each line as its picture comes up. The time is when the line starts and how long you have.
 Plain and a little dry. The sound effects fill the gaps.
@@ -187,9 +192,8 @@ Plain and a little dry. The sound effects fill the gaps.
 | 0:05.0 | 1.6 s | Board, ▶ tapped | "Watch the best runs now," |
 | 0:06.6 | 1.6 s | Replay at 4x, slider | "up to four times faster," |
 | 0:08.2 | 1.6 s | Relic offer, pick lit | "and see what they picked." |
-| 0:09.8 | 1.8 s | Level up, 59 → 60 | "Your Souls earn levels now," |
-| 0:11.6 | 1.4 s | Levels road | "up to ninety-nine." |
-| 0:13.0 | 1.6 s | End card | "See you in tomorrow's Daily." |
+| 0:09.8 | 3.2 s | Level up, then the Levels road | "And now you level up, all the way to ninety-nine." |
+| 0:13.0 | 4.0 s | End card | "See you in tomorrow's Daily." |
 
 43 words in 14.6 seconds, about 3 a second. Lines 4–6 and 7–8 are one sentence each: keep going
 through the commas instead of stopping. (Rewritten Dec 12 after a second humanizer pass: the first
@@ -203,7 +207,7 @@ Whole script in one go:
 > Past sixty, they get tougher.
 > There's a new relic, Miasma.
 > Watch the best runs now, up to four times faster, and see what they picked.
-> Your Souls earn levels now, up to ninety-nine.
+> And now you level up, all the way to ninety-nine.
 > See you in tomorrow's Daily.
 
 ### Post (humanizer pass done)
