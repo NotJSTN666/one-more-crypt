@@ -14,6 +14,9 @@ export interface BoardArt {
   tile: number;
   wallAt: (x: number, y: number) => boolean;
   rng: Rng;
+  /** A tile's own random numbers: paintBoard switches `rng` to it for each tile it paints, so a
+   * tile's look doesn't depend on the tiles before it (they change when a secret wall opens). */
+  tileRng?: (pass: string, x: number, y: number) => Rng;
   boss: boolean;
   /** Wall candles (their flames are drawn live): the holder is drawn here. */
   candles: { x: number; y: number }[];
@@ -938,10 +941,20 @@ export function paintBoard(id: ThemeId, a: BoardArt) {
   const p = PAINTERS[id];
   if (!p) return;
   const { w, h, tile: T, wallAt } = a;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!wallAt(x, y)) p.floor(a, x * T, y * T, x, y);
+  const at = (pass: string, x: number, y: number) => {
+    if (a.tileRng) a.rng = a.tileRng(pass, x, y);
+  };
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (wallAt(x, y)) continue;
+      at('floor', x, y);
+      p.floor(a, x * T, y * T, x, y);
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (wallAt(x, y)) continue;
+      at('edge', x, y);
       const px = x * T;
       const py = y * T;
       // floor darkens into the walls beside it
@@ -959,6 +972,7 @@ export function paintBoard(id: ThemeId, a: BoardArt) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (!wallAt(x, y)) continue;
+      at('wall', x, y);
       const sides: Sides = {
         open: y + 1 < h && !wallAt(x, y + 1),
         topOpen: y === 0 || !wallAt(x, y - 1),
@@ -969,6 +983,17 @@ export function paintBoard(id: ThemeId, a: BoardArt) {
     }
   }
   // what hangs from the walls goes over the floor below them
-  if (p.under) for (let y = 0; y + 1 < h; y++) for (let x = 0; x < w; x++) if (wallAt(x, y) && !wallAt(x, y + 1)) p.under(a, x * T, (y + 1) * T);
-  for (const c of a.candles) p.candle(a, c.x, c.y);
+  if (p.under) {
+    for (let y = 0; y + 1 < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!wallAt(x, y) || wallAt(x, y + 1)) continue;
+        at('under', x, y);
+        p.under(a, x * T, (y + 1) * T);
+      }
+    }
+  }
+  for (const c of a.candles) {
+    at('candle', c.x, c.y);
+    p.candle(a, c.x, c.y);
+  }
 }

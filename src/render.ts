@@ -102,6 +102,15 @@ export function brightLevel(n: number) {
   return BRIGHTNESS[Math.max(0, Math.min(BRIGHTNESS.length - 1, Math.floor(n) || 0))];
 }
 
+/**
+ * A tile's own random numbers for the board's decoration. Every tile draws from its own stream,
+ * so when the board changes mid-floor (a bone pile breaks, a secret wall opens) and the
+ * background is redrawn, the tiles after it keep their look and their candles stay put.
+ */
+function tileRng(g: Game, pass: string, x: number, y: number) {
+  return mulberry32(hashSeed(g.seed, pass, g.lookFloor, x, y));
+}
+
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private scale = 1;
@@ -3017,7 +3026,7 @@ export class Renderer {
     c.width = BOARD_W;
     c.height = BOARD_H;
     const ctx = c.getContext('2d')!;
-    const rng = mulberry32(hashSeed(g.seed, 'decor', g.lookFloor));
+    let rng = mulberry32(hashSeed(g.seed, 'decor', g.lookFloor));
     this.candles = [];
     const boss = g.isBossFloor();
     const zone = zoneLook(g.zone);
@@ -3028,6 +3037,7 @@ export class Renderer {
 
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
+        rng = tileRng(g, 'decor-floor', x, y);
         const px = x * TILE;
         const py = y * TILE;
         if (wallAt(x, y)) continue;
@@ -3133,6 +3143,7 @@ export class Renderer {
     // walls drawn after floor so their drop shadows fall onto it
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
+        rng = tileRng(g, 'decor-wall', x, y);
         if (!wallAt(x, y)) continue;
         const px = x * TILE;
         const py = y * TILE;
@@ -3226,7 +3237,7 @@ export class Renderer {
     // A theme with its own materials rebuilds the floors and walls, keeping a hint of the zone's colour.
     const art = theme().id;
     if (hasBoardArt(art)) {
-      paintBoard(art, { ctx, w: W, h: H, tile: TILE, wallAt, rng: mulberry32(hashSeed(g.seed, 'theme', g.lookFloor)), boss, candles: this.candles });
+      paintBoard(art, { ctx, w: W, h: H, tile: TILE, wallAt, rng: mulberry32(hashSeed(g.seed, 'theme', g.lookFloor)), tileRng: (pass, x, y) => tileRng(g, `theme-${pass}`, x, y), boss, candles: this.candles });
       if (zone.id !== 'crypt') {
         ctx.globalCompositeOperation = 'color';
         ctx.globalAlpha = 0.16;
@@ -3396,6 +3407,7 @@ export class Renderer {
     // Snow lying along the tops of the walls, lumpy at the edge, with a few bright crystals.
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
+        rng = tileRng(g, 'midwinter-wall', x, y);
         if (!wallAt(x, y) || (y > 0 && wallAt(x, y - 1))) continue;
         const px = x * TILE;
         const py = y * TILE;
@@ -3443,7 +3455,7 @@ export class Renderer {
     const look = deepLook(g.zone);
     if (!look) return;
     // Its own random stream, so the first pass's decoration stays exactly as it was.
-    const rng = mulberry32(hashSeed(g.seed, 'deeplook', g.lookFloor));
+    let rng = mulberry32(hashSeed(g.seed, 'deeplook', g.lookFloor));
     const px1 = (x: number, y: number, c: string, a = 1) => {
       ctx.globalAlpha = a;
       ctx.fillStyle = c;
@@ -3451,6 +3463,7 @@ export class Renderer {
     };
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
+        rng = tileRng(g, 'deeplook-tile', x, y);
         const px = x * TILE;
         const py = y * TILE;
         const wall = wallAt(x, y);

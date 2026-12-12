@@ -91,6 +91,11 @@ export function raidConfig(slot: RaidSlot, hero: HeroId): { seed: number; config
       hero,
       pool: fullPool(),
       mercy: true,
+      // each hero as they play today: the Mage's Magic Missile, the Ranger's volleys over thralls,
+      // and the fairer rules (the Mage's bonus grows with attack, the Knight's Second Wind)
+      volley: true,
+      fair: true,
+      missile: true,
       // Hardier than in a run, so a fight lasts long enough to matter.
       vigor: RAID_VIGOR,
       story: { start: RAID_FLOOR, end: RAID_FLOOR, gifts: RAID_GIFTS, boss: { floor: RAID_FLOOR, kind, hp: ARENA_HP, dmg: RAID_BOSS_DMG } },

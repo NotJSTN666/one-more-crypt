@@ -77,3 +77,19 @@ describe('Frost on the world boss', () => {
     expect(boss.turns - before).toBeGreaterThan(14);
   });
 });
+
+describe('the arena keeps each hero whole', () => {
+  it('lets the Mage cast Magic Missile at the world boss', () => {
+    const slot = currentRaid(Date.UTC(2026, 11, 12, 18));
+    const { seed, config } = raidConfig(slot, 'mage');
+    expect(config.missile).toBe(true);
+    const game = new Game('story', seed, 0, config);
+    let ready = false;
+    for (let i = 0; i < 60 && !ready && game.phase !== 'dead'; i++) {
+      if (game.phase === 'choose') game.applyInput('0');
+      else if (game.missileReady) ready = true;
+      else game.applyInput('W');
+    }
+    expect(ready).toBe(true);
+  });
+});

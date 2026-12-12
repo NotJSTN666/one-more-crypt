@@ -37,6 +37,10 @@ export const NEWS: NewsDay[] = [
       "🔥 Reach floor 100 on Heat 5 for the Thin Blood, Thick Skull feat, 1,500 Souls and the Slag Helm.",
       "📅 The Daily joins in from tomorrow's crypt, #61: relics that grow with every copy stack without limit, past floor 60 Hunt foes grow tougher every floor and hit harder, and the thrall, Rage, Lantern and Miasma changes apply. Expect scores a little different from before. Today's Daily keeps the old rules.",
     ],
+    fixes: [
+      "🔮 The Mage can now cast Magic Missile at the Bell Tolls boss. The arena had left it out, so the Mage could only hit up close.",
+      "🧱 Opening a secret wall or breaking a bone pile no longer reshuffles the floor around it or moves the wall candles.",
+    ],
     go: ['endless'],
   },
   {
