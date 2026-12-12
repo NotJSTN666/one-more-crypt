@@ -796,5 +796,11 @@ const T: Record<string, string> = {
   "Could not load that run.": "Impossibile caricare questa partita.",
   "Nobody held the crypt that day.": "Nessuno ha difeso la cripta quel giorno.",
   "Horde #{0}: everyone's best score.": "Orda n. {0}: il miglior punteggio di ognuno.",
+  "Welcome to the app": "Benvenuto nell'app",
+  "Played in your browser before? Sign in first, so your streak, Souls and runs stay on your account.": "Giocavi già nel browser? Accedi prima, così la tua serie, le tue Anime e le tue partite restano sul tuo account.",
+  "Sign in with email": "Accedi con l'email",
+  "The email you already play with": "L'email con cui giochi già",
+  "I'm new here": "Sono nuovo qui",
+  "Start with a one-minute tutorial": "Inizia con un tutorial di un minuto",
 };
 export default T;

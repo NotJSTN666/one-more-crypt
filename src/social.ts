@@ -522,7 +522,8 @@ export async function rankLine(mode: 'daily' | 'endless', dailyNo: number, floor
 
 type Step = 'start' | 'claim' | 'email' | 'code' | 'link' | 'name';
 
-export function showLogin(back: () => void, step: Step = 'start', email = '') {
+/** `home`: where Back on the email screen goes, when that isn't the name screen (the app's welcome). */
+export function showLogin(back: () => void, step: Step = 'start', email = '', home?: () => void) {
   if (ONLINE) save.seenOnlineLogin = true;
   else save.seenLogin = true;
   writeSave(save);
@@ -601,18 +602,18 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
         if (guest) {
           try {
             await linkEmail(addr);
-            return showLogin(back, 'link', addr);
+            return showLogin(back, 'link', addr, home);
           } catch (e) {
             if (!/already has an account/.test((e as Error).message)) throw e;
           }
         }
         await sendEmailLink(addr);
-        showLogin(back, 'code', addr);
+        showLogin(back, 'code', addr, home);
       } catch (e) {
         formStatus(form, (e as Error).message);
       }
     });
-    on('#back', () => showLogin(back, 'start'));
+    on('#back', () => (home ? home() : showLogin(back, 'start')));
     return;
   }
 
@@ -639,7 +640,7 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
         formStatus(form, (e as Error).message);
       }
     });
-    on('#back', () => showLogin(back, 'email'));
+    on('#back', () => showLogin(back, 'email', '', home));
     return;
   }
 
@@ -665,7 +666,7 @@ export function showLogin(back: () => void, step: Step = 'start', email = '') {
         formStatus(form, (e as Error).message);
       }
     });
-    on('#back', () => showLogin(back, 'email'));
+    on('#back', () => showLogin(back, 'email', '', home));
     return;
   }
 

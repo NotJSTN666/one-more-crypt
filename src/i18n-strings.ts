@@ -850,4 +850,10 @@ export const STRINGS: Record<string, Row> = {
   "Could not load that run.": ["No se pudo cargar esa partida.", "Não foi possível carregar essa partida.", "Impossible de charger cette partie."],
   "Nobody held the crypt that day.": ["Nadie defendió la cripta ese día.", "Ninguém segurou a cripta naquele dia.", "Personne n’a tenu la crypte ce jour-là."],
   "Horde #{0}: everyone's best score.": ["Horda n.º {0}: la mejor puntuación de cada uno.", "Horda nº {0}: a melhor pontuação de cada um.", "Horde n° {0} : le meilleur score de chacun."],
+  "Welcome to the app": ["Te damos la bienvenida a la app", "Boas-vindas ao app", "Bienvenue dans l’appli"],
+  "Played in your browser before? Sign in first, so your streak, Souls and runs stay on your account.": ["¿Ya jugabas en el navegador? Inicia sesión primero para que tu racha, tus Almas y tus partidas sigan en tu cuenta.", "Já jogava no navegador? Entre primeiro para que sua sequência, suas Almas e suas partidas fiquem na sua conta.", "Tu jouais déjà dans ton navigateur ? Connecte-toi d’abord pour garder ta série, tes Âmes et tes parties sur ton compte."],
+  "Sign in with email": ["Iniciar sesión con correo", "Entrar com e-mail", "Se connecter par e-mail"],
+  "The email you already play with": ["El correo con el que ya juegas", "O e-mail com que você já joga", "L’e-mail avec lequel tu joues déjà"],
+  "I'm new here": ["Soy nuevo aquí", "Sou novo aqui", "Je suis nouveau ici"],
+  "Start with a one-minute tutorial": ["Empieza con un tutorial de un minuto", "Comece com um tutorial de um minuto", "Commence par un tutoriel d’une minute"],
 };

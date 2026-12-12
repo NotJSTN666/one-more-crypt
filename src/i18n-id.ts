@@ -796,5 +796,11 @@ const T: Record<string, string> = {
   "Could not load that run.": "Tidak bisa memuat permainan itu.",
   "Nobody held the crypt that day.": "Tak ada yang bertahan di kripta hari itu.",
   "Horde #{0}: everyone's best score.": "Gerombolan #{0}: skor terbaik semua orang.",
+  "Welcome to the app": "Selamat datang di aplikasi",
+  "Played in your browser before? Sign in first, so your streak, Souls and runs stay on your account.": "Pernah main di browser? Masuk dulu agar runtunan, Jiwa, dan permainanmu tetap di akunmu.",
+  "Sign in with email": "Masuk dengan email",
+  "The email you already play with": "Email yang sudah kamu pakai untuk bermain",
+  "I'm new here": "Aku baru di sini",
+  "Start with a one-minute tutorial": "Mulai dengan tutorial satu menit",
 };
 export default T;

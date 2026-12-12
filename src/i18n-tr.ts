@@ -796,5 +796,11 @@ const T: Record<string, string> = {
   "Could not load that run.": "Bu koşu yüklenemedi.",
   "Nobody held the crypt that day.": "O gün kimse mezarı tutamadı.",
   "Horde #{0}: everyone's best score.": "Sürü #{0}: herkesin en iyi puanı.",
+  "Welcome to the app": "Uygulamaya hoş geldin",
+  "Played in your browser before? Sign in first, so your streak, Souls and runs stay on your account.": "Daha önce tarayıcıda oynadın mı? Serin, Ruhların ve koşuların hesabında kalsın diye önce giriş yap.",
+  "Sign in with email": "E-postayla giriş yap",
+  "The email you already play with": "Zaten oynadığın e-posta",
+  "I'm new here": "Burada yeniyim",
+  "Start with a one-minute tutorial": "Bir dakikalık eğitimle başla",
 };
 export default T;

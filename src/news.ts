@@ -41,6 +41,7 @@ export const NEWS: NewsDay[] = [
       "🔮 The Mage can now cast Magic Missile at the Bell Tolls boss. The arena had left it out, so the Mage could only hit up close.",
       "🧱 Opening a secret wall or breaking a bone pile no longer reshuffles the floor around it or moves the wall candles.",
       "🏷️ On the leaderboards a player's title now sits under their name, so it isn't cut off beside it.",
+      "📱 The first time you open the Android app, it now asks whether you've played before, so you can sign in before your first run instead of starting as a guest.",
     ],
     go: ['endless'],
   },

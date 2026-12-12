@@ -28,7 +28,7 @@ import { BRIGHTNESS, Renderer, brightLevel } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
-import { patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
+import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
   ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
@@ -58,7 +58,7 @@ import { turnNote } from './turn-note';
 import { FallRecord, fellWhy, turnWords } from './death-recap';
 import { freeHeroDue, showFreeHero } from './free-hero';
 import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, overlay, overlayShownAt, screen, setCalm, showOverlay, toast } from './ui';
-import { PLAY_URL, playOffer, showTesterAsk, testerAskDue, testerOffer } from './testers';
+import { PLAY_URL, inAndroidApp, playOffer, showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
 import { chatChipHtml, startChat } from './chat';
 import { joinRoom, leaveRace, raceFrame, raceFromLink, raceOn, raceRunEnded, setRaceHost, showRaceMenu, watchLobby } from './race';
@@ -429,6 +429,21 @@ function skipTutorial() {
   then();
 }
 $('coach-skip').addEventListener('click', skipTutorial);
+
+/** First time in the Android app: sign in to an account played elsewhere, or start fresh. */
+function showAppWelcome(enter: () => void) {
+  showOverlay('app-welcome', `
+    <h2>Welcome to the app</h2>
+    <p class="sub">Played in your browser before? Sign in first, so your streak, Souls and runs stay on your account.</p>
+    <button class="btn primary" id="aw-signin">Sign in with email<small>The email you already play with</small></button>
+    ${X_LOGIN ? '<button class="btn x" id="aw-x">Continue with 𝕏</button>' : ''}
+    <button class="btn" id="aw-new">I'm new here<small>Start with a one-minute tutorial</small></button>
+    <p class="fine legal">By playing you agree to our <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</p>`);
+  const again = () => showAppWelcome(enter);
+  on('#aw-signin', () => showLogin(() => (signedIn() || session.account ? showTitle() : again()), 'email', '', again));
+  on('#aw-x', () => void signInWithX().catch((e) => toast((e as Error).message)));
+  on('#aw-new', enter);
+}
 
 /** Never played, never signed in, never seen the crypt: a first visit. */
 function firstVisit(): boolean {
@@ -6557,7 +6572,11 @@ if (firstVisit() && !visiting && !challengeCode && (!playMode || playMode === 'd
   save.seenOnlineLogin = true;
   save.seenLogin = true;
   writeSave(save);
-  startTutorial(() => startRun('daily'), "Enter today's crypt");
+  const enter = () => startTutorial(() => startRun('daily'), "Enter today's crypt");
+  // The app keeps its own storage, apart from the phone's browser, so someone who already plays
+  // there opens it signed out. Ask first, before a Daily goes on a guest account.
+  if (ONLINE && inAndroidApp()) showAppWelcome(enter);
+  else enter();
 } else if (playMode) {
   // A link straight to one mode: arrive on the title, then press that mode's button for
   // them, so continuing a run, the tutorial offer and the Night Shift's intro all work as usual.

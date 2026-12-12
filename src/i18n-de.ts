@@ -796,5 +796,11 @@ const T: Record<string, string> = {
   "Could not load that run.": "Dieser Lauf konnte nicht geladen werden.",
   "Nobody held the crypt that day.": "An diesem Tag hat niemand die Krypta gehalten.",
   "Horde #{0}: everyone's best score.": "Horde Nr. {0}: die beste Punktzahl aller.",
+  "Welcome to the app": "Willkommen in der App",
+  "Played in your browser before? Sign in first, so your streak, Souls and runs stay on your account.": "Schon im Browser gespielt? Melde dich zuerst an, damit deine Serie, deine Seelen und deine Läufe auf deinem Konto bleiben.",
+  "Sign in with email": "Mit E-Mail anmelden",
+  "The email you already play with": "Die E-Mail, mit der du schon spielst",
+  "I'm new here": "Ich bin neu hier",
+  "Start with a one-minute tutorial": "Beginne mit einem einminütigen Tutorial",
 };
 export default T;
