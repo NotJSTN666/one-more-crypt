@@ -3,6 +3,241 @@
 Written 2026-12-11 by the video manager. Nothing here has been rendered, committed or posted. The
 main session builds the videos and changes the status column.
 
+## Update video: Dec 12
+
+Planned 2026-12-12 for today's update, "Levels, replays and a deadlier deep" (`src/news.ts`, entry
+2026-12-12). One Short, 14.6 seconds. Nothing is rendered yet. Status: `idea`.
+
+**Working title:** They walk through walls now
+
+**What it shows:** Phasing elites, foes getting tougher past floor 60, Miasma, replays and levels. It
+leaves out the Lantern cap, the Rage rework, thralls, the Heat 5 feat and the fixes, so every beat
+has one thing to show. A caption, a post or the next update video can cover those.
+
+### The hook (first second)
+
+Frame 0 opens on a purple-ringed Phasing elite already halfway into a wall tile, stepping toward the
+hero on the other side. The compositor zooms in to 1.25x on the wall. The small kicker
+**PHASING ELITES, PAST FLOOR 60** sits over the big line **They walk through walls now**. Anyone
+who has played a grid game knows a wall is supposed to stop a foe, so seeing one walk through it in
+the first frame is the surprise. Players also lose a trick they use (holding a doorway), so it has
+tension for them as well.
+
+### Frame rules for every beat
+
+- 1080x1920 at 30 fps. Everything is centred on x 540. On-screen text stays between x 120 and 960, out
+  of the right-hand button column.
+- **ONEMORECRYPT.COM is drawn on every frame at (540, 1440)** by the compositor's `tag()` (copied
+  from `out/shorts-2026-12-11/promo.html`: 44px Silkscreen, gold #F2C14E, dark stroke). It gets
+  bigger on the end card but stays at y 1440.
+- Labels go at y 330 (kicker at y 250). That keeps them below TikTok's top bar and well above the
+  caption area that starts around y 1530. Nothing sits below y 1500 apart from game footage.
+- The game footage is centred on y 880 (same as promo.html's `place()`), between the labels and the
+  tag.
+
+### Beat sheet (14.6 s)
+
+| # | Time | On screen (picture) | On-screen text | Sound |
+|---|---|---|---|---|
+| 1 | 0.0–1.8 | Floor 64. A Phasing ghoul steps into a wall tile (frame 0) and out the other side (0.7 s). The hero bumps it (1.3 s), and the hit lands in purple sparks. Zoom 1.25x, easing to 1.1x. | Kicker: PHASING ELITES, PAST FLOOR 60. Big: They walk through walls now | The game's step and hit effects. Music comes in hot. |
+| 2 | 1.8–3.4 | Three 0.53 s cuts, one each on floors 61, 70 and 80. The hero bumps a foe in each, and the numbers come off it. The floor number stamps in the middle with a 1.15x zoom punch on each cut. | FLOOR 61 / FLOOR 70 / FLOOR 80 (stamp). Label: Tougher every floor past 60 | A hit effect on each cut |
+| 3 | 3.4–5.0 | Floor 66, five or more foes on the board, with 4 Miasma. One bump, and green numbers and green-purple puffs come up on every other foe at once. | New rare relic: Miasma. Sub-line: Each hit splashes every other foe | Hit, then the splash effects |
+| 4 | 5.0–6.6 | The Endless leaderboard (stand-in, made-up names) with level badges in their frames by the names and a title under one name. The ▶ on row 1 is tapped at 0.8 s, with a 1.2x zoom punch on the button. | Tap ▶ to watch a top run | UI tap |
+| 5 | 6.6–8.2 | The replay player. The 4x button is tapped and the run speeds up. At 1.0 s the floor slider jumps ahead and the label reads "Floor N of M". | 0.5x to 4x, with a floor slider | Steps playing fast |
+| 6 | 8.2–9.8 | Still in the replay, a relic offer comes up with the run's pick lit, and the player is paused on it. Push in 1.15x on the lit card. | See what they picked | Relic pick effect |
+| 7 | 9.8–11.6 | The results screen. The level bar fills in gold and "Level up! 59 → 60" pops (the badge turns gold at 60). | Levels 1 to 99, from your Souls | Level-up chime (the pick or feat effect) |
+| 8 | 11.6–13.0 | The Crypt Hall's Levels tab, scrolling down the road: badges, cloak and aura rows, ✅ and 🔒. | A cloak or aura every 5 levels. Sub-line: Just for looks | Soft UI ticks |
+| 9 | 13.0–14.6 | End card over a dark, blurred still of beat 1's elite in the wall. Title "One More Crypt", the day's headline and the Daily line. The address is drawn larger, still at y 1440. | Levels, replays and a deadlier deep / The Daily joins in tomorrow, #61 / Free in your browser | Music fades out (trailer-sound.mjs fades from `marks.end`) |
+
+A new beat every 1.4 to 1.8 seconds, with a cut or a punch every 0.5 to 0.8 seconds inside beats 1, 2,
+4 and 5.
+
+**Loop (optional):** fade the last 6 frames of the end card back into beat 1's frame 0, so the
+replay starts on the elite in the wall.
+
+### Footage: how to capture each beat
+
+**New tools (Effort M, about 300 lines in all, mostly copied):**
+
+1. **`scripts/tiktok/update-1212.mjs`**, the take. Copy the skeleton of
+   `scripts/tiktok/update-trailer.mjs`: its stand-in server route on `test.supabase.co`, the
+   localStorage seeding, `stage()`, the frame clock `tick()`, `press()`, `sure()`,
+   `hookSfx()`/`keepSfx()` and `marks.json` (`total`, `fps`, `sfx`, `end`). Leave out its
+   `#tt-cap`/`#tt-kick` captions (the compositor draws the words). Leave out `installTag` too, as
+   with `NOTAG=1` in record.mjs: the compositor draws the address. Tall only (360x640 page at 3x).
+   Record the beats **in edit order, each for exactly its length**, so frame N of the take is frame N
+   of the edit and the sound effects stay in sync. Also write `marks.beats` (the start of each beat),
+   `marks.floors` (the stamps for beat 2) and `marks.focus` (the y of the board or button to zoom on,
+   per beat).
+   Run it against the stand-in dev server:
+   `VITE_SUPABASE_URL=https://test.supabase.co VITE_SUPABASE_ANON_KEY=test npx vite --port 5199`, then
+   `node scripts/tiktok/update-1212.mjs out/shorts-2026-12-12/update/take`.
+2. **`out/shorts-2026-12-12/update/edit.html`**, the compositor. Copy
+   `out/shorts-2026-12-11/promo.html`'s `tag()`, `label()`, `text()` and `place()`, and read
+   `take/frames/*.jpg` 1:1 (no speed ramps, so the sound stays in sync). Draw the zoom punches from
+   `marks.focus`, the floor stamps, the labels and the end card. Write the frames with the same
+   `window.frame(i)` and `toDataURL` loop that `scripts/recap/make-recap.mjs` uses, into
+   `update/final/frames/%05d.jpg`, and copy `marks.json` into `update/final/`.
+3. **Sound:** `node scripts/tiktok/trailer-sound.mjs out/shorts-2026-12-12/update/final out/shorts-2026-12-12/update/walls-short.mp4`
+   gives the title music and every in-game effect, fading out from `marks.end` (set it to 13.0).
+   Then lay the voice-over on top and duck the music under it:
+   `ffmpeg -i walls-short.mp4 -i vo.wav -filter_complex "[0:a]volume=0.5[m];[m][1:a]amix=inputs=2:normalize=0[a]" -map 0:v -map "[a]" -c:v copy walls-voiced.mp4`.
+
+**Setup before any beat (in update-1212.mjs):** seed localStorage the way update-trailer.mjs does
+(tutorial done, news read, every achievement earned, all heroes). Set `wardenfall:meta.earned` to
+**27,373**, one Soul under level 60 (level 60 starts at 27,374 lifetime Souls, from
+`LEVEL_TABLE` in `src/progression.ts`). Seed it **after** the replay log is made (see beat 4),
+because that run adds Souls too.
+
+**Beat 1, Phasing (record 54 frames).** Start a new Endless run (`#delve` → `#endless` →
+`.hero-card.selected`). A new run plays under the late rules, so Phasing exists. Then, off camera:
+`g = window.cryptfall.game; g.enterFloor(64); window.cryptfall.act(0, 0)`. Give the hero
+`maxHp = hp = 3000` and add record.mjs's `keepAlive()` so one blow can't end the take. Clear the
+foes (`g.enemies = []`). Find a straight line hero → wall → open tile: scan the 7x7 board for `P`,
+`P+d` with `g.isWall()` true, and `P+2d` free. Move the hero to `P`. Spawn
+`e = g.makeEnemy('ghoul', P+2d)` and set `e.elite = 'phasing'` (a walker, so `enemyAct` sends it
+through walls; the renderer rings it in `#b48aff`). Then start recording. At frame 0 press Space (a
+wait turn), so it steps into the wall. At frame 21 press Space again, so it steps out, next to the
+hero. At frame 39 press the arrow toward it, so the hero strikes. Set `marks.focus` to the wall
+tile's screen y.
+
+**Beat 2, floors 61, 70 and 80 (3 x 16 frames).** In the same run, for each floor:
+`g.enterFloor(f); window.cryptfall.act(0, 0)`, then record.mjs's `botDir()` steps every 6 frames
+so a bump lands inside each cut. Push `{ t, floor }` into `marks.floors` at each cut.
+
+**Beat 3, Miasma (48 frames).** `g.enterFloor(66)`, then
+`g.relics = { ...g.relics, miasma: 4, whetstone: 6 }` (Whetstone is +1 attack a copy, so the splash
+numbers are big enough to read). If the floor has fewer than five foes, top it up with
+`g.makeEnemy` on free tiles, as update-trailer.mjs's deaths beat does. Walk next to a foe off camera,
+then record one bump at frame 6 and let the green numbers rise (the `miasma` hit kind and its
+particles are in `src/render.ts`).
+
+**Beat 4, the board and ▶ (48 frames).** First, off camera and before seeding `earned`, make an
+honest run to watch. Start an Endless run and drive it with `window.cryptfall.act(dx, dy)` (the bot
+from record.mjs) and `window.cryptfall.pickRelic(0)` on each offer, with **no keepAlive, no
+`enterFloor` and no relic edits**, until it dies. A replay is rebuilt from the seed and the inputs,
+so any change to the game mid-run would break it. Save `{ seed: g.seed, log: g.header() + g.log }`
+and its floor, kills and turns. Then `stage()` again and serve from the stand-in route:
+- `/rpc/endless_board`: 8 rows with **made-up names** (reuse update-trailer.mjs's list:
+  Nightgrave, Hollowmoth, PyreQueen, Rimewalker, Ashfern, Mossbell, Tallowtom, Sablecat). Row 1
+  carries the bot run's real floor, kills and turns, and the rows below get lower floors. For
+  badges in every frame color, set `earned` to 31,000 (level 61, gold), 12,500 (52, silver), 6,200
+  (45, silver), 4,600 (42, silver), 2,100 (34, bronze), 900 (26, bronze), 450 (20, bronze) and
+  120 (10, bone). Give one row `title: 'level:60'` so a title shows under a name (today's fix).
+- `/rpc/replay_run`: the saved `{ seed, log }`.
+- `/rest/v1/profiles?…style`: name inks, as update-trailer.mjs does.
+
+Open `#leaderboard`, then `[data-tab="endless"]`, and wait for `.watch-btn`. Start recording, and
+`click('.watch-btn[data-watch="0"]')` at frame 24.
+
+**Beat 5, replay speed and slider (48 frames).** The player (`showReplay` in `src/replay.ts`) opens
+on the bot run. Click `[data-speed="4"]` at frame 4. At frame 30, set `#rp-scrub`'s value a few
+floors on and dispatch `change` (that calls `jump()`). The label `#rp-scrub-n` then reads
+"Floor N of M". Leave enough of the run after the jump for beat 6's offer.
+
+**Beat 6, the relic pick (48 frames).** Let it play at 4x until `#rp-offer` is no longer hidden,
+then click `#rp-play` to pause. While paused the offer stays up with `.selected` lit. Hold on it,
+and set `marks.focus` to the lit card's y. If no offer comes up within the beat, jump the slider to
+the floor before a cleared floor's offer and start the beat there.
+
+**Beat 7, level up (54 frames).** `stage()` once more, with `earned` = 27,373 seeded. Start an
+Endless run and bot-play it off camera for a few floors with keepAlive, then set
+`window.__mortal = true` and let it die, as record.mjs's `death` jump does. Wait for
+`#overlay[data-screen="death"]` and its `.level-bar`. Scroll the overlay so `.level-bar` sits at
+the page's middle. **Start recording 3 frames after the bar mounts.** Its CSS fill runs 0.35–1.45 s
+and "Level up!" pops at 1.2–1.8 s (`lv-fill` and `lv-pop` in `src/style.css`), all inside the beat.
+Check the bar reads 59 → 60. A run that pays more than 2,854 Souls would jump to 61, so keep the run
+short.
+
+**Beat 8, Levels road (42 frames).** From the results screen, `click('#hall')`, then
+`click('.hall-tabs [data-tab="levels"]')`, both off camera. Scroll `#overlay` so `.level-road` is at
+the top, then record while easing `overlay.scrollTop` down the road to the level 60 row (✅) and
+the next one, level 65 (🔒, Gravewise cloak).
+
+**Beat 9, end card (48 frames).** Drawn by the compositor over the last frame of beat 1, darkened and
+blurred. The take only has to hold 48 frames of anything. trailer-sound.mjs fades the music from
+`marks.end` = 13.0.
+
+### On-screen text (humanizer pass done)
+
+| Beat | Text |
+|---|---|
+| 1 | PHASING ELITES, PAST FLOOR 60 (kicker) / They walk through walls now |
+| 2 | FLOOR 61, FLOOR 70, FLOOR 80 (stamps) / Tougher every floor past 60 |
+| 3 | New rare relic: Miasma / Each hit splashes every other foe |
+| 4 | Tap ▶ to watch a top run |
+| 5 | 0.5x to 4x, with a floor slider |
+| 6 | See what they picked |
+| 7 | Levels 1 to 99, from your Souls |
+| 8 | A cloak or aura every 5 levels / Just for looks |
+| 9 | One More Crypt / Levels, replays and a deadlier deep / The Daily joins in tomorrow, #61 / Free in your browser |
+
+Beat 9's Daily line is only true on Dec 12. If it goes out later, use "The Daily has them too, from #61".
+
+### Voice-over (14.6 s)
+
+Read each line as its picture comes up. The time is when the line starts and how long you have.
+Plain and a little dry. The sound effects fill the gaps.
+
+| Starts | Time | On screen | Say |
+|---|---|---|---|
+| 0:00.0 | 1.8 s | Elite walks through the wall | "They walk through walls now." |
+| 0:01.8 | 1.6 s | Floors 61, 70, 80 | "Tougher every floor past sixty." |
+| 0:03.4 | 1.6 s | Miasma splash | "New relic: Miasma." |
+| 0:05.0 | 1.6 s | Board, ▶ tapped | "Watch the top runs." |
+| 0:06.6 | 1.6 s | Replay at 4x, slider | "Up to four times speed." |
+| 0:08.2 | 1.6 s | Relic offer, pick lit | "See every relic they took." |
+| 0:09.8 | 1.8 s | Level up, 59 → 60 | "Your Souls earn levels now." |
+| 0:11.6 | 1.4 s | Levels road | "Ninety-nine of them." |
+| 0:13.0 | 1.6 s | End card | "The Daily joins in tomorrow." |
+
+39 words in 14.6 seconds. No line goes over about 3 words a second.
+
+Say Miasma as "my-AZ-muh".
+
+Whole script in one go:
+
+> They walk through walls now.
+> Tougher every floor past sixty.
+> New relic: Miasma.
+> Watch the top runs.
+> Up to four times speed.
+> See every relic they took.
+> Your Souls earn levels now.
+> Ninety-nine of them.
+> The Daily joins in tomorrow.
+
+### Post (humanizer pass done)
+
+YouTube Shorts title (80 characters):
+
+```
+Past floor 60, elites can walk through walls now #roguelike #indiegame #pixelart
+```
+
+TikTok caption:
+
+```
+Past floor 60 in Endless, some elites walk straight through walls, and every floor's foes are tougher than the last. Also new today: tap ▶ on a leaderboard to watch a top run move by move, and every Soul you've ever earned now counts toward your level, up to 99 (the rewards are just for looks). The Daily switches to the new deep rules tomorrow with #61. Free in your browser at onemorecrypt.com
+```
+
+Hashtags:
+
+```
+#roguelike #indiegame #pixelart #browsergame #gamedev
+```
+
+### Checks before posting
+
+- Facts: every claim is in the 2026-12-12 news entry. Endless past 60, Phasing and Miasma are live
+  now; the Daily gets them from #61, tomorrow. Level rewards are said to be "just for looks", and
+  nothing suggests they give power.
+- The board in beat 4 is a mock-up with made-up names, and the run being watched is a real game
+  played by the bot. No real player appears. If the owner would rather show a real top run, use
+  yesterday's real board with names exactly as they're shown in public, and keep its real floor.
+- No Ko-fi or other outside links in the video. It's fine for TikTok and Shorts; don't post it to
+  Game Jolt or Hacker News.
+
 ## Summary
 
 - **Where the game is (2026-12-11):** Midwinter runs until January 6, with the Twelve Gifts and
@@ -743,6 +978,7 @@ Before any of them: put the address on every frame (the first rule problem above
 | 13. Beat my ghost | Community and daily | M | 14 | idea |
 | 14. Pick one | Formats and memes | S–M | 5 | idea |
 | 15. 5 things the crypt never tells you | Formats and memes | M | 15 | idea |
+| Update video: Dec 12, They walk through walls now | Features and updates | M | today | idea |
 
 ## New tools these ideas need
 
