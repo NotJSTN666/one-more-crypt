@@ -546,23 +546,103 @@ function deviceId(): string {
   }
 }
 
+/** Someone with the game open, as the shared presence channel has them (only players who let others see they're online carry an id and a name). */
+export interface LivePlayer {
+  id: string;
+  name: string;
+  doing: string;
+}
+
+/** Who this player is to the others online (null: not listed, so they can't be invited). */
+let liveTag: () => { id: string; name: string } | null = () => null;
+let liveChannel: { presenceState(): Record<string, unknown[]>; send(m: unknown): unknown } | null = null;
+let liveListeners: ((msg: Record<string, unknown>) => void)[] = [];
+let livePlayersChanged: (() => void)[] = [];
+let liveRetrack: () => void = () => undefined;
+
+/** Tell the others again who this player is, now (after a setting changes, say). */
+export function refreshLiveTag() {
+  liveRetrack();
+}
+
+/** Say who this player is to the others online: their race id and name. Read again every half minute. */
+export function setLiveTag(fn: () => { id: string; name: string } | null) {
+  liveTag = fn;
+}
+
+/** The players online right now who can be invited (not counting anyone who hides that they're online). */
+export function livePlayers(): LivePlayer[] {
+  if (!liveChannel) return [];
+  const out = new Map<string, LivePlayer>();
+  for (const metas of Object.values(liveChannel.presenceState())) {
+    for (const m of metas as Record<string, unknown>[]) {
+      if (typeof m?.id !== 'string' || typeof m.name !== 'string' || !m.id || !m.name) continue;
+      out.set(m.id, { id: m.id.slice(0, 80), name: m.name.slice(0, 24), doing: typeof m.doing === 'string' ? m.doing.slice(0, 24) : '' });
+    }
+  }
+  return [...out.values()];
+}
+
+/** Hear the race calls passed around everyone online (someone waiting to race, an invite). Returns how to stop. */
+export function onLiveCall(fn: (msg: Record<string, unknown>) => void): () => void {
+  liveListeners.push(fn);
+  return () => (liveListeners = liveListeners.filter((f) => f !== fn));
+}
+
+/** Be told when the list of who's online changes. */
+export function onLivePlayers(fn: () => void): () => void {
+  livePlayersChanged.push(fn);
+  return () => (livePlayersChanged = livePlayersChanged.filter((f) => f !== fn));
+}
+
+/** Pass a race call to everyone online (each one decides whether it's for them). */
+export function sendLiveCall(msg: Record<string, unknown>) {
+  void liveChannel?.send({ type: 'broadcast', event: 'call', payload: msg });
+}
+
 /**
  * Join the shared presence channel and report how many players have the game open
- * and visible. Uses Supabase Realtime Presence, so it needs no tables.
+ * and visible. Uses Supabase Realtime Presence, so it needs no tables. The same channel carries
+ * race calls: who is waiting to race, and invites from one player to another.
  */
 export async function watchPlayerCount(onCount: (n: number) => void): Promise<void> {
   const sb = await client();
   const channel = sb.channel('wardenfall:online', { config: { presence: { key: deviceId() } } });
-  const update = () => onCount(Object.keys(channel.presenceState()).length);
+  const update = () => {
+    onCount(Object.keys(channel.presenceState()).length);
+    for (const f of livePlayersChanged) f();
+  };
   channel.on('presence', { event: 'sync' }, update);
-  channel.subscribe((status) => {
-    if (status === 'SUBSCRIBED' && !document.hidden) void channel.track({ since: Date.now() });
+  channel.on('broadcast', { event: 'call' }, ({ payload }) => {
+    if (payload && typeof payload === 'object') for (const f of liveListeners) f(payload as Record<string, unknown>);
   });
+  // What the others see: when this player arrived and, if they let others see they're online,
+  // who they are and what they're doing (so they can be invited to a race).
+  let said = '';
+  const me = () => {
+    const tag = showOnline() ? liveTag() : null;
+    return tag ? { since: Date.now(), id: tag.id, name: tag.name, doing: presenceNow().doing } : { since: Date.now() };
+  };
+  const track = () => {
+    const m = me();
+    said = JSON.stringify({ ...m, since: 0 });
+    void channel.track(m);
+  };
+  channel.subscribe((status) => {
+    if (status === 'SUBSCRIBED' && !document.hidden) track();
+  });
+  liveChannel = channel;
+  liveRetrack = () => {
+    if (!document.hidden) track();
+  };
   // Only count people actually looking at the game.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void channel.untrack();
-    else void channel.track({ since: Date.now() });
+    else track();
   });
+  window.setInterval(() => {
+    if (!document.hidden && JSON.stringify({ ...me(), since: 0 }) !== said) track();
+  }, 30_000);
 }
 
 // ---------- anonymous activity, for the stats dashboard ----------
@@ -744,6 +824,22 @@ export async function raceLink(code: string, id: string, onMsg: (from: string, m
   };
 }
 
+/**
+ * Someone is alone in the open race: ask the server to buzz the phones of players who turned on
+ * race alerts. The server decides (a signed-in account, and not too often, for anyone or for this
+ * player); true when it sent the call out.
+ */
+export async function callForRacers(): Promise<boolean> {
+  if (!ONLINE) return false;
+  try {
+    const sb = await client();
+    const { data, error } = await sb.rpc('call_race');
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
 export interface RaceGhost { name: string; seed: number; log: string; floor: number; kills: number; turns: number; seconds: number }
 
 /** Recent Endless runs by real players, with their input logs, to race against when nobody is waiting (the race picks one near the player's level). */
@@ -918,6 +1014,7 @@ export function setShowOnline(on: boolean) {
   }
   lastPing = 0;
   void pingActivity();
+  refreshLiveTag();
 }
 
 /** Which of these player names have the game open right now (checked in within two minutes). */
@@ -960,13 +1057,15 @@ export interface PushSignup {
   evening: boolean;
   rivals: boolean;
   mentions: boolean;
+  races: boolean;
 }
 
 export async function savePush(s: PushSignup): Promise<void> {
   const sb = await client();
   const args = { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth, p_tz: s.tz, p_morning: s.morning, p_evening: s.evening };
-  let { error } = await sb.rpc('save_push', { ...args, p_rivals: s.rivals, p_mentions: s.mentions });
-  // A server without chat mentions, or rival alerts, yet: save the rest.
+  let { error } = await sb.rpc('save_push', { ...args, p_rivals: s.rivals, p_mentions: s.mentions, p_races: s.races });
+  // A server without race calls, chat mentions, or rival alerts, yet: save the rest.
+  if (error?.code === 'PGRST202') ({ error } = await sb.rpc('save_push', { ...args, p_rivals: s.rivals, p_mentions: s.mentions }));
   if (error?.code === 'PGRST202') ({ error } = await sb.rpc('save_push', { ...args, p_rivals: s.rivals }));
   if (error?.code === 'PGRST202') ({ error } = await sb.rpc('save_push', args));
   if (error) throw friendly(error, 'Could not turn on reminders.');

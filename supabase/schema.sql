@@ -1356,3 +1356,53 @@ revoke all on function public.daily_board_rows() from public;
 grant execute on function public.daily_board_rows() to anon, authenticated;
 create or replace view public.leaderboard_daily with (security_invoker = on) as select r.daily_no, r.user_id, p.name, r.floor, r.kills, r.turns, r.relics, r.killed_by, rank() over (partition by r.daily_no order by r.floor desc, r.kills desc, r.turns asc) as rank, left(p.meta->>'title', 40) as title, case when jsonb_typeof(p.meta->'earned') = 'number' then least(greatest((p.meta->>'earned')::numeric, 0), 1000000000)::bigint else 0 end as earned, r.hero, left(coalesce(p.meta->'outfits'->r.hero->>'look', p.meta->>'look'), 24) as outfit_look, left(p.meta->'outfits'->r.hero->>'head', 24) as outfit_head, r.seconds, left(p.meta->'outfits'->r.hero->>'aura', 24) as outfit_aura from public.daily_board_rows() r join public.profiles p on p.id = r.user_id;
 grant select on public.leaderboard_daily to anon, authenticated;
+
+-- Race alerts (Dec 12, 2026). A named player alone in the open Crypt Race can buzz the phones of
+-- players who turned race alerts on (off unless they tick it). call_race() decides: one call every
+-- 15 minutes for everyone, one every 30 for each player, and only once the function is set up.
+-- The race-push Edge Function sends it: not to anyone with the game open (they get the in-game
+-- pop-up), 9 AM to 10 PM their time, at most one race alert every 2 hours each. Its address is kept
+-- in push_config.race_url: update public.push_config set race_url = 'https://<project>.supabase.co/functions/v1/race-push' where id = 1;
+alter table public.push_subs add column if not exists races boolean not null default false;
+alter table public.push_subs add column if not exists race_at timestamptz;
+alter table public.push_config add column if not exists race_url text;
+create table if not exists public.race_calls (id bigserial primary key, user_id uuid not null references public.profiles(id) on delete cascade, name text not null, created_at timestamptz not null default now(), pushed_at timestamptz);
+create index if not exists race_calls_at on public.race_calls (created_at);
+alter table public.race_calls enable row level security;
+revoke all on public.race_calls from anon, authenticated;
+create or replace function public.call_race() returns boolean language plpgsql security definer set search_path = public as $$
+declare v_name text; v_url text; v_id bigint;
+begin
+  if auth.uid() is null then return false; end if;
+  select name into v_name from profiles where id = auth.uid();
+  if coalesce(v_name, '') = '' or v_name ~ '^Guest[0-9]{5}$' then return false; end if;
+  select race_url into v_url from push_config where id = 1;
+  if coalesce(v_url, '') not like 'https://%' then return false; end if;
+  -- one caller at a time, so two players alone at once can't both get through
+  perform pg_advisory_xact_lock(hashtext('call_race'));
+  if exists (select 1 from race_calls where created_at > now() - interval '15 minutes') then return false; end if;
+  if exists (select 1 from race_calls where user_id = auth.uid() and created_at > now() - interval '30 minutes') then return false; end if;
+  insert into race_calls (user_id, name) values (auth.uid(), v_name) returning id into v_id;
+  perform net.http_post(url := v_url, body := jsonb_build_object('id', v_id), headers := '{"Content-Type": "application/json"}'::jsonb);
+  return true;
+end $$;
+revoke all on function public.call_race() from public;
+grant execute on function public.call_race() to authenticated;
+-- save_push gains p_races (replaced rather than overloaded, as before; off unless sent).
+drop function if exists public.save_push(text, text, text, text, boolean, boolean, boolean, boolean);
+create or replace function public.save_push(p_endpoint text, p_p256dh text, p_auth text, p_tz text, p_morning boolean, p_evening boolean, p_rivals boolean default true, p_mentions boolean default true, p_races boolean default false)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in.'; end if;
+  if p_endpoint !~ '^https://' then raise exception 'Not a push address.'; end if;
+  insert into public.push_subs (endpoint, user_id, p256dh, auth, tz, morning, evening, rivals, mentions, races)
+  values (p_endpoint, auth.uid(), p_p256dh, p_auth, coalesce(nullif(left(p_tz, 64), ''), 'America/Chicago'), p_morning, p_evening, coalesce(p_rivals, true), coalesce(p_mentions, true), coalesce(p_races, false))
+  on conflict (endpoint) do update set
+    user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+    tz = excluded.tz, morning = excluded.morning, evening = excluded.evening, rivals = excluded.rivals, mentions = excluded.mentions, races = excluded.races;
+  delete from public.push_subs where endpoint in (
+    select endpoint from public.push_subs where user_id = auth.uid() order by created_at desc offset 10
+  );
+end $$;
+revoke all on function public.save_push(text, text, text, text, boolean, boolean, boolean, boolean, boolean) from public;
+grant execute on function public.save_push(text, text, text, text, boolean, boolean, boolean, boolean, boolean) to authenticated;

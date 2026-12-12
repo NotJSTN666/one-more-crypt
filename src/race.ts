@@ -12,13 +12,19 @@
 // There is also a private room (a code and a link, for a friend), and a ghost race: a real
 // player's recorded Endless run played back beside you, for when nobody is about.
 //
+// Getting people there: whoever waits in the open race says so to everyone online, and they get
+// a small pop-up ("Rowley wants to race · Join"), wherever they are in the game. A waiting player
+// can also go and play while they wait (the lobby keeps their place and calls them when someone
+// comes), invite anyone online by name, and, if they're signed in and alone, buzz the phones of
+// players who turned race alerts on (the server keeps that rare).
+//
 // A race run is its own thing: never saved, never on a leaderboard, no feats. It pays a few
 // Souls at the end. Nothing here needs a table: it's all one live channel per room.
 
 import { HERO_BY_ID } from './content';
 import { Game } from './game';
 import { codeSeed, ghostOrder } from './ghost-match';
-import { ONLINE, ghostBySeed, ghostsOf, raceGhosts, raceLink, type RaceGhost, type RaceLink } from './online';
+import { ONLINE, callForRacers, ghostBySeed, ghostsOf, livePlayers as onlinePlayers, onLiveCall as onlineCall, onLivePlayers as onlinePlayersChange, raceGhosts, raceLink, refreshLiveTag, sendLiveCall as onlineSend, setLiveTag, type LivePlayer, type RaceGhost, type RaceLink } from './online';
 import { Renderer } from './render';
 import { copyText, siteUrl } from './share';
 import { esc, hideOverlay, on, overlay, showOverlay, toast } from './ui';
@@ -29,6 +35,10 @@ const COUNTDOWN_MS = 4000;
 /** The open lobby: how many race together. A full lobby starts at once; otherwise when everyone there is ready. */
 const MAX_RACERS = 4;
 const LOBBY = 'LOBBY';
+/** Off playing while waiting in the open race: given up after this long with nobody coming. */
+const AWAY_MS = 15 * 60 * 1000;
+/** Alone in the open race this long: players with race alerts on are buzzed (if the server agrees). */
+const CALL_AFTER_MS = 12_000;
 /** Souls for finishing a race: against players, and against a ghost. */
 const PAY = { live: { win: 150, other: 50 }, ghost: { win: 75, other: 25 } };
 
@@ -53,6 +63,10 @@ export interface RaceHost {
   rival(): string;
   /** This player's deepest Endless floor (0 if none), to pick a ghost near their level. */
   bestEndless(): number;
+  /** In a run right now: 'saved' if it can be continued after a race, 'lost' if leaving ends it; null between runs. */
+  busy(): 'saved' | 'lost' | null;
+  /** A short sound for a race call. */
+  ping(): void;
 }
 
 interface Result { floor: number; kills: number; dead: boolean }
@@ -90,9 +104,18 @@ interface Race {
   timer: number;
   /** The open lobby: who is waiting (by id), and when the race is called. */
   since: number;
-  waiting: Map<string, { name: string; since: number; seen: number; ready: boolean }>;
+  waiting: Map<string, { name: string; since: number; seen: number; ready: boolean; away: boolean }>;
   /** Whether I've readied up. */
   ready: boolean;
+  /** The open lobby: off playing while I wait (the lobby keeps my place and calls me when someone comes). */
+  away: boolean;
+  /** The open lobby: whether I've asked the server to buzz players with race alerts on (and whether it did). */
+  called: boolean;
+  calledOut: boolean;
+  /** Who I've invited from here, and when (and whether they said not now). */
+  invited: Map<string, { at: number; no: boolean }>;
+  /** Things to stop when this race, room or lobby is left. */
+  cleanup: (() => void)[];
 }
 
 let host: RaceHost | null = null;
@@ -114,8 +137,50 @@ function blank(code: string, kind: Race['kind'], role: Race['role']): Race {
   return {
     code, kind, role, link: null, seed: 0, head: '', rivals: [], phase: 'lobby', startAt: 0, mine: null,
     lastSent: 0, lastSentLen: -1, timer: 0, since: Date.now(), waiting: new Map(), ready: false,
+    away: false, called: false, calledOut: false, invited: new Map(), cleanup: [],
   };
 }
+
+// ---------- who's online, and race calls between them: the shared online channel, or (testing on
+// one machine, with omc:race-local set) this browser's own tabs ----------
+
+const raceLocal = () => {
+  try {
+    return localStorage.getItem('omc:race-local') === '1';
+  } catch {
+    return false;
+  }
+};
+
+interface LocalLive { ch: BroadcastChannel; peers: Map<string, LivePlayer & { at: number }>; calls: ((m: Record<string, unknown>) => void)[]; change: (() => void)[] }
+let localLive: LocalLive | null = null;
+
+function openLocalLive(tag: () => { id: string; name: string } | null) {
+  const l: LocalLive = { ch: new BroadcastChannel('omc-live'), peers: new Map(), calls: [], change: [] };
+  localLive = l;
+  l.ch.onmessage = (e) => {
+    const m = e.data as Record<string, unknown>;
+    if (m?.t === '_here' && typeof m.id === 'string') {
+      const fresh = !l.peers.has(m.id);
+      l.peers.set(m.id, { id: m.id, name: String(m.name), doing: String(m.doing ?? ''), at: Date.now() });
+      if (fresh) l.change.forEach((f) => f());
+    } else if (m) l.calls.forEach((f) => f(m));
+  };
+  window.setInterval(() => {
+    const me = raceCallsOn() ? tag() : null;
+    if (me) l.ch.postMessage({ t: '_here', ...me, doing: 'title' });
+    for (const [id, p] of l.peers) if (Date.now() - p.at > 4000) l.peers.delete(id);
+  }, 1000);
+}
+
+const livePlayers = (): LivePlayer[] => (localLive ? [...localLive.peers.values()].map(({ id, name, doing }) => ({ id, name, doing })) : onlinePlayers());
+const onLivePlayers = (f: () => void): (() => void) => {
+  const l = localLive;
+  if (!l) return onlinePlayersChange(f);
+  l.change.push(f);
+  return () => (l.change = l.change.filter((g) => g !== f));
+};
+const sendLiveCall = (m: Record<string, unknown>) => (localLive ? localLive.ch.postMessage(m) : onlineSend(m));
 
 // ---------- the room link: the live channel, or (with no server, as on a dev machine) this browser's own ----------
 
@@ -155,6 +220,8 @@ async function openLink(code: string, id: string, onMsg: (from: string, msg: Rec
 /** The race menu: join the open race, race a ghost, or make a private room. */
 export function showRaceMenu() {
   if (!host) return;
+  // Waiting in the open race while playing: the race button brings the lobby back.
+  if (raceWaiting()) return comeBack();
   leaveRace();
   showOverlay('race', `
     <button class="btn back-top" id="back">← Back</button>
@@ -220,47 +287,72 @@ async function joinLobby() {
   }
   if (race !== r) return r.link.leave();
   // A heartbeat says who is here (and, from whoever runs the lobby, when the race is called).
+  let beats = 0;
   const beat = () => {
     if (race !== r || r.phase !== 'lobby') return;
     const now = Date.now();
     for (const [id, w] of r.waiting) if (now - w.seen > 3500) r.waiting.delete(id);
     const order = lobbyOrder(r, me.id);
-    const lead = order[0].id === me.id;
+    // Only those actually in the lobby race: anyone off playing while they wait is called first.
+    const present = order.filter((p) => !p.away);
+    const lead = present[0]?.id === me.id;
     // Whoever runs the lobby calls the race: at once when it's full, or when the two or more
     // who are here have all readied up.
-    if (lead && (order.length >= MAX_RACERS || (order.length >= 2 && order.every((p) => p.ready)))) return callRace(order.slice(0, MAX_RACERS));
-    r.link?.send({ t: 'here', name: me.name, since: r.since, ready: r.ready });
+    if (lead && (present.length >= MAX_RACERS || (present.length >= 2 && present.every((p) => p.ready)))) return callRace(present.slice(0, MAX_RACERS));
+    // Nobody came after a while: off playing, it ends by itself.
+    if (r.away && now - r.since > AWAY_MS) {
+      leaveRace();
+      toast('Stopped looking for a race. Nobody came by in 15 minutes.');
+      return;
+    }
+    r.link?.send({ t: 'here', name: me.name, since: r.since, ready: r.ready, away: r.away });
+    // Everyone online hears that someone is waiting, every few seconds.
+    if (beats++ % 5 === 0) sendLiveCall({ t: 'lobby', id: me.id, name: me.name, since: r.since });
+    // Alone for a while: players with race alerts on get a buzz (the server keeps it rare).
+    if (!r.called && order.length < 2 && now - r.since > CALL_AFTER_MS) {
+      r.called = true;
+      void callForRacers().then((ok) => {
+        r.calledOut = ok;
+      });
+    }
     drawLobby();
+    drawPill();
     r.timer = window.setTimeout(beat, 1000);
   };
   beat();
 }
 
 /** Everyone in the lobby, longest-waiting first (that one runs it). */
-function lobbyOrder(r: Race, myId: string): { id: string; name: string; since: number; ready: boolean }[] {
-  const all = [{ id: myId, name: host!.me().name, since: r.since, ready: r.ready }, ...[...r.waiting].map(([id, w]) => ({ id, name: w.name, since: w.since, ready: w.ready }))];
+function lobbyOrder(r: Race, myId: string): { id: string; name: string; since: number; ready: boolean; away: boolean }[] {
+  const all = [{ id: myId, name: host!.me().name, since: r.since, ready: r.ready, away: r.away }, ...[...r.waiting].map(([id, w]) => ({ id, name: w.name, since: w.since, ready: w.ready, away: w.away }))];
   return all.sort((a, b) => a.since - b.since || (a.id < b.id ? -1 : 1));
 }
 
 function drawLobby() {
   const r = race;
-  if (!r || !host || r.role !== 'lobby' || r.phase !== 'lobby') return;
+  if (!r || !host || r.role !== 'lobby' || r.phase !== 'lobby' || r.away) return;
   const me = host.me();
   const order = lobbyOrder(r, me.id);
   const waited = Math.floor((Date.now() - r.since) / 1000);
   const racers = order.slice(0, MAX_RACERS);
-  const notReady = racers.filter((p) => !p.ready).length;
+  const here = racers.filter((p) => !p.away);
+  const notReady = here.filter((p) => !p.ready).length;
+  const alone = order.length < 2;
   // (redrawn every second: keep the page where the player has scrolled it, and don't steal a tap mid-press)
   const top = overlay.scrollTop;
   showOverlay('race', `
     <h2>⚔️ The open race</h2>
-    <p class="race-wait"><i></i>${order.length < 2 ? 'Waiting for another racer…' : notReady ? `${racers.length} here · waiting on ${notReady} to ready up` : 'Everyone is ready!'}</p>
-    <ul class="race-list">${racers.map((p) => `<li class="${p.id === me.id ? 'me' : ''} ${p.ready ? 'ready' : ''}"><span>${esc(p.id === me.id ? `${p.name} (you)` : p.name)}</span><em>${p.ready ? '✓ Ready' : 'Not ready'}</em></li>`).join('')}${order.length > MAX_RACERS ? `<li class="more">+${order.length - MAX_RACERS} waiting for the next one</li>` : ''}</ul>
+    <p class="race-wait"><i></i>${here.length < 2 ? (alone ? 'Waiting for another racer…' : 'Waiting for the others to come back…') : notReady ? `${here.length} here · waiting on ${notReady} to ready up` : 'Everyone is ready!'}</p>
+    <ul class="race-list">${racers.map((p) => `<li class="${p.id === me.id ? 'me' : ''} ${p.ready ? 'ready' : ''}"><span>${esc(p.id === me.id ? `${p.name} (you)` : p.name)}</span><em>${p.away ? 'Playing · called when needed' : p.ready ? '✓ Ready' : 'Not ready'}</em></li>`).join('')}${order.length > MAX_RACERS ? `<li class="more">+${order.length - MAX_RACERS} waiting for the next one</li>` : ''}</ul>
     <button class="btn ${r.ready ? '' : 'primary'}" id="race-ready">${r.ready ? '↩ Not ready<small>Wait for more racers to join</small>' : '✅ Ready up<small>The race starts when everyone here is ready</small>'}</button>
-    <p class="fine">${order.length < 2 ? (waited >= 20 ? 'Quiet down here right now. A ghost is always ready to race.' : 'Anyone who taps Join a race lands here with you. Ready up now, or hold off to let more join.') : `Want more racers? Hold off readying up. With ${MAX_RACERS} here it starts straight away.`}</p>
-    ${order.length < 2 ? '<button class="btn" id="race-ghost">👻 Race a ghost instead</button>' : ''}
+    ${here.length < 2 ? '<button class="btn" id="race-away">🎮 Play while you wait<small>Your place is kept. We\'ll call you the moment someone joins.</small></button>' : ''}
+    <p class="fine">${alone ? (r.calledOut ? 'Players with race alerts on have been told you\'re waiting.' : waited >= 20 ? 'Quiet down here right now. Invite someone below, play while you wait, or race a ghost.' : 'Everyone online has been told you\'re here. Ready up now, or hold off to let more join.') : `Want more racers? Hold off readying up. With ${MAX_RACERS} here it starts straight away.`}</p>
+    ${inviteListHtml(r)}
+    ${alone ? '<button class="btn" id="race-ghost">👻 Race a ghost instead</button>' : ''}
     <button class="btn" id="back">Leave</button>`);
   overlay.scrollTop = top;
+  wireInvites(r);
+  on('#race-away', () => goAway(r));
   on('#race-ready', () => {
     r.ready = !r.ready;
     // (said at once, not on the next heartbeat)
@@ -287,6 +379,9 @@ function enterMatch(code: string, seed: number, head: string, players: { id: str
   if (!old || !host) return;
   const me = host.me();
   window.clearTimeout(old.timer);
+  for (const f of old.cleanup.splice(0)) f();
+  dropPill();
+  if (old.role === 'lobby') sendLiveCall({ t: 'lobby', id: me.id, off: true });
   const lobby = old.link;
   const r = (race = blank(code, 'live', 'guest'));
   r.seed = seed;
@@ -335,6 +430,321 @@ export function watchLobby(onCount: (n: number) => void): () => void {
   };
 }
 
+// ---------- getting people there: race calls, playing while you wait, invites ----------
+
+const CALLS_KEY = 'omc:race-calls';
+
+/** Whether this player wants race calls: the pop-up when someone is waiting, and invites. On unless turned off. */
+export function raceCallsOn(): boolean {
+  try {
+    return localStorage.getItem(CALLS_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function setRaceCalls(on: boolean) {
+  try {
+    localStorage.setItem(CALLS_KEY, on ? '1' : '0');
+  } catch {
+    /* this visit only */
+  }
+  if (!on) hideCall();
+  // (no longer on the list of who can be invited, or back on it)
+  refreshLiveTag();
+}
+
+/** Waiting in the open race while off playing something else (the title leaves the lobby alone then). */
+export const raceWaiting = () => Boolean(race && race.role === 'lobby' && race.phase === 'lobby' && race.away);
+
+/** Who is standing in the open race right now, as everyone online has been told (by id). */
+const waiters = new Map<string, { name: string; seen: number }>();
+/** When each waiter was last called out to this player, so nobody is called about twice in a row. */
+const calledAbout = new Map<string, number>();
+/** Invites heard, by who sent them, so one player can't keep popping them up. */
+const invitesFrom = new Map<string, number>();
+let lastCallAt = 0;
+
+/** Start listening for race calls (main calls this once, when the game is online). */
+export function startRaceCalls() {
+  if (!host || !ONLINE) return;
+  // Who this player is to the others online, so they can be invited (not when calls are off).
+  const tag = () => (raceCallsOn() && host ? host.me() : null);
+  if (raceLocal()) {
+    openLocalLive(tag);
+    localLive!.calls.push(heardCall);
+    return;
+  }
+  setLiveTag(tag);
+  onlineCall(heardCall);
+}
+
+const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+
+function heardCall(msg: Record<string, unknown>) {
+  if (!host) return;
+  const me = host.me();
+  const now = Date.now();
+  for (const [id, w] of waiters) if (now - w.seen > 12000) waiters.delete(id);
+  switch (msg.t) {
+    // ---- someone is waiting in the open race ----
+    case 'lobby': {
+      const id = str(msg.id, 80);
+      if (!id || id === me.id) return;
+      if (msg.off) {
+        waiters.delete(id);
+        if (callFor === id) hideCall();
+        return;
+      }
+      const name = str(msg.name, 24) || 'A racer';
+      const fresh = !waiters.has(id);
+      waiters.set(id, { name, seen: now });
+      // A pop-up for the first word of them (not again for a while), when I'm free to go and
+      // haven't just had one. Not while I'm in a race, room or lobby of my own.
+      if (!fresh || race || !raceCallsOn() || document.hidden) return;
+      if (now - lastCallAt < 60_000 || now - (calledAbout.get(id) ?? 0) < 10 * 60_000) return;
+      calledAbout.set(id, now);
+      host.ping();
+      showCall({
+        head: `⚔️ <b class="pname">${esc(name)}</b> wants to race`,
+        sub: 'The open Crypt Race: same crypt, same hero, five minutes.',
+        yes: '⚔️ Join',
+        onYes: () => void joinLobby(),
+        about: id,
+        ms: 15000,
+      });
+      return;
+    }
+    // ---- an invite, for me ----
+    case 'invite': {
+      if (str(msg.to, 80) !== me.id || !raceCallsOn()) return;
+      const from = str(msg.from, 80);
+      const name = str(msg.name, 24) || 'A racer';
+      const room = str(msg.room, 9).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!from || from === me.id || room.length < 4) return;
+      // (one sender at most every 45 seconds, and nobody gets more than one pop-up every 15)
+      if (now - (invitesFrom.get(from) ?? 0) < 45_000 || now - lastCallAt < 15_000) return;
+      invitesFrom.set(from, now);
+      const no = () => sendLiveCall({ t: 'no', to: from, from: me.id, name: me.name });
+      // Racing already: they're told, and I'm not bothered.
+      if (raceOn()) return no();
+      if (room === LOBBY && race?.role === 'lobby' && !race.away) return;
+      host.ping();
+      showCall({
+        head: `⚔️ <b class="pname">${esc(name)}</b> invited you to race`,
+        sub: room === LOBBY ? 'They\'re waiting in the open race now.' : 'A private room: just the two of you.',
+        yes: '⚔️ Join',
+        onYes: () => (room === LOBBY ? (raceWaiting() ? comeBack() : void joinLobby()) : void joinRoom(room)),
+        no: 'Not now',
+        onNo: no,
+        ms: 30000,
+      });
+      return;
+    }
+    // ---- an invite I sent, turned down ----
+    case 'no': {
+      if (str(msg.to, 80) !== me.id) return;
+      const r = race;
+      const from = str(msg.from, 80);
+      const sent = r?.invited.get(from);
+      if (!r || !sent || r.phase !== 'lobby') return;
+      sent.no = true;
+      toast(`${str(msg.name, 24) || 'They'} can't race right now.`);
+      const box = document.getElementById('race-invites');
+      if (box) {
+        box.innerHTML = inviteListHtml(r);
+        wireInvites(r);
+      }
+      return;
+    }
+  }
+}
+
+// ---- the pop-up: small, at the top, gone by itself after a while ----
+
+let callEl: HTMLElement | null = null;
+let callTimer = 0;
+/** The waiter the pop-up is about (it goes when they stop waiting). */
+let callFor = '';
+
+function hideCall() {
+  window.clearTimeout(callTimer);
+  callFor = '';
+  const el = callEl;
+  callEl = null;
+  if (!el) return;
+  el.classList.remove('open');
+  window.setTimeout(() => el.remove(), 250);
+}
+
+interface Call {
+  head: string;
+  sub: string;
+  yes: string;
+  onYes: () => void;
+  no?: string;
+  onNo?: () => void;
+  about?: string;
+  ms: number;
+}
+
+function showCall(c: Call) {
+  if (!host) return;
+  callEl?.remove();
+  window.clearTimeout(callTimer);
+  lastCallAt = Date.now();
+  callFor = c.about ?? '';
+  const el = document.createElement('div');
+  el.className = 'race-call';
+  el.setAttribute('role', 'alert');
+  const draw = (head: string, sub: string, yes: string, no: string) => {
+    el.innerHTML = `<div class="race-call-text"><span class="race-call-head">${head}</span><span class="race-call-sub">${sub}</span></div>
+      <div class="race-call-btns"><button class="btn primary race-call-yes">${yes}</button><button class="btn race-call-no">${no}</button></div>`;
+  };
+  const ask = () => {
+    draw(c.head, c.sub, c.yes, c.no ?? '✕');
+    el.querySelector('.race-call-yes')!.addEventListener('click', yes);
+    el.querySelector('.race-call-no')!.addEventListener('click', () => {
+      hideCall();
+      c.onNo?.();
+    });
+  };
+  // In a run that leaving would end (a story chapter, say): ask first. A Daily or Endless run
+  // is saved, and waits on the title for after the race.
+  const yes = () => {
+    const busy = host!.busy();
+    if (busy === 'lost' && !el.classList.contains('sure')) {
+      el.classList.add('sure');
+      window.clearTimeout(callTimer);
+      draw('Leave this run to race?', 'It won\'t be saved: this one starts over.', '⚔️ Leave and race', 'Stay');
+      el.querySelector('.race-call-yes')!.addEventListener('click', yes);
+      el.querySelector('.race-call-no')!.addEventListener('click', hideCall);
+      return;
+    }
+    hideCall();
+    if (busy === 'saved') toast('Your run is saved. Continue it after the race.');
+    c.onYes();
+  };
+  ask();
+  document.body.appendChild(el);
+  callEl = el;
+  requestAnimationFrame(() => el.classList.add('open'));
+  callTimer = window.setTimeout(hideCall, c.ms);
+}
+
+// ---- playing while you wait ----
+
+/** Leave the lobby screen but keep my place: the game goes on, and a pill says a race is being looked for. */
+function goAway(r: Race) {
+  if (race !== r || !host) return;
+  r.away = true;
+  r.ready = false;
+  r.link?.send({ t: 'here', name: host.me().name, since: r.since, ready: false, away: true });
+  host.backToMenu();
+  drawPill();
+  toast('Looking for a race. We\'ll call you.');
+}
+
+/** Back from playing to the lobby, still waiting. */
+function comeBack() {
+  const r = race;
+  if (!r || !host || !raceWaiting()) return;
+  hideCall();
+  r.away = false;
+  dropPill();
+  r.link?.send({ t: 'here', name: host.me().name, since: r.since, ready: r.ready, away: false });
+  drawLobby();
+}
+
+/** The pill while off playing: how long I've waited, a way back to the lobby, and a way to stop. */
+function drawPill() {
+  const r = race;
+  if (!r || !raceWaiting()) return dropPill();
+  let pill = document.getElementById('race-pill');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.id = 'race-pill';
+    pill.innerHTML = '<button class="race-pill-open" aria-label="Back to the open race">⚔️ Looking for a race <b></b></button><button class="race-pill-x" aria-label="Stop looking for a race">✕</button>';
+    pill.querySelector('.race-pill-open')!.addEventListener('click', () => {
+      const busy = host?.busy();
+      // (back to the lobby from a run: it's waiting under the lobby, and kept if it can be)
+      if (busy === 'saved') toast('Your run is saved. Continue it after.');
+      comeBack();
+    });
+    pill.querySelector('.race-pill-x')!.addEventListener('click', () => {
+      leaveRace();
+      toast('Stopped looking for a race.');
+    });
+    document.body.appendChild(pill);
+  }
+  // In a run it sits in the page under the board, clear of the arrows; elsewhere it floats at the bottom.
+  const tip = document.getElementById('tip');
+  const inRun = !document.body.classList.contains('menu') && Boolean(tip?.offsetParent);
+  if (inRun && pill.nextElementSibling !== tip) tip!.before(pill);
+  else if (!inRun && pill.parentElement !== document.body) document.body.appendChild(pill);
+  pill.classList.toggle('in-run', inRun);
+  const s = Math.floor((Date.now() - r.since) / 1000);
+  pill.querySelector('b')!.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function dropPill() {
+  document.getElementById('race-pill')?.remove();
+}
+
+// ---- inviting someone online ----
+
+const DOING: Record<string, string> = {
+  title: 'on the title', daily: 'in the Daily', endless: 'in Endless', story: 'in the story', horde: 'in the Horde',
+  nightshift: 'on the Night Shift', raid: 'at the Bell', race: 'in the race menu', death: 'between runs', chat: 'in the chat',
+};
+
+/** The players online who could be invited to this lobby or room (not me, not anyone already in it). */
+function invitable(r: Race) {
+  if (!host) return [];
+  const me = host.me().id;
+  return livePlayers()
+    .filter((p) => p.id !== me && !r.waiting.has(p.id) && !r.rivals.some((v) => v.id === p.id))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 8);
+}
+
+function inviteListHtml(r: Race): string {
+  if (!ONLINE || !host) return '';
+  const list = invitable(r);
+  const now = Date.now();
+  return `<h3 class="shop-head race-invite-head">📨 Invite someone online</h3>${
+    list.length
+      ? `<ul class="race-invite">${list.map((p) => {
+          const sent = r.invited.get(p.id);
+          const state = sent?.no ? 'Not now' : sent && now - sent.at < 60_000 ? 'Invited ✓' : 'Invite';
+          return `<li><span><b class="pname">${esc(p.name)}</b><small>${esc(DOING[p.doing] ?? 'in the crypt')}</small></span><button class="btn" data-invite="${esc(p.id)}" data-name="${esc(p.name)}" ${state === 'Invite' ? '' : 'disabled'}>${state}</button></li>`;
+        }).join('')}</ul>`
+      : '<p class="fine">Nobody else who can be invited is online right now. Everyone online still hears that you\'re waiting.</p>'
+  }`;
+}
+
+function wireInvites(r: Race) {
+  for (const b of overlay.querySelectorAll<HTMLButtonElement>('[data-invite]')) {
+    b.addEventListener('click', () => {
+      if (race !== r || !host) return;
+      const id = b.dataset.invite ?? '';
+      const me = host.me();
+      sendLiveCall({ t: 'invite', to: id, from: me.id, name: me.name, room: r.role === 'lobby' ? LOBBY : r.code });
+      r.invited.set(id, { at: Date.now(), no: false });
+      b.disabled = true;
+      b.textContent = 'Invited ✓';
+      toast(`Invited ${b.dataset.name ?? 'them'}.`);
+    });
+  }
+}
+
+/** A race alert tapped (onemorecrypt.com/?race=open, or the open game told so): into the open race. */
+export function joinOpenRace() {
+  if (raceOn()) return;
+  if (raceWaiting()) return comeBack();
+  void joinLobby();
+}
+
 // ---------- a private room, for a friend ----------
 
 async function openRoom() {
@@ -351,7 +761,16 @@ async function openRoom() {
     <button class="btn primary" id="race-share">📤 Share the link</button>
     <button class="btn" id="race-copy">📋 Copy link</button>
     <p class="race-wait" id="race-wait"><i></i>Opening the room…</p>
+    <div id="race-invites">${inviteListHtml(r)}</div>
     <button class="btn" id="back">Close the room</button>`);
+  wireInvites(r);
+  // (the list of who's online keeps itself current while the room waits)
+  r.cleanup.push(onLivePlayers(() => {
+    const box = document.getElementById('race-invites');
+    if (race !== r || r.phase !== 'lobby' || !box) return;
+    box.innerHTML = inviteListHtml(r);
+    wireInvites(r);
+  }));
   on('#back', showRaceMenu);
   on('#race-copy', async () => toast((await copyText(url)) ? 'Link copied!' : 'Copy failed'));
   on('#race-share', async () => {
@@ -498,16 +917,32 @@ function onMessage(from: string, msg: Record<string, unknown>) {
   const rival = r.rivals.find((v) => v.id === from);
   switch (msg.t) {
     // ---- the open lobby ----
-    case 'here':
+    case 'here': {
       if (r.role !== 'lobby' || r.phase !== 'lobby') return;
-      r.waiting.set(from, { name: String(msg.name ?? '').slice(0, 24) || 'A racer', since: Number(msg.since) || Date.now(), seen: Date.now(), ready: Boolean(msg.ready) });
+      const was = r.waiting.get(from);
+      const name = String(msg.name ?? '').slice(0, 24) || 'A racer';
+      const away = Boolean(msg.away);
+      r.waiting.set(from, { name, since: Number(msg.since) || Date.now(), seen: Date.now(), ready: Boolean(msg.ready), away });
+      // Off playing while I wait, and someone has come (or come back): call me.
+      if (r.away && (!was || (was.away && !away))) {
+        host.ping();
+        showCall({
+          head: `⚔️ <b class="pname">${esc(name)}</b> ${away ? 'is waiting for a race too' : 'is here to race'}`,
+          sub: 'Your place in the open race is kept. Go now?',
+          yes: '⚔️ Go',
+          onYes: () => comeBack(),
+          ms: 25000,
+        });
+      }
       break;
+    }
     case 'match': {
       if (r.role !== 'lobby' || r.phase !== 'lobby') return;
       const players = (Array.isArray(msg.players) ? msg.players : []) as { id: string; name: string }[];
-      // Dealt in: off to the race. Not dealt in (it was full): those racers are gone from here.
-      if (players.some((p) => p?.id === me.id)) enterMatch(String(msg.code), Number(msg.seed), String(msg.head ?? ''), players.slice(0, MAX_RACERS), Math.max(1500, Math.min(COUNTDOWN_MS, Number(msg.goIn) || COUNTDOWN_MS)));
-      else for (const p of players) r.waiting.delete(p.id);
+      // Dealt in: off to the race (but not out of a run of my own, while I was off playing).
+      // Not dealt in (it was full): those racers are gone from here.
+      if (players.some((p) => p?.id === me.id) && !(r.away && host.busy())) enterMatch(String(msg.code), Number(msg.seed), String(msg.head ?? ''), players.slice(0, MAX_RACERS), Math.max(1500, Math.min(COUNTDOWN_MS, Number(msg.goIn) || COUNTDOWN_MS)));
+      else for (const p of players) r.waiting.delete(p?.id);
       break;
     }
     // ---- a private room ----
@@ -807,8 +1242,12 @@ function finish() {
 export function leaveRace() {
   const r = race;
   race = null;
+  dropPill();
   if (!r) return;
   window.clearTimeout(r.timer);
+  for (const f of r.cleanup.splice(0)) f();
+  // (everyone online stops being told I'm waiting)
+  if (r.role === 'lobby' && r.phase === 'lobby' && host) sendLiveCall({ t: 'lobby', id: host.me().id, off: true });
   r.link?.leave();
   document.getElementById('race-rivals')?.remove();
 }

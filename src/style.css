@@ -6671,6 +6671,32 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .race-list li.ready { border-color: #2f6b3a; }
 .race-list li.me.ready { border-color: var(--heal); }
 #race-waiting.hot { color: var(--heal); }
+/* race calls (race.ts): someone waiting or an invite, a pop-up at the top wherever the player is */
+.race-call { position: fixed; z-index: 960; top: max(10px, env(safe-area-inset-top)); left: 50%; width: min(440px, calc(100vw - 24px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; transform: translate(-50%, -16px); opacity: 0; transition: transform 0.25s ease, opacity 0.25s ease; background: #170f20; border: 2px solid var(--gold); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.75); }
+.race-call.open { transform: translate(-50%, 0); opacity: 1; }
+.race-call-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.race-call-head { font-size: 0.9rem; color: var(--gold); overflow-wrap: anywhere; }
+.race-call-head b { color: #9fe8ff; font-weight: normal; }
+.race-call-sub { font-family: var(--read); font-size: 13px; line-height: 1.3; color: var(--text); }
+.race-call-btns { display: flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+.race-call-btns .btn { width: auto; min-width: 0; margin: 0; padding: 8px 12px; font-size: 0.8rem; }
+@media (prefers-reduced-motion: reduce) { .race-call { transition: none; } }
+/* looking for a race while playing: a pill at the bottom, out of the way of the board */
+#race-pill { position: fixed; z-index: 940; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: stretch; background: #170f20; border: 1px solid var(--gold); border-radius: 999px; box-shadow: 0 3px 14px rgba(0, 0, 0, 0.7); white-space: nowrap; }
+#race-pill button { font: inherit; font-family: var(--pixel); font-size: 11px; color: var(--gold); background: none; border: 0; cursor: pointer; padding: 8px 12px; }
+#race-pill .race-pill-open b { font-weight: normal; color: var(--text); margin-left: 4px; }
+#race-pill .race-pill-x { padding: 8px 12px 8px 6px; color: var(--muted); }
+#race-pill .race-pill-open::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--heal); vertical-align: 1px; animation: live-dot 1.1s ease-in-out infinite; }
+#race-pill.in-run { position: static; transform: none; width: max-content; max-width: calc(100% - 24px); margin: 4px auto 6px; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { #race-pill .race-pill-open::before { animation: none; } }
+/* inviting someone online, in the lobby and a private room */
+.race-invite-head { margin-top: 14px; }
+.race-invite { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.race-invite li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 12px; background: var(--panel); border: 1px solid var(--line); text-align: left; }
+.race-invite li span { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--read); font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.race-invite li b { font-weight: normal; }
+.race-invite li small { font-size: 12px; color: var(--muted); }
+.race-invite li .btn { width: auto; min-width: 0; margin: 0; padding: 7px 12px; font-size: 0.8rem; flex: 0 0 auto; }
 
 /* Crypt Race prizes: the ladder in the race menu, and what a race just won. */
 .race-prizes { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; text-align: left; }

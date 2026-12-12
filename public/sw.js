@@ -1,7 +1,7 @@
 // Lets the game install as an app and open offline. Always tries the network first so
 // players get new versions straight away; the cache is only a fallback.
 const CACHE = 'omc-v3';
-const VERSION = 4; // shown on test notifications, to check which version a phone runs
+const VERSION = 5; // shown on test notifications, to check which version a phone runs
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -57,6 +57,8 @@ self.addEventListener('notificationclick', (e) => {
       if (!open) return self.clients.openWindow(url);
       // (a mention: the open game goes to its chat)
       if (e.notification.data?.url?.includes('chat=')) open.postMessage({ open: 'chat' });
+      // (a race alert: the open game goes to the open race)
+      if (e.notification.data?.url?.includes('race=open')) open.postMessage({ open: 'race' });
       return open.focus();
     }),
   );

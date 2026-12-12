@@ -37,6 +37,7 @@ export const NEWS: NewsDay[] = [
       "🔥 Reach floor 100 on Heat 5 for the Thin Blood, Thick Skull feat, 1,500 Souls and the Slag Helm.",
       "🎵 One More Crypt is on TikTok: short clips of runs and what's new. Tap TikTok at the bottom of the title screen.",
       "🫗 The Soul Forge can now melt a relic, once a forge. Your max HP goes back to what it would be without that relic, then you take one of up to three relics of the same rarity, or nothing. A glass-cannon run no longer has to carry an Iron Heart it never wanted. Stiefl suggested this on Discord. It's in Endless and the story now, and the Daily from #61.",
+      "⚔️ Live races are easier to get into. When someone waits in the open Crypt Race, everyone online gets a small pop-up to join, even mid-run (a Daily or Endless run stays saved for after). In the lobby you can invite anyone online by name, or tap Play while you wait: your place is kept and you're called the moment someone joins. Turn the pop-ups off in Settings. With reminders on, tick Races in your profile to get a phone alert when someone is waiting.",
       "📅 The Daily joins in from tomorrow's crypt, #61: relics that grow with every copy stack without limit, past floor 60 Hunt foes grow tougher every floor and hit harder, and the thrall, Rage, Lantern and Miasma changes apply. Expect scores a little different from before. Today's Daily keeps the old rules.",
     ],
     fixes: [

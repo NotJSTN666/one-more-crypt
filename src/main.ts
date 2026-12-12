@@ -61,7 +61,7 @@ import { $, calmChosen, calmMotion, esc, formStatus, hideOverlay, on, onSubmit, 
 import { PLAY_URL, inAndroidApp, playOffer, showTesterAsk, testerAskDue, testerOffer } from './testers';
 import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
 import { chatChipHtml, startChat } from './chat';
-import { joinRoom, leaveRace, raceFrame, raceFromLink, raceOn, raceRunEnded, setRaceHost, showRaceMenu, watchLobby } from './race';
+import { joinOpenRace, joinRoom, leaveRace, raceCallsOn, raceFrame, raceFromLink, raceOn, raceRunEnded, raceWaiting, setRaceCalls, setRaceHost, showRaceMenu, startRaceCalls, watchLobby } from './race';
 import { inviteAskDue, noteDailyForInvite, showInviteAsk } from './invite-ask';
 import { LANGS, lang, setLang, startTranslating } from './i18n';
 
@@ -1379,7 +1379,8 @@ ${touchScreen() ? `
     ${row('set-calm', '🌀', 'Calm motion', calmChosen(), 'Skip the Soul Forge\'s fusion and soften movement')}
     ${row('set-dmg', '🔢', 'Damage numbers', dmgNumbers(), 'Show the damage over each hit in the Night Shift')}
     ${ONLINE ? `<h3 class="shop-head">Online</h3>
-    ${row('set-online', '🟢', 'Show when I\'m online', showOnline(), 'A green dot by your name on the leaderboards while you play')}` : ''}
+    ${row('set-online', '🟢', 'Show when I\'m online', showOnline(), 'A green dot by your name on the leaderboards while you play')}
+    ${PORTAL ? '' : row('set-race-calls', '⚔️', 'Race calls', raceCallsOn(), 'A pop-up when someone is waiting for a live race, or invites you to one')}` : ''}
     <button class="btn" id="set-help">❔ How to play</button>
     <a class="btn" href="${PRIVACY_URL}" target="_blank" rel="noopener">🔒 Privacy Policy</a>
     <button class="btn primary" id="back">Back</button>`);
@@ -1434,6 +1435,10 @@ ${touchScreen() ? `
   });
   on('#set-online', () => {
     setShowOnline(!showOnline());
+    again();
+  });
+  on('#set-race-calls', () => {
+    setRaceCalls(!raceCallsOn());
     again();
   });
   // A theme goes on at once, and the list stays open, so the next can be tried straight after.
@@ -2356,8 +2361,9 @@ function showDelve() {
 
 function showTitle() {
   delete document.body.dataset.dying;
-  // (a race room left open is closed by going back to the title)
-  if (!raceOn()) leaveRace();
+  // (a race room left open is closed by going back to the title, but not the open race a
+  // player is waiting in while they play)
+  if (!raceOn() && !raceWaiting()) leaveRace();
   portalPlaying(false);
   // A newer version came out while the app sat open: load it now, between runs.
   if (updateReady && reloadForUpdate()) return;
@@ -2484,7 +2490,11 @@ function showTitle() {
   on('#race', showRaceMenu);
   // How many are standing in the open lobby right now, on the race button (while the title is up).
   const waitingEl = overlay.querySelector<HTMLElement>('#race-waiting');
-  if (waitingEl) {
+  // (waiting in it already: the lobby's own line is what's heard, and a second one would cut it)
+  if (waitingEl && raceWaiting()) {
+    waitingEl.textContent = 'You\'re in the open race · tap to see who\'s there';
+    waitingEl.classList.add('hot');
+  } else if (waitingEl) {
     stopLobbyWatch();
     stopLobbyWatch = watchLobby((n) => {
       if (!waitingEl.isConnected) return stopLobbyWatch();
@@ -6617,10 +6627,25 @@ setRaceHost({
   backToMenu: () => showTitle(),
   bestEndless: () => save.bestEndless,
   rival: () => meta.rival ?? '',
+  busy: () => {
+    if (screen === 'nightshift' && nightPresence()) return 'lost';
+    if (!game || raceOn() || document.body.classList.contains('menu') || game.phase === 'dead') return null;
+    // A Daily, Endless or Horde run is saved as it's played, and waits on the title.
+    return tutorial || deathTest() || game.mode === 'story' ? 'lost' : 'saved';
+  },
+  ping: () => sfx.ping(),
 });
-// onemorecrypt.com/?race=CODE joins a friend's race room.
+// Race calls (someone waiting, an invite), wherever the player is. Not on a game portal, where
+// the race isn't offered.
+if (ONLINE && !PORTAL) startRaceCalls();
+// onemorecrypt.com/?race=CODE joins a friend's race room; ?race=open (a race alert) the open race.
 const raceCode = raceFromLink();
-if (raceCode) window.setTimeout(() => void joinRoom(raceCode), 900);
+if (raceCode === 'OPEN') window.setTimeout(joinOpenRace, 900);
+else if (raceCode) window.setTimeout(() => void joinRoom(raceCode), 900);
+// A race alert tapped while the game is already open (see sw.js).
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if ((e.data as { open?: string } | null)?.open === 'race' && ONLINE && !PORTAL) joinOpenRace();
+});
 
 const challengeCode = challengeFromLink();
 inviteFromLink();

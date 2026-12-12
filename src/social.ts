@@ -909,6 +909,7 @@ function remindersCard(): string {
       <label class="check"><input type="checkbox" id="rem-evening" ${p?.evening ? 'checked' : ''} /> 7 PM: if you haven't descended yet</label>
       <label class="check"><input type="checkbox" id="rem-rivals" ${p?.rivals ? 'checked' : ''} /> Rivals: when someone passes you on a leaderboard</label>
       <label class="check"><input type="checkbox" id="rem-mentions" ${p?.mentions ? 'checked' : ''} /> Chat: when someone @mentions you</label>
+      <label class="check"><input type="checkbox" id="rem-races" ${p?.races ? 'checked' : ''} /> Races: when someone is waiting for a live race (not before 9 AM or after 10 PM)</label>
       <p class="fine" id="rem-status" role="status">Your local time. Skipped on days you've already played.</p>
     </div>`;
 }
@@ -918,14 +919,15 @@ function wireReminders() {
   const evening = document.querySelector<HTMLInputElement>('#rem-evening');
   const rivals = document.querySelector<HTMLInputElement>('#rem-rivals');
   const mentions = document.querySelector<HTMLInputElement>('#rem-mentions');
+  const races = document.querySelector<HTMLInputElement>('#rem-races');
   const status = document.querySelector<HTMLElement>('#rem-status');
-  if (!morning || !evening || !rivals || !mentions || !status) return;
-  const boxes = [morning, evening, rivals, mentions];
+  if (!morning || !evening || !rivals || !mentions || !races || !status) return;
+  const boxes = [morning, evening, rivals, mentions, races];
   const change = async () => {
     boxes.forEach((b) => (b.disabled = true));
     status.textContent = 'Saving…';
     try {
-      await enableReminders({ morning: morning.checked, evening: evening.checked, rivals: rivals.checked, mentions: mentions.checked });
+      await enableReminders({ morning: morning.checked, evening: evening.checked, rivals: rivals.checked, mentions: mentions.checked, races: races.checked });
       status.textContent = boxes.some((b) => b.checked) ? 'Notifications on. Your local time.' : 'Notifications off.';
     } catch (e) {
       const p = reminderPrefs();
@@ -933,6 +935,7 @@ function wireReminders() {
       evening.checked = Boolean(p?.evening);
       rivals.checked = Boolean(p?.rivals);
       mentions.checked = Boolean(p?.mentions);
+      races.checked = Boolean(p?.races);
       status.textContent = (e as Error).message;
     }
     boxes.forEach((b) => (b.disabled = false));
