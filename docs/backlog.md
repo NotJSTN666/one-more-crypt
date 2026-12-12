@@ -112,6 +112,30 @@ The simulation scripts live in the session scratchpad (`dailysim/sim/daily.ts` o
 
 Check before building: that reading other players' logs is allowed by the database rules (the race already reads one run's log, so it likely is), and how big a deep Endless log is (floor 250 means thousands of moves), since it should load in one fetch on a phone.
 
+## Get rid of relics you don't want (from Stiefl, Discord #suggestions, Dec 12 2026)
+
+**Not started.** Stiefl was trying a 1 HP glass-cannon run in Endless. Chests and cracked walls kept handing over relics that raise max HP, which ruins the build. The ask: "a trader that spawns after a boss where you can replace relics", or some other way to drop relics you don't want.
+
+**What the game does today.**
+- A chest asks first (Unlock it / leave it), so a chest can be skipped. But it gives a random relic from the whole pool (`resolveEvent`, `randomRelic(rng, () => true)`), so you can't open it for anything else without the risk.
+- A cracked wall gives way to a secret vault that hands over a rare relic (else a common) with no choice (`openVault`). The only way out is not to break the wall.
+- The Black Tome gives a random relic every 3rd floor, with no choice.
+- Nothing ever takes a relic away. Max HP from relics goes in as it's gained: Iron Heart (+3 each), Soul Lantern (+1 per copy every 6 kills, up to +30 per copy), Eternal Flame, Dragonheart and Dracolich when forged.
+- **The Soul Forge already waits on the floor after every boss** (floor 6, 11, 16 and on, `config.forge`). That is exactly where Stiefl wants the trader.
+
+**Plan (recommended): a Melt option at the Soul Forge.**
+- Beside its fusions, the forge offers **Melt a relic**: pick one relic you hold and give up one copy. It's free, once per forge, and in every mode the forge is in (the Daily too: everyone gets the same chance, so it stays fair).
+- Melting undoes what that copy gave you up front: an Iron Heart takes its 3 max HP back, a Cursed Crown gives its 3 back, the Glass Skull gives back what it cut. For the Soul Lantern, melting it takes back the max HP that copy has grown so far (`lanternHp` split per copy). Current HP never goes up from a melt and never drops below 1.
+- Fused and ascended relics can't be melted (they cost a fusion to make).
+- Optional, for the "trader" feel: melting puts 1 of 3 relics of the same rarity on offer, with "Keep nothing" as a choice. That makes it a swap, like Stiefl described, and you can still just drop the relic.
+- New log letter for the melt (`m` + relic index), and a run log version bump so old runs replay as they were.
+
+**Smaller extras worth doing with it.**
+- Let a secret vault ask before it hands over its relic, the way a chest does.
+- On the relic offer and the forge, mark relics that raise max HP, so glass-cannon players can see them coming.
+
+**Checks before shipping.** Bot runs to make sure melting can't be abused (melt a Cursed Crown right after its +2 attack? No: melting takes the whole relic, attack included). Server-side run checks must replay the new letter. Add a What's new line and credit Stiefl's idea.
+
 ## Player levels (built Dec 11 2026, shipping Dec 12)
 
 **Built, waiting to ship.** Every player has a level, 1 to 99, from their lifetime Souls. It uses the old-school RPG experience curve, scaled to a tenth (`LEVEL_TABLE` in `src/progression.ts`). Each level takes about a tenth more Souls than the one before. The early levels come in a run or two; level 99 takes 1,303,443 Souls, and level 92 is halfway there. Checked against the real Souls numbers on Dec 11, nobody starts near the top:
