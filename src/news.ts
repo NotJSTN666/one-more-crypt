@@ -26,7 +26,7 @@ export const NEWS: NewsDay[] = [
     date: '2026-12-12',
     title: 'Levels, replays and a deadlier deep',
     notes: [
-      "⭐ Player levels, 1 to 99, from all the Souls you've ever earned. A bar fills on the results screen, your level shows by your name on the boards, and the new Levels tab in your Crypt Hall shows the road: Souls at every level, a cloak or aura every 5th, a title every 10th and a new badge frame every 20th. Level 99 takes over a million Souls.",
+      "⭐ Player levels, 1 to 99, from all the Souls you've ever earned. A bar fills on the results screen, your level shows by your name on the boards, and the new Levels tab in your Crypt Hall shows the road: Souls at every level, a cloak or aura at 5, 15, 25 and on up, a title every 10th and a new badge frame every 20th. Level 99 takes over a million Souls.",
       "▶️ Watch the best runs: tap ▶ on a row of yesterday's Daily, any Endless board or yesterday's Horde to watch that run move by move, at 0.5x to 4x, with pause, step and a floor slider. Each relic offer shows what was picked. Today's Daily can't be watched until it's over.",
       "♾️ Endless gets tough sooner: past floor 60 (not 100) foes grow tougher every floor, and it compounds, so no build outruns them for good. Expect your deepest runs to end a few dozen floors earlier, to foes as well as Death. New Endless runs only.",
       "👻 Past floor 60, elites can be Phasing: they walk straight through walls, so a doorway won't hold them back.",

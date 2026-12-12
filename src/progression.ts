@@ -60,7 +60,7 @@ export function rankProgress(earned: number): { next: SoulRank | null; fraction:
 // A level for every player, from lifetime Souls, on the old-school RPG curve: each level asks about
 // a tenth more than the one before, so the first levels come in a run or two and the last ones take
 // months (level 92 is halfway to 99 in Souls). Level 99 is the top. Every level pays a Souls gift,
-// every 5th a cloak or an aura and every 10th a title, all just for looks.
+// a cloak or an aura at 5, 15, 25 and on, and a title every 10th, all just for looks.
 
 /** The top level. */
 export const LEVEL_MAX = 99;
@@ -116,7 +116,7 @@ export const LEVEL_TITLES: [number, string][] = [
   [60, 'Gravewise'], [70, 'Night Owl'], [80, 'Crypt Veteran'], [90, 'The Undying'], [99, 'Crypt Master'],
 ];
 
-/** The cloaks (look) and auras on the reward road, every 5 levels. */
+/** The cloaks (look) and auras on the reward road: level 5, then every 10 levels, and 99. */
 export const LEVEL_PIECES: Record<number, { look?: string; aura?: string }> = {
   5: { look: 'lvwickweave' }, 15: { aura: 'lvtallow' }, 25: { look: 'lvlanternwool' }, 35: { aura: 'lvgravemist' },
   45: { look: 'lvdeepdelver' }, 55: { aura: 'lvdeepwisps' }, 65: { look: 'lvgravewise' }, 75: { aura: 'lvstormborn' },

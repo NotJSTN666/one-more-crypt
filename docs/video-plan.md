@@ -46,7 +46,7 @@ tension for them as well.
 | 5 | 6.6–8.2 | The replay player. The 4x button is tapped and the run speeds up. At 1.0 s the floor slider jumps ahead and the label reads "Floor N of M". | 0.5x to 4x, with a floor slider | Steps playing fast |
 | 6 | 8.2–9.8 | Still in the replay, a relic offer comes up with the run's pick lit, and the player is paused on it. Push in 1.15x on the lit card. | See what they picked | Relic pick effect |
 | 7 | 9.8–11.6 | The results screen. The level bar fills in gold and "Level up! 59 → 60" pops (the badge turns gold at 60). | Levels 1 to 99, from your Souls | Level-up chime (the pick or feat effect) |
-| 8 | 11.6–13.0 | The Crypt Hall's Levels tab, scrolling down the road: badges, cloak and aura rows, ✅ and 🔒. | A cloak or aura every 5 levels. Sub-line: Just for looks | Soft UI ticks |
+| 8 | 11.6–13.0 | The Crypt Hall's Levels tab, scrolling down the road: badges, cloak and aura rows, ✅ and 🔒. | A cloak, aura or title every 5 levels. Sub-line: Just for looks | Soft UI ticks |
 | 9 | 13.0–14.6 | End card over a dark, blurred still of beat 1's elite in the wall. Title "One More Crypt", the day's headline and the Daily line. The address is drawn larger, still at y 1440. | Levels, replays and a deadlier deep / The Daily joins in tomorrow, #61 / Free in your browser | Music fades out (trailer-sound.mjs fades from `marks.end`) |
 
 A new beat every 1.4 to 1.8 seconds, with a cut or a punch every 0.5 to 0.8 seconds inside beats 1, 2,
@@ -169,7 +169,7 @@ blurred. The take only has to hold 48 frames of anything. trailer-sound.mjs fade
 | 5 | 0.5x to 4x, with a floor slider |
 | 6 | See what they picked |
 | 7 | Levels 1 to 99, from your Souls |
-| 8 | A cloak or aura every 5 levels / Just for looks |
+| 8 | A cloak, aura or title every 5 levels / Just for looks |
 | 9 | One More Crypt / Levels, replays and a deadlier deep / The Daily joins in tomorrow, #61 / Free in your browser |
 
 Beat 9's Daily line is only true on Dec 12. If it goes out later, use "The Daily has them too, from #61".
