@@ -114,7 +114,7 @@ Check before building: that reading other players' logs is allowed by the databa
 
 ## Get rid of relics you don't want (from Stiefl, Discord #suggestions, Dec 12 2026)
 
-**Built Dec 12, held for a later update (not live).** Stiefl was trying a 1 HP glass-cannon run in Endless. Chests and cracked walls kept handing over relics that raise max HP, which ruins the build. The ask: "a trader that spawns after a boss where you can replace relics", or some other way to drop relics you don't want. The Soul Forge already waits on the floor after every boss (floor 6, 11, 16 and on), so that is where it went.
+**Shipped Dec 12, 2026** (Endless and the story at once, the Daily from #61). Stiefl was trying a 1 HP glass-cannon run in Endless. Chests and cracked walls kept handing over relics that raise max HP, which ruins the build. The ask: "a trader that spawns after a boss where you can replace relics", or some other way to drop relics you don't want. The Soul Forge already waits on the floor after every boss (floor 6, 11, 16 and on), so that is where it went.
 
 **What's built: Melt a relic at the Soul Forge.**
 - A third button at the forge, **Melt a relic**, once a forge. Pick one relic you hold (common, rare or cursed; fused and ascended ones can't be melted). A card needs a second tap before it melts, since it can't be undone.
@@ -124,7 +124,7 @@ Check before building: that reading other players' logs is allowed by the databa
 - Run log version 27 (`MELT_LOG_VERSION`, `config.melt`). A melt logs as `n` plus the relic's place in `meltOptions()` in two base-36 digits; the pick after it as a digit, or `s` for nothing. Older runs replay as before.
 - Code: `meltOptions`, `canMelt`, `melt`, `takeMelt` in `src/game.ts`; `showMeltPick` and `showMeltOffer` in `src/main.ts`. Tests: `src/melt.test.ts`. Checked by replaying a real bot run with a melt spliced in at its first forge, and in the browser at phone and desktop widths.
 
-**To ship it**
+**How it shipped** (`MELT_LIVE = true`, `MELT_DAILY = 61`; the What's new line went in the Dec 12 entry)
 1. In `src/meta.ts`, set `MELT_LIVE = true` (Endless and the story get it at once) and set `MELT_DAILY` to the first Daily number that should have it (not the one already open that day).
 2. Translations for the new forge text (the three screens are English only so far).
 3. Push, and add that day's What's new line (one entry per day, never dated ahead). Draft, already given a humanizer pass:

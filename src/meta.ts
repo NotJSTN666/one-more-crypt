@@ -680,8 +680,8 @@ export const LATE_DAILY = 61;
  * Melting relics at the Soul Forge is built but held for a coming update. To ship it, set
  * MELT_LIVE (Endless and the story get it at once) and MELT_DAILY to the first Daily it joins.
  */
-export const MELT_LIVE = false;
-export const MELT_DAILY = Number.POSITIVE_INFINITY;
+export const MELT_LIVE = true;
+export const MELT_DAILY = 61;
 
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Daily #1 ran with the launch relic set; new relics join from Daily #2.

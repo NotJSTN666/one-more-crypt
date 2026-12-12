@@ -36,6 +36,7 @@ export const NEWS: NewsDay[] = [
       "☁️ New rare relic, Miasma: each hit you land also deals 5% of its damage to every other foe on the floor, up to 20% with 4 copies.",
       "🔥 Reach floor 100 on Heat 5 for the Thin Blood, Thick Skull feat, 1,500 Souls and the Slag Helm.",
       "🎵 One More Crypt is on TikTok: short clips of runs and what's new. Tap TikTok at the bottom of the title screen.",
+      "🫗 The Soul Forge can now melt a relic, once a forge. Your max HP goes back to what it would be without that relic, then you take one of up to three relics of the same rarity, or nothing. A glass-cannon run no longer has to carry an Iron Heart it never wanted. Stiefl suggested this on Discord. It's in Endless and the story now, and the Daily from #61.",
       "📅 The Daily joins in from tomorrow's crypt, #61: relics that grow with every copy stack without limit, past floor 60 Hunt foes grow tougher every floor and hit harder, and the thrall, Rage, Lantern and Miasma changes apply. Expect scores a little different from before. Today's Daily keeps the old rules.",
     ],
     fixes: [

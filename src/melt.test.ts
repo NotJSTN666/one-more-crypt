@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game, fullPool, type RunConfig } from './game';
-import { MELT_LIVE, runConfig } from './meta';
+import { MELT_DAILY, MELT_LIVE, runConfig } from './meta';
 import { RELIC_BY_ID, type RelicId } from './relics';
 
 type Inner = {
@@ -31,6 +31,9 @@ describe('melting relics at the Soul Forge (log version 27)', () => {
     expect(back.stack).toBe(true);
     expect(Game.parseLog(new Game('endless', 7, 0, late).header(), 'endless').config.melt).toBeUndefined();
     expect(Boolean(runConfig('endless', 0).melt)).toBe(MELT_LIVE);
+    // The Daily only from its own number, so the crypt open on release day keeps its rules.
+    expect(runConfig('daily', MELT_DAILY - 1).melt).toBeUndefined();
+    expect(Boolean(runConfig('daily', MELT_DAILY).melt)).toBe(MELT_LIVE);
   });
 
   it('is not offered without the rule, in the Horde, or with nothing to melt', () => {
