@@ -1196,6 +1196,23 @@ export async function myInvites(): Promise<number | null> {
   return error ? null : Math.max(0, Math.floor(Number(data) || 0));
 }
 
+// ---------- Giveaways ----------
+
+/** What the server says about a giveaway for this player. Null if it can't say (not set up, offline). */
+export async function giveawayState(id: string): Promise<unknown> {
+  const sb = await client();
+  const { data, error } = await sb.rpc('giveaway_state', { p_giveaway: id });
+  return error ? null : data;
+}
+
+/** Enter a giveaway (signed in, named, box ticked). Returns the new state. */
+export async function enterGiveaway(id: string, ok: boolean): Promise<unknown> {
+  const sb = await client();
+  const { data, error } = await sb.rpc('enter_giveaway', { p_giveaway: id, p_ok: ok });
+  if (error) throw friendly(error, 'Could not reach the crypt. Try again in a moment.');
+  return data;
+}
+
 // ---------- Horde ----------
 
 export interface HordeRow {

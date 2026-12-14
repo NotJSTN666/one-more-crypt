@@ -28,6 +28,8 @@ what's new. Anyone can add a row by hand.
 | R-010 | Plan something for Daily #100 on Jan 21, 2027 | Update manager | Dec 13 | Jan 7, 2027 | Open | Needs to be built and tested before Jan 21. |
 | R-011 | Draft the next story act (Act III shipped Nov 27) | Update manager | Dec 13 | Jan 3, 2027 | Open | Follow the shape of `docs/act-ii-plan.md`. |
 | R-012 | Decide what happens after level 99: a prestige title, a badge for every extra million Souls, or a plain cap | Maker | Dec 13 | Feb 1, 2027 | Open | Top player is level 80 (201k of 1.3M Souls), so there's time. Raised by SecondHomeGamer on Reddit. |
+| R-017 | Draw the beanie giveaway winner: make the shop's giveaway link, run the draw SQL in `docs/giveaway.md` | Maker | Dec 14 | Dec 25 | Open | Entries close Dec 24, 11:59 PM Central. Check the friends column for invite farming first. |
+| R-018 | Beanie claim deadline: check it was claimed, redraw if not, then clear the entries | Maker + Claude | Dec 14 | Jan 9, 2027 | Open | Redraw SQL in `docs/giveaway.md`. |
 
 ## Done (last 14 days)
 

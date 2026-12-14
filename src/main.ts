@@ -10,6 +10,7 @@ import { depthAt, shareCard, showColumn, type ColumnRun } from './depth';
 import { earnedStyles, myNameStyle, styledName, styleName } from './name-style';
 import './themes.css';
 import { PORTAL, initPortal, portalHappy, portalLoaded, portalPlaying } from './portal';
+import { GIVEAWAY_ID, GIVEAWAY_RULES_URL, dailyCounts, giveawayPhase, readGiveawayState, type GiveawayState } from './giveaway';
 import { audioRunning, fusionSound, isMusicEnabled, isMuted, onAudioState, setMusicDepth, setMusicEnabled, setMusicMood, setMidwinterBells, setMusicStyle, setForgeStyle, setMuted, sfx, unlockAudio } from './audio';
 import { centralDate, dailyNumber, formatCountdown, msUntilNextDaily, weekStart } from './daily';
 import { liveNews, unreadNews, type NewsGo } from './news';
@@ -28,7 +29,7 @@ import { BRIGHTNESS, Renderer, brightLevel } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
-import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
+import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
   ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
@@ -2437,6 +2438,7 @@ function showTitle() {
     <div class="title-scene-name" id="title-scene-name" aria-hidden="true"></div>
     <p class="tagline">One crypt. One try a day. How deep can you go?</p>
     <p class="title-live" id="title-live" aria-hidden="true"><i></i><span></span></p>
+    ${giveawayCardHtml()}
     ${PORTAL || !ONLINE ? '' : '<div class="title-recap" id="title-recap" hidden></div>'}
     ${onlineCountHtml()}
     <div class="title-play">
@@ -2544,6 +2546,7 @@ function showTitle() {
   on('#leaderboard', () => showLeaderboard(showTitle));
   on('#daily', () => withTutorialOffer(() => startRun('daily')));
   if (!PORTAL && ONLINE) void showRecapButton(today);
+  wireGiveawayCard();
   on('#continue', () => resumable && resumeRun(resumable));
   on('#ossuary', () => showOssuary(showTitle));
   if (ONLINE) {
@@ -2823,6 +2826,151 @@ function showInstallHelp(back: () => void) {
 }
 
 /** Near the top of the title: yesterday's Daily as a short film, once it has been made. */
+// ---------- the beanie giveaway ----------
+// A card high on the title while it's open (then the winner's name until the claim deadline),
+// a page on how to enter, and a line on the Daily's results. Entries are counted on the server.
+
+let giveaway: GiveawayState | null = null;
+
+function giveawayOn(): boolean {
+  return ONLINE && !PORTAL && giveawayPhase() === 'open';
+}
+
+function giveawayCardHtml(): string {
+  if (!ONLINE || PORTAL) return '';
+  const phase = giveawayPhase();
+  if (phase === 'soon' || phase === 'over') return '';
+  return `<button class="giveaway-card" id="giveaway" type="button">
+      <img src="./giveaway/beanie.jpg" alt="" width="52" height="56" />
+      <span><b id="giveaway-head">${giveawayHead(phase, giveaway)}</b><small id="giveaway-sub">${giveawaySub(phase, giveaway)}</small></span>
+      <i class="giveaway-go" aria-hidden="true">▶</i>
+    </button>`;
+}
+
+function giveawayHead(phase: string, g: GiveawayState | null): string {
+  if (g?.won) return 'You won the beanie!';
+  if (phase === 'open') return 'Win the beanie';
+  return g?.winner ? 'Beanie giveaway' : 'Giveaway closed';
+}
+
+function giveawaySub(phase: string, g: GiveawayState | null): string {
+  if (g?.won) return 'Tap to claim it by January 8';
+  if (phase === 'open') return g?.entered ? `Entries: ${g.entries} · ends Dec 24` : 'Free giveaway · ends Dec 24 · tap to enter';
+  if (g?.winner) return `Won by <span class="no-tr">${esc(g.winner)}</span>`;
+  return 'The winner is drawn on December 25';
+}
+
+function wireGiveawayCard() {
+  const card = overlay.querySelector<HTMLButtonElement>('#giveaway');
+  if (!card) return;
+  card.addEventListener('click', () => showGiveaway(showTitle));
+  void refreshGiveaway().then(() => {
+    if (!card.isConnected) return;
+    const phase = giveawayPhase();
+    card.querySelector('#giveaway-head')!.innerHTML = giveawayHead(phase, giveaway);
+    card.querySelector('#giveaway-sub')!.innerHTML = giveawaySub(phase, giveaway);
+    card.classList.toggle('won', Boolean(giveaway?.won));
+  });
+}
+
+async function refreshGiveaway(): Promise<GiveawayState | null> {
+  try {
+    const g = readGiveawayState(await giveawayState(GIVEAWAY_ID));
+    if (g) giveaway = g;
+  } catch {
+    /* keep what we had */
+  }
+  return giveaway;
+}
+
+/** The line on the Daily's results: the entry it earned, or the way in. */
+function giveawayResultHtml(): string {
+  if (!giveawayOn() || !dailyCounts(dailyNumber())) return '';
+  return giveaway?.entered
+    ? `<button class="giveaway-line got" id="giveaway-result" type="button"><img src="./giveaway/beanie.jpg" alt="" width="26" height="28" /><span><b>+1 giveaway entry</b><small>See your entries for the beanie</small></span></button>`
+    : `<button class="giveaway-line" id="giveaway-result" type="button"><img src="./giveaway/beanie.jpg" alt="" width="26" height="28" /><span><b>Win the beanie</b><small>Enter the free giveaway. Today's Daily counts.</small></span></button>`;
+}
+
+function showGiveaway(back: () => void) {
+  const phase = giveawayPhase();
+  const g = giveaway;
+  const guest = !signedIn() || unclaimed();
+  const open = phase === 'open';
+  const yours = g?.entered
+    ? `<div class="giveaway-tally">
+        <small>Your entries</small>
+        <b>${g.entries}</b>
+        <span>1 for entering · ${g.dailies} from Dailies · ${g.friends} from friends</span>
+      </div>`
+    : '';
+  const enter = !open || g?.entered
+    ? ''
+    : guest
+      ? `<p class="fine">Entries go on your account, so pick a name first. No email needed.</p>
+        <button class="btn primary" id="giveaway-name">Pick a name to enter</button>`
+      : `<label class="check giveaway-ok"><input type="checkbox" id="giveaway-ok" /> <span>I'm 13 or older (under 18, with a parent's or guardian's OK), and I live in a country the shop ships to.</span></label>
+        <button class="btn primary" id="giveaway-enter" disabled>Enter the giveaway</button>`;
+  const won = g?.won
+    ? `<div class="giveaway-won">
+        <b>You won!</b>
+        <p>Claim your beanie by January 8: the link takes you to the shop, where you put in your address. It's free, shipping too.</p>
+        ${g.claim ? `<a class="btn primary" href="${esc(g.claim)}" target="_blank" rel="noopener">Claim the beanie</a>` : '<p class="fine">Your claim link is on its way. Check back here soon.</p>'}
+      </div>`
+    : '';
+  const after = !open && !g?.won
+    ? g?.winner
+      ? `<div class="giveaway-tally"><small>The winner</small><b class="no-tr">${esc(g.winner)}</b><span>Thanks to everyone who entered.</span></div>`
+      : '<p class="sub giveaway-status">Entries are closed. The winner is drawn on December 25 and shown here.</p>'
+    : '';
+  showOverlay('giveaway', `
+    <h2>Win the beanie</h2>
+    <img class="giveaway-photo" src="./giveaway/beanie.jpg" alt="A black beanie with the One More Crypt logo embroidered on the front" width="240" height="258" />
+    <p class="sub">A black embroidered One More Crypt beanie from the merch shop, sent free to one winner.</p>
+    ${open ? '<p class="sub giveaway-when">Open until December 24, 11:59 PM Central. Drawn on December 25.</p>' : ''}
+    ${won}${after}
+    ${yours}
+    ${open ? `<h3 class="giveaway-how">How to get entries</h3>
+    <ul class="giveaway-ways">
+      <li><b>1</b><span>Enter here</span></li>
+      <li><b>+1</b><span>For each Daily you finish, December 14 to 24 (one a day)</span></li>
+      <li><b>+1</b><span>For each new player you bring with your invite link, once they finish a run</span></li>
+    </ul>` : ''}
+    ${enter}
+    ${open && ONLINE ? `<button class="btn" id="giveaway-invite">${pxi('friends')} Bring a friend<small>Each new player is another entry</small></button>` : ''}
+    <p class="fine giveaway-rules">Free to enter. Buying merch doesn't add entries. One account per person. <a href="${GIVEAWAY_RULES_URL}" target="_blank" rel="noopener">Full rules and countries</a></p>
+    <button class="btn" id="back">Back</button>`);
+  const ok = overlay.querySelector<HTMLInputElement>('#giveaway-ok');
+  const go = overlay.querySelector<HTMLButtonElement>('#giveaway-enter');
+  ok?.addEventListener('change', () => {
+    if (go) go.disabled = !ok.checked;
+  });
+  on('#giveaway-enter', async () => {
+    if (!ok?.checked || !go) return;
+    go.disabled = true;
+    go.textContent = 'Entering…';
+    try {
+      const next = readGiveawayState(await enterGiveaway(GIVEAWAY_ID, true));
+      if (next) giveaway = next;
+      toast('You\'re in! Good luck.');
+      showGiveaway(back);
+    } catch (e) {
+      toast((e as Error).message || 'Could not enter. Try again in a moment.');
+      go.disabled = false;
+      go.textContent = 'Enter the giveaway';
+    }
+  });
+  on('#giveaway-name', () => showLogin(() => showGiveaway(back), 'claim'));
+  on('#giveaway-invite', () => showInvite(() => showGiveaway(back)));
+  on('#back', back);
+  // the count on the page is what we last heard; check again in case it moved
+  if (ONLINE) {
+    const before = JSON.stringify(giveaway);
+    void refreshGiveaway().then((now) => {
+      if (screen === 'giveaway' && JSON.stringify(now) !== before) showGiveaway(back);
+    });
+  }
+}
+
 async function showRecapButton(today: number) {
   const r = await loadRecap();
   const slot = overlay.querySelector<HTMLElement>('#title-recap');
@@ -3735,6 +3883,7 @@ function showDeath(r: RunResult, best: boolean) {
     ${lastReward?.level ? levelResultHtml(lastReward.level.before, lastReward.level.after) : ''}
     ${lastReward ? unlockHintHtml() : ''}
     ${earned.length ? `<p class="earned-feats">${earned.slice(0, 3).map((e) => `<span>${e}</span>`).join('')}${earned.length > 3 ? `<span>+${earned.length - 3} more</span>` : ''}</p>` : ''}
+    ${daily ? giveawayResultHtml() : ''}
     ${lastWelcome ? seven : ''}
     ${lastMidwinter ? midwinterTrackHtml() : ''}
     ${ch || remindAsk ? '' : tipMomentHtml(r, daily)}
@@ -3808,6 +3957,7 @@ function showDeath(r: RunResult, best: boolean) {
   });
   on('#copy-race-code', async () => toast((await copyText(runRaceCode(game!.seed))) ? 'Race code copied' : 'Copy failed'));
   on('#copy', async () => toast((await copyText(shareText(r, lastLabel, beat()) + (PORTAL ? '' : '\n' + siteUrl()))) ? 'Copied!' : 'Copy failed'));
+  on('#giveaway-result', () => showGiveaway(backHere));
   // After the Daily, Endless is a new choice (pick a hero); after Endless, Retry is straight back in.
   on('#again', () => (daily ? showHeroSelect(() => startRun('endless'), backHere) : quickRestart()));
   if (daily) wireHordeButton();
@@ -5462,7 +5612,8 @@ function showInvite(back: () => void) {
       ? `<div class="invite-link"><input id="invite-url" type="text" readonly value="${esc(url)}" aria-label="Your invite link" /></div>
         <button class="btn primary" id="invite-share">📤 Share your link</button>
         <button class="btn" id="invite-copy">📋 Copy link</button>
-        <p class="fine">Friends brought so far: <b>${n}</b>. A friend counts once they finish a run; it can take a moment to show up here. Only new players count.</p>`
+        <p class="fine">Friends brought so far: <b>${n}</b>. A friend counts once they finish a run; it can take a moment to show up here. Only new players count.</p>
+        ${giveawayOn() ? '<p class="fine giveaway-note">Until December 24, each new friend is also an extra entry in the beanie giveaway.</p>' : ''}`
       : `<p class="fine">Pick a name and sign in to get your own link, so friends know who sent them.</p>
         <button class="btn primary" id="invite-join">Get my link</button>`}
     <button class="btn" id="back">Back</button>`);

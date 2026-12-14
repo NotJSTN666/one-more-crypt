@@ -1406,3 +1406,85 @@ begin
 end $$;
 revoke all on function public.save_push(text, text, text, text, boolean, boolean, boolean, boolean, boolean) from public;
 grant execute on function public.save_push(text, text, text, text, boolean, boolean, boolean, boolean, boolean) to authenticated;
+
+-- ---------- Giveaways (the black beanie, December 14 to 24, 2026) ----------
+-- One entry for entering, one for each Daily finished while it's open (one a day), one for each
+-- new player brought with your invite link while it's open (they count once they finish a run).
+-- Named accounts only (no Guest12345 names). The winner is drawn by hand with the draw SQL in
+-- docs/giveaway.md; their claim link is only ever sent back to them.
+create table if not exists public.giveaways (
+  id text primary key,
+  opens timestamptz not null,
+  closes timestamptz not null,
+  first_daily int not null,
+  last_daily int not null
+);
+create table if not exists public.giveaway_entries (
+  giveaway text not null references public.giveaways (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  entered_at timestamptz not null default now(),
+  primary key (giveaway, user_id)
+);
+create table if not exists public.giveaway_winners (
+  giveaway text not null references public.giveaways (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  claim_url text,
+  drawn_at timestamptz not null default now(),
+  forfeited boolean not null default false,
+  primary key (giveaway, user_id)
+);
+alter table public.giveaways enable row level security;
+alter table public.giveaway_entries enable row level security;
+alter table public.giveaway_winners enable row level security;
+insert into public.giveaways (id, opens, closes, first_daily, last_daily)
+values ('beanie-2026', '2026-12-14 00:00 America/Chicago', '2026-12-25 00:00 America/Chicago', 62, 72)
+on conflict (id) do nothing;
+
+-- Everything the game shows about a giveaway, for whoever asks (signed in or not).
+create or replace function public.giveaway_state(p_giveaway text) returns json
+language sql stable security definer set search_path = public as $$
+  with g as (select * from giveaways where id = p_giveaway),
+  me as (select auth.uid() as uid),
+  d as (
+    select count(distinct r.daily_no)::int as n from runs r, g, me
+    where r.user_id = me.uid and r.mode = 'daily' and r.daily_no between g.first_daily and g.last_daily
+  ),
+  f as (
+    select count(*)::int as n from invites i, g, me
+    where i.inviter = me.uid and i.created_at >= g.opens and i.created_at < g.closes
+  ),
+  e as (select exists (select 1 from giveaway_entries x, me where x.giveaway = p_giveaway and x.user_id = me.uid) as yes),
+  w as (
+    select w.user_id, w.claim_url, p.name from giveaway_winners w left join profiles p on p.id = w.user_id
+    where w.giveaway = p_giveaway and not w.forfeited order by w.drawn_at desc limit 1
+  )
+  select case when not exists (select 1 from g) then null else json_build_object(
+    'entered', (select yes from e),
+    'dailies', (select n from d),
+    'friends', (select n from f),
+    'entries', case when (select yes from e) then 1 + (select n from d) + (select n from f) else 0 end,
+    'winner', (select name from w),
+    'won', coalesce((select w.user_id = me.uid from w, me), false),
+    'claim', (select w.claim_url from w, me where w.user_id = me.uid)
+  ) end
+$$;
+revoke all on function public.giveaway_state(text) from public;
+grant execute on function public.giveaway_state(text) to anon, authenticated;
+
+-- Enter: signed in under a chosen name, with the age, permission and country box ticked.
+create or replace function public.enter_giveaway(p_giveaway text, p_ok boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_name text;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select name into v_name from profiles where id = auth.uid();
+  if v_name is null or v_name ~ '^Guest[0-9]{5}$' then raise exception 'Pick a name first.'; end if;
+  if p_ok is not true then raise exception 'Tick the box first.'; end if;
+  if not exists (select 1 from giveaways where id = p_giveaway and now() >= opens and now() < closes) then
+    raise exception 'The giveaway is closed.';
+  end if;
+  insert into giveaway_entries (giveaway, user_id) values (p_giveaway, auth.uid()) on conflict do nothing;
+  return giveaway_state(p_giveaway);
+end $$;
+revoke all on function public.enter_giveaway(text, boolean) from public;
+grant execute on function public.enter_giveaway(text, boolean) to authenticated;

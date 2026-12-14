@@ -23,6 +23,15 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-14',
+    title: 'Win the beanie',
+    notes: [
+      "🧢 A giveaway: one black embroidered One More Crypt beanie from the merch shop, sent free to the winner. Tap Win the beanie near the top of the title screen to enter. Entering is 1 entry, each Daily you finish from today to December 24 is another, and so is each new player you bring with your invite link once they finish a run. It's free, buying merch adds nothing, and you need a chosen name (no email needed). You have to be 13 or older (under 18 with a parent's or guardian's OK) and live somewhere the shop ships to. The winner is drawn on December 25 and shown in the game. Full rules are linked from the giveaway screen.",
+      "📲 On a phone, a small bar at the top of the title now offers to install the game, so it opens from your home screen like an app. Tap ✕ and it stays away for two weeks.",
+    ],
+    go: ['daily'],
+  },
+  {
     date: '2026-12-12',
     title: 'Levels, replays and a deadlier deep',
     notes: [
