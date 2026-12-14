@@ -44,7 +44,7 @@ import { IMPACT, animateReveal, playFusion, tintOf } from './fusefx';
 import { howToHtml, startHowTo } from './howto';
 import { RELIC_COACH, TUTORIAL } from './tutorial';
 import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, discordHtml, followXHtml, followTikTokHtml, kofiHtml, merchHtml, SHOP_URL, PROMO, playTime, shareText, siteUrl } from './share';
-import { installMode, onInstallChange, promptInstall, setupInstall } from './install';
+import { bannerDone, bannerDue, installMode, onInstallChange, promptInstall, setupInstall, snoozeBanner } from './install';
 import { bountiesHtml, bountyList, progressBounties } from './bounties';
 import { enableReminders, loadReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, timeZone } from './push';
 import { onAccountSynced, claimHeatWeekly, claimPodiums, claimWeekly, clearBeat, lastBeat, type PodiumFinish, type WeeklyFinish } from './social';
@@ -2429,6 +2429,7 @@ function showTitle() {
   // A gift to claim or a name to keep: worth a dot on the closed drawer.
   const nudge = /gift waiting|keep-name/i.test(welcomeTitleHtml() + keepNameHtml(false));
   showOverlay('title', `
+    ${installBannerHtml(today)}
     ${accountChip(streakChipHtml(today))}
     ${MIDWINTER ? '<div class="mw-garland" aria-hidden="true"><i></i></div>' : ''}
     <h1 class="logo">One More Crypt</h1>
@@ -2570,6 +2571,7 @@ function showTitle() {
   on('#wardrobe', () => showWardrobe(showTitle));
   on('#feedback', () => showFeedback(showTitle));
   on('#merch', () => showMerch(showTitle, 'tile'));
+  wireInstallBanner();
   on('#install', () => {
     if (installMode() === 'ios') return showInstallHelp(showTitle);
     void promptInstall().then((ok) => {
@@ -2753,6 +2755,57 @@ function showWeekly(won: WeeklyFinish[], back: () => void, heat = false) {
     back();
   });
   on('#back', back);
+}
+
+/** Android players in a browser go to the Play Store once the app is public there. */
+function playBanner(): boolean {
+  return playOffer(PORTAL) && /android/i.test(navigator.userAgent);
+}
+
+/** The slim "install" bar across the top of the title (see bannerDue in install.ts for when). */
+function installBannerHtml(today: number): string {
+  if (PORTAL || !bannerDue(Boolean(installMode()) || playBanner(), save.totals.runs, today)) return '';
+  const go = playBanner()
+    ? `<a class="ib-go" id="install-banner-go" href="${PLAY_URL}" target="_blank" rel="noopener">Get it</a>`
+    : `<button class="ib-go" id="install-banner-go">${installMode() === 'ios' ? 'Show me' : 'Install'}</button>`;
+  return `<div class="install-banner" id="install-banner" role="region" aria-label="Install the app">
+      <img class="ib-icon" src="./icons/icon-192.png" alt="" width="36" height="36" />
+      <span class="ib-text"><b>Install the app</b><small>Play from your home screen</small></span>
+      ${go}
+      <button class="ib-x" id="install-banner-x" aria-label="Not now">✕</button>
+    </div>`;
+}
+
+function wireInstallBanner() {
+  const bar = overlay.querySelector<HTMLElement>('#install-banner');
+  if (!bar) return;
+  const close = () => {
+    bar.classList.add('gone');
+    window.setTimeout(() => bar.remove(), 250);
+  };
+  on('#install-banner-x', () => {
+    snoozeBanner();
+    close();
+  });
+  bar.querySelector('#install-banner-go')?.addEventListener('click', () => {
+    if (playBanner()) {
+      // (the Play Store opens in a new tab; nothing here can tell whether they installed)
+      snoozeBanner();
+      return close();
+    }
+    if (installMode() === 'ios') {
+      // Safari can't say whether they added it, so ask again in two weeks at most.
+      snoozeBanner();
+      return showInstallHelp(showTitle);
+    }
+    void promptInstall().then((ok) => {
+      if (ok) {
+        bannerDone();
+        toast('Installed! Find One More Crypt on your home screen.');
+      } else snoozeBanner();
+      if (screen === 'title') showTitle();
+    });
+  });
 }
 
 /** Safari can't prompt, so show how to add the game to the home screen by hand. */

@@ -8052,3 +8052,92 @@ html.calm .account-chip.merch-chip {
 .replay-speeds button[aria-pressed='true'] { color: var(--text); border-color: var(--gold); }
 .replay-scrub { display: grid; gap: 4px; margin: 6px 0; font-size: 12px; color: var(--muted); }
 .replay-scrub input { width: 100%; accent-color: var(--gold); }
+
+/* ---------- the install banner across the top of the title ---------- */
+
+.install-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--gold-mid);
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 18%, transparent);
+  text-align: left;
+  animation: ib-in 0.35s ease-out;
+  transition: opacity 0.25s, transform 0.25s;
+}
+.install-banner.gone {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+@keyframes ib-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.ib-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+.ib-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+  /* (long words in German or Polish break with a hyphen rather than run under the button) */
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.ib-text b {
+  display: block;
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+.ib-text small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-family: var(--read);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+/* (the banner says it already, so the little Install chip below waits until it's closed) */
+.install-banner ~ .account-row .install-chip {
+  display: none;
+}
+.ib-go {
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid var(--gold-deep);
+  border-radius: 8px;
+  background: var(--gold);
+  color: #1a1206;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ib-x {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .install-banner {
+    animation: none;
+    transition: none;
+  }
+}

@@ -802,5 +802,11 @@ const T: Record<string, string> = {
   "The email you already play with": "L'email con cui giochi già",
   "I'm new here": "Sono nuovo qui",
   "Start with a one-minute tutorial": "Inizia con un tutorial di un minuto",
+  "Install One More Crypt": "Installa One More Crypt",
+  "Install": "Installa",
+  "Show me": "Mostrami",
+  "Get it": "Scarica",
+  "Install the app": "Installa l'app",
+  "Play from your home screen": "Gioca dalla schermata Home",
 };
 export default T;

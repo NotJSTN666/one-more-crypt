@@ -856,4 +856,10 @@ export const STRINGS: Record<string, Row> = {
   "The email you already play with": ["El correo con el que ya juegas", "O e-mail com que você já joga", "L’e-mail avec lequel tu joues déjà"],
   "I'm new here": ["Soy nuevo aquí", "Sou novo aqui", "Je suis nouveau ici"],
   "Start with a one-minute tutorial": ["Empieza con un tutorial de un minuto", "Comece com um tutorial de um minuto", "Commence par un tutoriel d’une minute"],
+  "Install One More Crypt": ["Instala One More Crypt", "Instale o One More Crypt", "Installe One More Crypt"],
+  "Install": ["Instalar", "Instalar", "Installer"],
+  "Show me": ["Muéstrame", "Mostrar", "Montre-moi"],
+  "Get it": ["Obtener", "Baixar", "Obtenir"],
+  "Install the app": ["Instala la app", "Instale o app", "Installe l’app"],
+  "Play from your home screen": ["Juega desde tu pantalla de inicio", "Jogue pela tela inicial", "Joue depuis ton écran d’accueil"],
 };

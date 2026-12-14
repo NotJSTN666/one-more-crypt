@@ -61,10 +61,68 @@ export function setupInstall() {
   });
   window.addEventListener('appinstalled', () => {
     void noteInstall();
+    bannerDone();
     deferred = null;
     listeners.forEach((cb) => cb());
   });
   if (!PORTAL && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   }
+}
+
+// ---------- the install banner ----------
+// A slim bar across the top of the title, like other sites show, offering to put the game on the
+// home screen. It waits until the player has finished a run or come back on another day, hides
+// for two weeks when waved away, and for good once the game is installed.
+
+const BANNER_KEY = 'omc:install-banner';
+const FIRST_DAY_KEY = 'omc:first-day';
+export const BANNER_SNOOZE_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode: the banner may come back next visit, which is harmless.
+  }
+}
+
+/** The Daily number of the player's first visit on this device, noted the first time it's asked. */
+export function firstDay(today: number): number {
+  const seen = Number(read(FIRST_DAY_KEY));
+  if (Number.isInteger(seen) && seen > 0 && seen <= today) return seen;
+  write(FIRST_DAY_KEY, String(today));
+  return today;
+}
+
+/**
+ * Whether the banner should show: something to offer (`canOffer`), a player who has finished a
+ * run or come back on a later day, and not waved away in the last two weeks or already installed.
+ */
+export function bannerDue(canOffer: boolean, runs: number, today: number, now = Date.now()): boolean {
+  if (!canOffer) return false;
+  const state = read(BANNER_KEY);
+  if (state === 'installed') return false;
+  const until = Number(state);
+  if (Number.isFinite(until) && until > now) return false;
+  return runs >= 1 || today > firstDay(today);
+}
+
+/** Hide the banner for two weeks (the ✕, a dismissed prompt, or the iPhone steps opened). */
+export function snoozeBanner(now = Date.now()) {
+  write(BANNER_KEY, String(now + BANNER_SNOOZE_DAYS * DAY_MS));
+}
+
+/** Hide the banner for good. */
+export function bannerDone() {
+  write(BANNER_KEY, 'installed');
 }
