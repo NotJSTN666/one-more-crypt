@@ -664,7 +664,9 @@ function walkable(x: number, y: number): boolean {
   if (isBuilding(c)) return false;
   if (area().interior) return !INDOOR_SOLID.has(c);
   if (areaId === 'graveyard' && EPITAPHS[c]) return false;
-  return !OUTDOOR_SOLID.has(c);
+  // A door is always walked into, even one whose letter is solid elsewhere: the Salt Caves' 's'
+  // on the Mere is the graveyard's sealed gate.
+  return !OUTDOOR_SOLID.has(c) || Boolean(area().doors[c]);
 }
 
 /** Where the player stands right now (for tests). */

@@ -23,6 +23,14 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-15',
+    title: 'The Salt Caves open',
+    notes: [
+      "🧂 The Salt Caves on the Frozen Mere now let you in. Walking into the door did nothing, so Pip's Rime-Salt quest couldn't be finished. If you've taken it, head back to the west shore. Thanks to Jomotaku for asking about it in chat.",
+    ],
+    go: ['story'],
+  },
+  {
     date: '2026-12-14',
     title: 'Win the beanie',
     notes: [
