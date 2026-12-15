@@ -88,11 +88,25 @@ create policy "runs are public" on public.runs for select using (true);
 -- Players can only submit their own runs, and dailies only for today's crypt or yesterday's
 -- (for runs that cross midnight). Never tomorrow's: a forged run once sat waiting on a board
 -- before it opened.
+--
+-- An Endless run must also come from a current build (log version 26 or later), on a seed
+-- nobody else has posted (Endless seeds are random, so a shared one is a copied run), at no
+-- more than 6 turns a second.
+create index if not exists runs_endless_seed on public.runs (seed) where mode = 'endless';
 drop policy if exists "submit own runs" on public.runs;
 create policy "submit own runs" on public.runs for insert to authenticated
   with check (
     user_id = auth.uid()
-    and (mode = 'endless' or daily_no between public.current_daily_no() - 1 and public.current_daily_no())
+    and (
+      (mode = 'daily' and daily_no between public.current_daily_no() - 1 and public.current_daily_no())
+      or (mode = 'endless'
+        and coalesce(substring(log from '^#(\d+)\|')::int, 0) >= 26
+        and not exists (
+          select 1 from public.runs o
+          where o.mode = 'endless' and o.seed = runs.seed and o.user_id <> auth.uid()
+        )
+        and (seconds is null or turns <= seconds * 6))
+    )
   );
 
 -- A run can't go deeper than its turns allow: real runs take 11 or more turns a floor.

@@ -27,6 +27,7 @@ export const NEWS: NewsDay[] = [
     title: 'The Salt Caves open',
     notes: [
       "🧂 The Salt Caves on the Frozen Mere now let you in. Walking into the door did nothing, so Pip's Rime-Salt quest couldn't be finished. If you've taken it, head back to the west shore. Thanks to Jomotaku for asking about it in chat.",
+      "🏮 Picking up a relic you already had through a forged one used to count the forged copies twice, so the stack jumped by more than one. Now it goes up by one. This is live in Endless and the story, and in the Daily from #64. The Soul Lantern's card also says now that max HP stops at 299, and it only counts the HP you actually got. Thanks to Sabre for spotting both.",
     ],
     go: ['story'],
   },

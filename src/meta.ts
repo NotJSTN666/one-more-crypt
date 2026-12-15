@@ -682,6 +682,8 @@ export const LATE_DAILY = 61;
  */
 export const MELT_LIVE = true;
 export const MELT_DAILY = 61;
+/** Relic copies under a forged relic count once (GRANT_LOG_VERSION): Endless and the story now, the Daily from this crypt. */
+export const GRANT_DAILY = 64;
 
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Daily #1 ran with the launch relic set; new relics join from Daily #2.
@@ -705,6 +707,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
       config.late = true;
     }
     if (MELT_LIVE && dailyNo >= MELT_DAILY && config.late) config.melt = true;
+    if (dailyNo >= GRANT_DAILY && config.melt) config.grant = true;
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
@@ -721,6 +724,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // The late rules: Endless and the story from today (the Daily from LATE_DAILY).
   config.late = true;
   if (MELT_LIVE) config.melt = true;
+  if (config.melt) config.grant = true;
   return config;
 }
 

@@ -778,6 +778,7 @@ const T: Record<string, string> = {
   "Miasma": "Miasma",
   "Each hit you land also deals {0}% of its damage to every other foe on the floor.": "Setiap seranganmu yang kena juga memberi {0}% kerusakannya ke semua musuh lain di lantai itu.",
   "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts).": "Setiap {0} kill, pulihkan {1} dan dapat +{2} HP maks. (hingga +{3} di kripta).",
+  "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts, never past {4}).": "Setiap {0} kill, pulihkan {1} dan dapat +{2} HP maks. (hingga +{3} di kripta, tak pernah lewat {4}).",
   "Tap ▶ to watch a run.": "Ketuk ▶ untuk menonton permainan.",
   "Back to the board": "Kembali ke papan",
   "Picked": "Dipilih",

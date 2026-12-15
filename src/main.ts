@@ -3315,7 +3315,7 @@ function showChoice() {
       return { name: r.name, html: `<button class="${r.rarity}" data-i="${i}">
         <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
         <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${have ? ` · OWNED ×${have}` : ''}</span>
-        <span class="desc">${relicText(r.desc(have + 1))}</span></span>
+        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span></span>
       </button>` };
     }),
     ...offer.boons.map((id, k) => {
@@ -3563,7 +3563,7 @@ function showMeltOffer(): void {
       return `<button class="${r.rarity}" data-i="${i}">
         <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
         <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${have ? ` · OWNED ×${have}` : ''}</span>
-        <span class="desc">${relicText(r.desc(have + 1))}</span></span>
+        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span></span>
       </button>`;
     })
     .join('');

@@ -832,6 +832,7 @@ export const STRINGS: Record<string, Row> = {
   "Miasma": ["Miasma", "Miasma", "Miasme"],
   "Each hit you land also deals {0}% of its damage to every other foe on the floor.": ["Cada golpe que asestas también inflige el {0} % de su daño a todos los demás enemigos del piso.", "Cada golpe que você acerta também causa {0}% do dano a todos os outros inimigos do andar.", "Chaque coup porté inflige aussi {0} % de ses dégâts à tous les autres ennemis de l'étage."],
   "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts).": ["Cada {0} bajas, cura {1} y gana +{2} PV máx. (hasta +{3} en las criptas).", "A cada {0} abates, cure {1} e ganhe +{2} PV máx. (até +{3} nas criptas).", "Toutes les {0} victimes, soigne {1} et gagne +{2} PV max (jusqu’à +{3} dans les cryptes)."],
+  "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts, never past {4}).": ["Cada {0} bajas, cura {1} y gana +{2} PV máx. (hasta +{3} en las criptas, nunca más de {4}).", "A cada {0} abates, cure {1} e ganhe +{2} PV máx. (até +{3} nas criptas, nunca acima de {4}).", "Toutes les {0} victimes, soigne {1} et gagne +{2} PV max (jusqu’à +{3} dans les cryptes, jamais au-delà de {4})."],
   "Tap ▶ to watch a run.": ["Toca ▶ para ver una partida.", "Toque em ▶ para assistir a uma partida.", "Touche ▶ pour regarder une partie."],
   "Back to the board": ["Volver a la tabla", "Voltar ao placar", "Retour au classement"],
   "Picked": ["Elegida", "Escolhida", "Choisie"],

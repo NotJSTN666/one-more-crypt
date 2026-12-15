@@ -290,6 +290,8 @@ export interface RunConfig {
   late?: boolean;
   /** Relics can be melted down at the Soul Forge (log version 27 and later): see MELT_LOG_VERSION. */
   melt?: boolean;
+  /** A new copy of a relic a forged one grants counts once (log version 28 and later): see GRANT_LOG_VERSION. */
+  grant?: boolean;
 }
 
 // ---------- Heat ----------
@@ -551,6 +553,13 @@ const LATE_LOG_VERSION = 26;
  * Always comes with the late rules (version 26).
  */
 const MELT_LOG_VERSION = 27;
+/**
+ * Fixes relic gains under a forged relic: a new copy of something a fused relic grants adds one
+ * copy, where before it also added the grant again (with Eternal Flame, one Soul Lantern went
+ * from 2 to 5). And a Soul Lantern only counts the max HP it really added, so melting one at the
+ * cap takes back nothing it didn't give. Always comes with melting (version 27). Logged like 27.
+ */
+const GRANT_LOG_VERSION = 28;
 export const LATE_FROM = 60;
 export const LATE_HUNT_DMG = 4;
 /** Late rules: past LATE_FROM foe health compounds, in thousandths a floor (Endless; the Daily's Hunt). */
@@ -890,6 +899,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.grant) return `#${GRANT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.melt) return `#${MELT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.late) return `#${LATE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.stack) return `#${STACK_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -2068,7 +2078,8 @@ export class Game {
   }
 
   addRelic(id: RelicId) {
-    this.relics[id] = this.r(id) + 1;
+    // (before version 28, what fused relics grant was added in again: see GRANT_LOG_VERSION)
+    this.relics[id] = (this.config.grant ? this.own(id) : this.r(id)) + 1;
     this.relicLog.push(id);
     this.events.push({ t: 'relic', id });
     if (id === 'heart') {
@@ -2175,8 +2186,10 @@ export class Game {
     if (this.r('lantern') && this.kills % 6 === 0) {
       // Late rules: its max HP stops at LANTERN_CAP a copy; it still heals.
       const grow = this.config.late ? Math.max(0, Math.min(this.r('lantern'), LANTERN_CAP * this.r('lantern') - this.lanternHp)) : this.r('lantern');
+      const before = this.player.maxHp;
       if (grow > 0) this.changeMaxHp(grow);
-      this.lanternHp += grow;
+      // (version 28: only what really fit under the max HP cap)
+      this.lanternHp += this.config.grant ? this.player.maxHp - before : grow;
       this.heal(this.r('lantern'));
     }
     if (this.r('harvest')) this.harvestBonus += this.r('harvest');
@@ -3406,9 +3419,10 @@ export class Game {
     const retune = Number(m[1]) >= RETUNE_LOG_VERSION;
     const late = Number(m[1]) >= LATE_LOG_VERSION;
     const melt = Number(m[1]) >= MELT_LOG_VERSION;
+    const grant = Number(m[1]) >= GRANT_LOG_VERSION;
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

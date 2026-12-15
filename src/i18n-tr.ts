@@ -778,6 +778,7 @@ const T: Record<string, string> = {
   "Miasma": "Miyazma",
   "Each hit you land also deals {0}% of its damage to every other foe on the floor.": "İsabet ettirdiğin her vuruş, hasarının %{0} kadarını kattaki diğer tüm düşmanlara da verir.",
   "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts).": "Her {0} öldürmede {1} iyileş ve +{2} maks. CP kazan (mezarlarda en fazla +{3}).",
+  "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts, never past {4}).": "Her {0} öldürmede {1} iyileş ve +{2} maks. CP kazan (mezarlarda en fazla +{3}, asla {4} üstü değil).",
   "Tap ▶ to watch a run.": "Bir koşuyu izlemek için ▶ simgesine dokun.",
   "Back to the board": "Tabloya dön",
   "Picked": "Seçilen",

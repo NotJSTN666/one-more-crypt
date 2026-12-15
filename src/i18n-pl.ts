@@ -778,6 +778,7 @@ const T: Record<string, string> = {
   "Miasma": "Miazmat",
   "Each hit you land also deals {0}% of its damage to every other foe on the floor.": "Każde twoje trafienie zadaje też {0}% swoich obrażeń wszystkim innym wrogom na piętrze.",
   "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts).": "Co {0} zabójstw leczysz {1} i zyskujesz +{2} maks. PŻ (do +{3} w kryptach).",
+  "Every {0} kills, heal {1} and gain +{2} max HP (up to +{3} in the crypts, never past {4}).": "Co {0} zabójstw leczysz {1} i zyskujesz +{2} maks. PŻ (do +{3} w kryptach, nigdy ponad {4}).",
   "Tap ▶ to watch a run.": "Stuknij ▶, aby obejrzeć podejście.",
   "Back to the board": "Wróć do tabeli",
   "Picked": "Wybrano",
