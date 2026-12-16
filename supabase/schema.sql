@@ -85,9 +85,27 @@ create index if not exists profiles_lower_name on public.profiles (lower(name));
 drop policy if exists "runs are public" on public.runs;
 create policy "runs are public" on public.runs for select using (true);
 
+-- The Daily's seed, from Daily #65 on: made from a secret only the database can read, and handed
+-- out only once that Daily is open, so nobody can play tomorrow's crypt today (before #65 it came
+-- from a formula in the game). The secret is made here, once, and never leaves the database.
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+create table if not exists private.daily_secret (id int primary key default 1 check (id = 1), secret text not null);
+alter table private.daily_secret enable row level security;
+insert into private.daily_secret (secret) values (encode(extensions.gen_random_bytes(32), 'hex')) on conflict (id) do nothing;
+create or replace function public.daily_seed(p_no int) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select ('x' || left(encode(extensions.hmac(p_no::text, s.secret, 'sha256'), 'hex'), 8))::bit(32)::bigint
+  from private.daily_secret s
+  where p_no >= 65 and p_no <= public.current_daily_no()
+$$;
+revoke all on function public.daily_seed(int) from public;
+grant execute on function public.daily_seed(int) to anon, authenticated;
+
 -- Players can only submit their own runs, and dailies only for today's crypt or yesterday's
 -- (for runs that cross midnight). Never tomorrow's: a forged run once sat waiting on a board
--- before it opened.
+-- before it opened. From Daily #65 a Daily must also be played on the seed the server gave.
 --
 -- An Endless run must also come from a current build (log version 26 or later), on a seed
 -- nobody else has posted (Endless seeds are random, so a shared one is a copied run), at no
@@ -98,7 +116,8 @@ create policy "submit own runs" on public.runs for insert to authenticated
   with check (
     user_id = auth.uid()
     and (
-      (mode = 'daily' and daily_no between public.current_daily_no() - 1 and public.current_daily_no())
+      (mode = 'daily' and daily_no between public.current_daily_no() - 1 and public.current_daily_no()
+        and (daily_no < 65 or seed = public.daily_seed(daily_no)))
       or (mode = 'endless'
         and coalesce(substring(log from '^#(\d+)\|')::int, 0) >= 26
         and not exists (

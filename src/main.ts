@@ -29,7 +29,8 @@ import { BRIGHTNESS, Renderer, brightLevel } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
-import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
+import { knownDailySeed } from './daily-seed';
+import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
   ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
@@ -186,8 +187,8 @@ window.addEventListener('resize', fitBoard);
 
 function newGame(mode: Mode) {
   const today = dailyNumber();
-  // The game was called Cryptfall at launch; the seed keeps that name so every daily stays the same crypt.
-  const seed = mode === 'daily' ? hashSeed('cryptfall-daily', today) : (Math.random() * 2 ** 32) >>> 0;
+  // (startRun makes sure today's Daily seed is here first; see daily-seed.ts)
+  const seed = mode === 'daily' ? knownDailySeed(today, ONLINE) ?? hashSeed('cryptfall-daily', today) : (Math.random() * 2 ** 32) >>> 0;
   const dailyNo = mode === 'daily' ? today : 0;
   showGame(new Game(mode, seed, dailyNo, runConfig(mode, dailyNo)));
 }
@@ -251,7 +252,29 @@ function deathTestTurn() {
   if (game.reaper?.waiting && game.reaperIn > 6) game.reaperIn = 6;
 }
 
+/**
+ * Today's Daily comes from the server (see daily-seed.ts): fetch its seed, then start it. Without
+ * a connection it can't be opened, so say so and offer another try.
+ */
+function openDaily() {
+  const today = dailyNumber();
+  showOverlay('daily-seed', `<h2>Daily #${today}</h2><p class="sub">Opening today's crypt…</p>`);
+  void fetchDailySeed(today).then((seed) => {
+    if (screen !== 'daily-seed') return;
+    if (seed !== null) return startRun('daily');
+    showOverlay('daily-seed', `
+      <h2>Daily #${today}</h2>
+      <p class="sub">Today's crypt comes from the server, so it can't be opened without a connection.</p>
+      <p class="fine">Check your connection and try again. Endless and the Horde work offline.</p>
+      <button class="btn primary" id="again">Try again</button>
+      <button class="btn" id="back">Back</button>`);
+    on('#again', openDaily);
+    on('#back', showTitle);
+  });
+}
+
 function startRun(mode: Mode) {
+  if (mode === 'daily' && knownDailySeed(dailyNumber(), ONLINE) === null) return openDaily();
   challenge = null;
   unlockAudio();
   void pingActivity(true);
@@ -4263,8 +4286,10 @@ function challengeHero(c: Challenge): HeroId {
 /** Someone's challenge, opened from a link: who, how deep, and the board so far. */
 function openChallenge(code: string, back: () => void) {
   showOverlay('challenge', `<h2>${pxi('sword')} A challenge</h2><p class="sub">Opening the crypt…</p>`);
-  void getChallenge(code)
-    .then((c) => {
+  // (today's Daily seed too, to tell a challenge on today's crypt)
+  const todaySeed = knownDailySeed(dailyNumber(), ONLINE) ?? fetchDailySeed(dailyNumber());
+  void Promise.all([getChallenge(code), todaySeed])
+    .then(([c, daySeed]) => {
       if (screen !== 'challenge') return;
       if (!c) {
         showOverlay('challenge', `<h2>${pxi('sword')} A challenge</h2><p class="sub">That challenge doesn't exist. The link may be mistyped.</p><button class="btn primary" id="back">Back</button>`);
@@ -4273,7 +4298,7 @@ function openChallenge(code: string, back: () => void) {
       }
       // A challenge on today's Daily crypt would let you scout it first, so the Daily comes first.
       const today = dailyNumber();
-      if (Number(c.seed) === hashSeed('cryptfall-daily', today) && !save.daily[today]) {
+      if (daySeed !== null && Number(c.seed) === daySeed && !save.daily[today]) {
         showOverlay('challenge', `
           <h2>${pxi('sword')} ${esc(c.name)} challenges you</h2>
           <p class="sub"><b>${esc(c.name)}</b> reached <b>floor ${c.floor}</b> in today's Daily crypt.</p>
@@ -6785,6 +6810,8 @@ setPresenceSource(() => {
   return { doing, detail, hero: game.hero };
 });
 startActivityPings();
+// Today's Daily seed, ahead of time, so the Daily opens at once (and on a shaky connection).
+if (ONLINE && knownDailySeed(dailyNumber(), ONLINE) === null) void fetchDailySeed(dailyNumber());
 // The notification key, so anyone (account or not) can be offered tomorrow's reminder.
 void loadReminders().catch(() => undefined);
 void initSocial(save, () => {

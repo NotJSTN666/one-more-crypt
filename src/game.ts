@@ -5,7 +5,7 @@
 import { ELITE_MODS, HERO_BY_ID, type EliteMod, type FeatureKind, type HeroId } from './content';
 import {
   ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, LEGACY_RELICS, RELICS, RELIC_BY_ID, RARITY_WEIGHT, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type FusedId, type FusionDef, type RelicDef, type RelicId, withFusions,
-  magnetRange,
+  magnetRange, SHROUD_TOLL,
 } from './relics';
 import { hashSeed, mulberry32, randInt, weightedPick, type Rng } from './rng';
 import { ZONES, zoneAt, type ZoneAt, type ZoneId } from './zones';
@@ -292,6 +292,8 @@ export interface RunConfig {
   melt?: boolean;
   /** A new copy of a relic a forged one grants counts once (log version 28 and later): see GRANT_LOG_VERSION. */
   grant?: boolean;
+  /** The Wraith Shroud is in the pool (log version 29 and later): see SHROUD_LOG_VERSION. */
+  shroud?: boolean;
 }
 
 // ---------- Heat ----------
@@ -560,6 +562,12 @@ const MELT_LOG_VERSION = 27;
  * cap takes back nothing it didn't give. Always comes with melting (version 27). Logged like 27.
  */
 const GRANT_LOG_VERSION = 28;
+/**
+ * Adds the Wraith Shroud, a cursed relic offered from floor 60 (never in the Horde): walk through
+ * walls, at SHROUD_TOLL% of max HP for every turn ended inside one. Always comes with version 28.
+ * Logged like 28.
+ */
+const SHROUD_LOG_VERSION = 29;
 export const LATE_FROM = 60;
 export const LATE_HUNT_DMG = 4;
 /** Late rules: past LATE_FROM foe health compounds, in thousandths a floor (Endless; the Daily's Hunt). */
@@ -758,7 +766,7 @@ export class Game {
     this.seed = seed;
     this.dailyNo = dailyNo;
     // Relics that came with the retune (the Sanguine Blade) only exist under its rules, so older runs keep their offers.
-    const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late));
+    const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late) && (!RELIC_BY_ID[id]?.shroud || config.shroud));
     this.config = pool.length === config.pool.length ? config : { ...config, pool };
     this.combat = mulberry32(hashSeed(seed, 'combat'));
     const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0);
@@ -899,6 +907,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.shroud) return `#${SHROUD_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.grant) return `#${GRANT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.melt) return `#${MELT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.late) return `#${LATE_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1455,7 +1464,23 @@ export class Game {
   act(dx: number, dy: number): boolean {
     const ok = this.doAct(dx, dy);
     if (ok) this.log += dx === 0 && dy === 0 ? 'W' : dx > 0 ? 'R' : dx < 0 ? 'L' : dy > 0 ? 'D' : 'U';
+    if (ok) this.shroudToll();
     return ok;
+  }
+
+  /** Whether the Wraith Shroud lets the player step into this wall. */
+  private canPassWall(): boolean {
+    return this.r('shroud') > 0;
+  }
+
+  /** The Wraith Shroud's price: a turn ended inside a wall costs a share of max HP, never the last point. */
+  private shroudToll() {
+    if (this.phase !== 'play' || !this.r('shroud') || !this.isWall(this.player.x, this.player.y)) return;
+    const before = this.player.hp;
+    const toll = Math.min(before - 1, Math.max(1, Math.ceil((this.player.maxHp * SHROUD_TOLL) / 100)));
+    if (toll <= 0) return;
+    this.player.hp -= toll;
+    this.events.push({ t: 'hurt', amount: toll, src: 'the walls', before });
   }
 
   private doAct(dx: number, dy: number): boolean {
@@ -1483,15 +1508,18 @@ export class Game {
       return true;
     }
     // Death's waiting square is safe to cross until he rises (with the fairer rules).
-    if (this.reaper && this.reaper.x === tx && this.reaper.y === ty && !this.isWall(tx, ty) && !(this.reaper.waiting && this.config.fair)) {
+    if (this.reaper && this.reaper.x === tx && this.reaper.y === ty && (!this.isWall(tx, ty) || this.canPassWall()) && !(this.reaper.waiting && this.config.fair)) {
       this.reap();
       return true;
     }
     if (this.isWall(tx, ty)) {
-      if (!this.strikeGround(tx, ty)) return false;
-      this.events.push({ t: 'pattack', dir: { x: dx, y: dy } });
-      this.endTurn();
-      return true;
+      if (this.strikeGround(tx, ty)) {
+        this.events.push({ t: 'pattack', dir: { x: dx, y: dy } });
+        this.endTurn();
+        return true;
+      }
+      // The Wraith Shroud: through the stone (its toll is taken once the turn is over).
+      if (!this.canPassWall()) return false;
     }
 
     // Step past a thrall by swapping places with it.
@@ -1753,7 +1781,7 @@ export class Game {
   private inPool(r: RelicDef): boolean {
     const hordeLevel = this.config.arsenal ? 16 : this.config.armory ? 15 : this.config.magnet ? 14 : 0;
     const offered = r.horde ? hordeLevel >= r.horde : this.config.pool.includes(r.id);
-    return offered && this.own(r.id) < this.relicCap(r) && !(this.config.waves && r.id === 'key');
+    return offered && this.own(r.id) < this.relicCap(r) && !(this.config.waves && r.id === 'key') && this.floor >= (r.from ?? 0) && !(r.shroud && this.mode === 'horde');
   }
 
   /** How many copies of a relic this run can hold: no limit on the ones that grow with each copy under Endless stacking. */
@@ -3420,9 +3448,10 @@ export class Game {
     const late = Number(m[1]) >= LATE_LOG_VERSION;
     const melt = Number(m[1]) >= MELT_LOG_VERSION;
     const grant = Number(m[1]) >= GRANT_LOG_VERSION;
+    const shroud = Number(m[1]) >= SHROUD_LOG_VERSION;
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

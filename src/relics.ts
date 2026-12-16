@@ -61,6 +61,8 @@ export type RelicId =
   | 'sanguine'
   // Added with the late rules (run log version 26)
   | 'miasma'
+  // Added with the wall-walking rules (run log version 29)
+  | 'shroud'
   // Fused at the Soul Forge, never offered
   | FusedId;
 
@@ -89,6 +91,10 @@ export interface RelicDef {
   retune?: true;
   /** Only ever offered under the late rules (run log version 26), so older runs replay unchanged. */
   late?: true;
+  /** Only ever offered under the wall-walking rules (run log version 29), so older runs replay unchanged. */
+  shroud?: true;
+  /** Only ever offered from this floor down. */
+  from?: number;
 }
 
 export const RELICS: RelicDef[] = [
@@ -151,8 +157,13 @@ export const RELICS: RelicDef[] = [
   // With the retuned rules: a blade for big health pools.
   { id: 'sanguine', name: 'Sanguine Blade', emoji: '🗡️', rarity: 'rare', maxStack: 3, retune: true, desc: (n) => `+${n} attack for every 5 max HP you have, but each attack costs you 2 HP (never below 1).` },
   // With the late rules: a poison cloud that finishes off the stragglers.
+  // With the wall-walking rules: a deep-floor curse for when the walls close in (BoneCrow420's idea).
+  { id: 'shroud', name: 'Wraith Shroud', emoji: '🫥', rarity: 'cursed', maxStack: 1, shroud: true, from: 60, desc: () => `Walk through walls, but every turn you end inside one costs ${SHROUD_TOLL}% of your max HP (never below 1).` },
   { id: 'miasma', name: 'Miasma', emoji: '☁️', rarity: 'rare', maxStack: 4, late: true, desc: (n) => `Each hit you land also deals ${Math.min(4, n) * 5}% of its damage to every other foe on the floor.` },
 ];
+
+/** What the Wraith Shroud takes for each turn ended inside a wall, as a share of max HP. */
+export const SHROUD_TOLL = 10;
 
 /** How many steps away the Grave Magnet reaches with this many held. */
 export function magnetRange(n: number): number {

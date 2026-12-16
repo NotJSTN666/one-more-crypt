@@ -10,6 +10,7 @@ import { dailyNumber, weekStart } from './daily';
 import { hashSeed } from './rng';
 import { ghostOrder, parseSplits, raceFloorGuess } from './ghost-match';
 import { eraOf } from './eras';
+import { rememberDailySeed } from './daily-seed';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -238,6 +239,24 @@ export async function forgetNewAccount(): Promise<void> {
 export async function signOut(): Promise<void> {
   const sb = await client();
   await sb.auth.signOut();
+}
+
+/**
+ * Daily `n`'s seed, from the server (from SERVER_SEED_DAILY on; see daily-seed.ts). It's only
+ * given once that Daily is open. Null if it isn't, or the server can't be reached.
+ */
+export async function fetchDailySeed(n: number): Promise<number | null> {
+  if (!ONLINE) return null;
+  try {
+    const sb = await client();
+    const { data, error } = await sb.rpc('daily_seed', { p_no: n });
+    const seed = Number(data);
+    if (error || data === null || !Number.isInteger(seed)) return null;
+    rememberDailySeed(n, seed);
+    return seed;
+  } catch {
+    return null;
+  }
 }
 
 export async function submitRun(run: RunSubmission): Promise<void> {

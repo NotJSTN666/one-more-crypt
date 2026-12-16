@@ -862,6 +862,14 @@ export class Renderer {
       ctx.fillRect(Math.round(x), Math.round(y), SPRITE_SIZE, SPRITE_SIZE);
       emit(0.06, x + Math.random() * 12, y + Math.random() * 10, 6, '#d23a46');
     }
+    // Wraith Shroud: a pale haze trails off the hero, and inside a wall they're half mist.
+    if (r('shroud')) {
+      emit(0.12, x + 1 + Math.random() * 10, y + 9 + Math.random() * 3, -4, Math.random() < 0.5 ? 'rgba(205,212,235,0.75)' : 'rgba(150,140,205,0.6)');
+      if (g.isWall(g.player.x, g.player.y)) {
+        ctx.fillStyle = `rgba(190, 200, 232, ${0.3 + 0.08 * Math.sin(this.time * 3)})`;
+        ctx.fillRect(Math.round(x), Math.round(y), SPRITE_SIZE, SPRITE_SIZE);
+      }
+    }
     // Glass Skull: hairline cracks across the hero that catch the light.
     if (r('glass')) {
       const gx = Math.round(x);
