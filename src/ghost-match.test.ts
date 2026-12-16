@@ -16,4 +16,9 @@ describe('ghost matching', () => {
   it('a new player meets an early-floor ghost, not a deep one', () => {
     expect(ghostOrder(runs(40, 9, 70, 7), 0, () => 0.5).at(0)?.floor).toBe(9);
   });
+  it('a deep player meets a deep ghost, not one that died on floor 5', () => {
+    // The pool once stopped at floor 150, so a best of 200 fell back to a random early death.
+    const pool = runs(5, 6, 8, 9, 7, 14, 31, 236, 251, 198);
+    expect(ghostOrder(pool, 200, () => 0.5).slice(0, 3).map((g) => g.floor)).toEqual([236, 251, 198]);
+  });
 });

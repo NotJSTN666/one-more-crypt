@@ -8,6 +8,7 @@ import type { Mode } from './game';
 import { siteUrl } from './share';
 import { dailyNumber, weekStart } from './daily';
 import { hashSeed } from './rng';
+import { ghostOrder } from './ghost-match';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -842,36 +843,45 @@ export async function callForRacers(): Promise<boolean> {
 
 export interface RaceGhost { name: string; seed: number; log: string; floor: number; kills: number; turns: number; seconds: number }
 
-/** Recent Endless runs by real players, with their input logs, to race against when nobody is waiting (the race picks one near the player's level). */
-export async function raceGhosts(): Promise<RaceGhost[]> {
+/**
+ * Recent Endless runs by real players to race against when nobody is waiting, nearest the
+ * player's level first (see `ghostOrder`), with their input logs. Any depth can be a ghost: the
+ * list is read without logs, and only the shortlist's logs are fetched, so deep runs cost little.
+ */
+export async function raceGhosts(best: number): Promise<RaceGhost[]> {
   if (!ONLINE) return [];
   try {
     const sb = await client();
     const { data, error } = await sb
       .from('runs')
-      .select('user_id, seed, floor, kills, turns, log, seconds')
+      .select('id, user_id, seed, floor, kills, turns, seconds')
       .eq('mode', 'endless')
       .gte('floor', 4)
-      .lte('floor', 150)
       .gt('seconds', 30)
       .order('created_at', { ascending: false })
-      .limit(120);
+      .limit(200);
     if (error || !Array.isArray(data)) return [];
-    const rows = (data as Record<string, unknown>[]).filter((r) => typeof r.log === 'string' && (r.log as string).startsWith('#'));
+    const picked = ghostOrder((data as Record<string, unknown>[]).map((r) => ({ r, floor: Number(r.floor) || 1 })), best)
+      .slice(0, GHOST_SHORTLIST)
+      .map((x) => x.r);
+    if (!picked.length) return [];
+    const logs = await sb.from('runs').select('id, log').in('id', picked.map((r) => Number(r.id)));
+    const logOf = new Map(((logs.data ?? []) as { id: number; log: unknown }[]).map((l) => [Number(l.id), l.log]));
+    const rows = picked.map((r): Record<string, unknown> => ({ ...r, log: logOf.get(Number(r.id)) })).filter(raceable);
     const ids = [...new Set(rows.map((r) => String(r.user_id)))];
     const names = new Map<string, string>();
     if (ids.length) {
       const res = await sb.from('profiles').select('id, name').in('id', ids);
       for (const p of (res.data ?? []) as { id: string; name: string | null }[]) if (p.name) names.set(p.id, p.name);
     }
-    return rows.map((r) => ({
-      name: names.get(String(r.user_id)) ?? 'A fallen hero',
-      seed: Number(r.seed), log: String(r.log), floor: Number(r.floor) || 1, kills: Number(r.kills) || 0, turns: Number(r.turns) || 0, seconds: Number(r.seconds) || 0,
-    }));
+    return rows.map((r) => asGhost(r, names.get(String(r.user_id)) ?? 'A fallen hero'));
   } catch {
     return [];
   }
 }
+
+/** How many ghosts a race will try (each is replayed to check this version still walks it). */
+export const GHOST_SHORTLIST = 12;
 
 const GHOST_COLS = 'user_id, seed, floor, kills, turns, log, seconds';
 const asGhost = (r: Record<string, unknown>, name: string): RaceGhost => ({

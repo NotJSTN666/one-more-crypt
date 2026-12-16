@@ -23,7 +23,7 @@
 
 import { HERO_BY_ID } from './content';
 import { Game } from './game';
-import { codeSeed, ghostOrder } from './ghost-match';
+import { codeSeed } from './ghost-match';
 import { ONLINE, callForRacers, ghostBySeed, ghostsOf, livePlayers as onlinePlayers, onLiveCall as onlineCall, onLivePlayers as onlinePlayersChange, raceGhosts, raceLink, refreshLiveTag, sendLiveCall as onlineSend, setLiveTag, type LivePlayer, type RaceGhost, type RaceLink } from './online';
 import { Renderer } from './render';
 import { copyText, siteUrl } from './share';
@@ -862,7 +862,7 @@ async function startGhostRace(want: { seed?: number; name?: string } = {}) {
   if (want.seed !== undefined) all = await ghostBySeed(want.seed).then((g) => (g ? [g] : []));
   else if (want.name) all = await ghostsOf(want.name);
   // Nearest the player's own level first (a touch past their best Endless floor), so it's a close race.
-  else all = ghostOrder(await raceGhosts(), host.bestEndless());
+  else all = await raceGhosts(host.bestEndless());
   if (race !== r) return;
   // Only a run this version of the game replays to the floor it was recorded at will do.
   let pick: RaceGhost | null = null;
