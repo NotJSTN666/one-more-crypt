@@ -68,6 +68,7 @@ import { heroPortrait } from './hero';
 import { BACKFILL_VERSION, backfillHeroes, grantHeatWeekly, grantPatron, grantPodium, grantTop, grantVault, grantWeekly, meta, mergeMeta, noteDeepest, noteStreak, onMetaChange, replaceMeta, saveMeta, type Meta } from './meta';
 import { currentStreak, streakStats, writeSave, type Save } from './storage';
 import { esc, field, formStatus, on, onSubmit, overlay, screen, showOverlay, toast } from './ui';
+import { ERAS, eraOf } from './eras';
 
 export const session: { account: Account | null; ready: boolean } = { account: null, ready: !ONLINE };
 
@@ -1150,6 +1151,7 @@ const PERIODS: [EndlessPeriod, string][] = [
   ['week', 'This week'],
   ['day', 'Today'],
   ['heat', '🔥 Heat'],
+  [`era${ERAS[0].id}`, '📜 Eras'],
 ];
 
 /** What a board's top places win when it closes, shown above it. */
@@ -1178,6 +1180,7 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
   const today = dailyNumber();
   const horde = hordeDay > 0 && hordeDay < today ? hordeDay : today;
   const again = () => showLeaderboard(back, tab, limit, period, horde);
+  const era = eraOf(period);
   const tabs: [Tab, string][] = [
     ['today', `Daily #${today}`],
     ['yesterday', `#${today - 1}`],
@@ -1197,13 +1200,17 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
     ${
       tab === 'endless' || tab === 'night'
         ? `<div class="subtabs" role="tablist" aria-label="Period">${PERIODS.filter(([p]) => tab === 'endless' || (p !== 'day' && p !== 'heat')).map(
-            ([p, label]) => `<button role="tab" data-period="${p}" aria-selected="${p === period}">${label}</button>`,
-          ).join('')}</div>`
+            ([p, label]) => `<button role="tab" data-period="${p}" aria-selected="${p === period || (Boolean(era) && p.startsWith('era'))}">${label}</button>`,
+          ).join('')}</div>${
+            era && tab === 'endless'
+              ? `<div class="subtabs eras" role="tablist" aria-label="Era">${ERAS.map((e) => `<button role="tab" data-period="era${e.id}" aria-selected="${e.id === era.id}">${e.name}</button>`).join('')}</div>`
+              : ''
+          }`
         : tab === 'horde' && today > 1
           ? `<div class="subtabs" role="tablist" aria-label="Day"><button role="tab" data-hday="${today}" aria-selected="${horde === today}">Today</button><button role="tab" data-hday="${today - 1}" aria-selected="${horde !== today}">#${today - 1}</button></div>`
           : ''
     }
-    <p class="fine">${tab === 'horde' ? (horde === today ? `Today's Horde #${today}: everyone's best score. ` : `Horde #${horde}: everyone's best score. `) : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${tab === 'endless' && period === 'heat' ? 'This week\'s best Heat runs (since Monday, Central Time): highest Heat first, then deepest. ' : tab === 'endless' && period !== 'all' ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.${tab === 'yesterday' || tab === 'endless' || (tab === 'horde' && horde < today) ? ' <span>Tap ▶ to watch a run.</span>' : ''}</p>
+    <p class="fine">${tab === 'horde' ? (horde === today ? `Today's Horde #${today}: everyone's best score. ` : `Horde #${horde}: everyone's best score. `) : ''}${tab === 'night' ? `The Night Shift: everyone's best night, by how many they put down${period === 'week' ? ', since Monday (Central Time)' : ''}. ` : ''}${era && tab === 'endless' ? `${esc(era.name)}, ${esc(era.when)}: each player's best Endless run under these rules. ${esc(era.about)} ` : ''}${tab === 'endless' && period === 'heat' ? 'This week\'s best Heat runs (since Monday, Central Time): highest Heat first, then deepest. ' : tab === 'endless' && period !== 'all' && !era ? `Best endless run ${period === 'week' ? 'since Monday' : 'since midnight'} (Central Time). ` : ''}Tap a name to visit their Crypt Hall.${tab === 'yesterday' || tab === 'endless' || (tab === 'horde' && horde < today) ? ' <span>Tap ▶ to watch a run.</span>' : ''}</p>
     ${prizeStripHtml(tab, period, today)}
     <div id="board-body" class="board"><p class="sub">Summoning the dead…</p></div>
     ${signedIn() && !unclaimed() ? '' : `<button class="btn" id="join">${unclaimed() ? `Claim your name<small>You're on the boards as ${esc(playerName())}</small>` : 'Claim a name to join'}</button>`}
@@ -1436,7 +1443,7 @@ function wireWatch(root: ParentNode, target: (i: number) => WatchTarget, back: (
 
 function boardHtml(b: Board, uid: string | null, tab: Tab, canShowMore: boolean, champs: Set<string>, period: EndlessPeriod = 'all', watchable = false): string {
   if (!b.rows.length) {
-    const none = tab !== 'endless' ? 'Nobody has fallen yet today. Be the first.' : period === 'heat' ? 'No Heat runs yet. Reach floor 150 in Endless to open Heat 1.' : period === 'day' ? 'No endless runs yet today. Be the first.' : period === 'week' ? 'No endless runs yet this week. Be the first.' : 'No endless runs yet.';
+    const none = tab !== 'endless' ? 'Nobody has fallen yet today. Be the first.' : period === 'heat' ? 'No Heat runs yet. Reach floor 150 in Endless to open Heat 1.' : period === 'day' ? 'No endless runs yet today. Be the first.' : period === 'week' ? 'No endless runs yet this week. Be the first.' : eraOf(period) ? 'No runs from this era yet.' : 'No endless runs yet.';
     return `<p class="sub">${none}</p>`;
   }
   const row = (r: BoardRow, i: number) => `

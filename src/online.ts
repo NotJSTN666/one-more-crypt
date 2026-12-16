@@ -9,6 +9,7 @@ import { siteUrl } from './share';
 import { dailyNumber, weekStart } from './daily';
 import { hashSeed } from './rng';
 import { ghostOrder, parseSplits, raceFloorGuess } from './ghost-match';
+import { eraOf } from './eras';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -348,8 +349,8 @@ export async function dailyBelow(dailyNo: number, rank: number): Promise<number>
   return count ?? 0;
 }
 
-/** 'heat' is the Heat board: everyone's best Heat run, highest Heat first. */
-export type EndlessPeriod = 'all' | 'week' | 'day' | 'heat';
+/** 'heat' is the Heat board: everyone's best Heat run, highest Heat first. 'era4' and the like: one era's runs (see ERAS). */
+export type EndlessPeriod = 'all' | 'week' | 'day' | 'heat' | `era${number}`;
 
 /** Each player's best endless run: of all time, this week (from Monday) or today, Central Time. */
 export async function endlessBoard(userId: string | null, limit = 50, period: EndlessPeriod = 'all'): Promise<Board> {
@@ -366,8 +367,10 @@ export async function endlessBoard(userId: string | null, limit = 50, period: En
     }
   }
   const sb = await client();
-  const top = sb.rpc('endless_board', { p_period: period }, { count: 'exact' }).order('rank').order('name').limit(limit);
-  const mine = userId ? sb.rpc('endless_board', { p_period: period }).eq('user_id', userId).maybeSingle() : null;
+  const era = eraOf(period);
+  const [fn, args] = era ? ['endless_era', { p_from: era.from, p_to: era.to }] : ['endless_board', { p_period: period }];
+  const top = sb.rpc(fn, args, { count: 'exact' }).order('rank').order('name').limit(limit);
+  const mine = userId ? sb.rpc(fn, args).eq('user_id', userId).maybeSingle() : null;
   const [a, b] = await Promise.all([top, mine]);
   if (a.error?.code === 'PGRST202') throw new OnlineError('This board is still being set up. Check All time for now.');
   if (a.error) throw friendly(a.error, 'Could not load the leaderboard.');

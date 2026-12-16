@@ -29,6 +29,7 @@ export const NEWS: NewsDay[] = [
       "🧂 The Salt Caves on the Frozen Mere now let you in. Walking into the door did nothing, so Pip's Rime-Salt quest couldn't be finished. If you've taken it, head back to the west shore. Thanks to Jomotaku for asking about it in chat.",
       "🏮 Picking up a relic you already had through a forged one used to count the forged copies twice, so the stack jumped by more than one. Now it goes up by one. This is live in Endless and the story, and in the Daily from #64. The Soul Lantern's card also says now that max HP stops at 299, and it only counts the HP you actually got. Thanks to Sabre for spotting both.",
       "👻 Race a ghost can now hand you runs past floor 150. Before, deep runs were left out, so if your best was deep you mostly got someone who died on floor 5. Ghosts are now matched by how far they get in the race's five minutes, a little past your own best race, since even a floor-250 run is only around floor 20 to 30 by then. Runs now also keep the time each floor took, so ghosts of runs from today on move at the player's real speed floor by floor: quick where they were quick, slow where they stopped to think. Thanks to freakb0b for reporting it.",
+      "📜 The Endless leaderboard has an Eras tab. It ranks runs against others played under the same rules: Before Death, Death rises, The retune and The late game. The all-time top 10 is mostly from before Death existed, so this is where you can see who's best now. Thanks to freakb0b for the idea.",
     ],
     go: ['story'],
   },

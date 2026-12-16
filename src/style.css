@@ -1122,9 +1122,15 @@ details.card summary {
 
 .subtabs {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
   margin: -2px 0 8px;
+}
+
+.subtabs.eras button {
+  padding: 5px 10px;
+  border-style: dashed;
 }
 
 .subtabs button {
