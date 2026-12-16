@@ -6,17 +6,12 @@ name: Daily recap film
 
 on:
   schedule:
-    # GitHub often skips these on a quiet repo, so a scheduled task also starts this workflow by hand
-    # at 00:22 Central every night, with if_missing=true; whichever comes second finds the film up.
-    # 00:10 Central: 06:10 UTC in winter (CST), 05:10 UTC in summer (CDT). Both fire; the check
-    # below lets through the one that lands after midnight Central (it may run late). GitHub can
-    # drop a scheduled run altogether, so three more follow; each skips the filming once the
-    # site already has that Daily's film.
-    - cron: '10 5 * * *'
-    - cron: '10 6 * * *'
-    - cron: '40 6 * * *'
-    - cron: '40 7 * * *'
-    - cron: '40 8 * * *'
+    # GitHub runs scheduled jobs late or drops them on a quiet repo, so this tries every half hour
+    # from 05:10 to 17:40 UTC (23:10 to 11:40 Central in winter). The first step skips at once,
+    # before installing anything, unless yesterday's Daily still has no film on the site, so
+    # whichever run gets through first films it and the rest stop in seconds. No scheduled task
+    # or Claude session is needed for this.
+    - cron: '10,40 5-17 * * *'
   workflow_dispatch:
     inputs:
       daily:
@@ -41,12 +36,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - name: Only just after midnight Central
+      - name: Is a film needed?
         id: when
         run: |
-          h=$(TZ=America/Chicago date +%H)
-          # (GitHub often starts scheduled runs late, so anything from midnight to 5 AM counts)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${h#0}" -le 5 ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "It's ${h}h Central: the other schedule handles today."; fi
+          # Yesterday's Daily (Central time; Daily #1 was 2026-10-14, as in src/daily.ts), and the
+          # one whose film the site has now. A scheduled run, or a start with if_missing, only
+          # goes on while they differ (before midnight Central, "yesterday" is already up).
+          n=$(node -e "const [y,m,d]=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(Date.now()).split('-').map(Number);console.log(Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,9,14))/864e5))")
+          live=$(curl -sf --max-time 20 https://onemorecrypt.com/recap/latest.json | node -e "let s='';process.stdin.on('data',(d)=>(s+=d)).on('end',()=>{try{console.log(JSON.parse(s).daily??0)}catch{console.log(0)}})" || echo 0)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.if_missing }}" != "true" ]; then echo "go=1" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ github.event.inputs.daily }}" ] || [ "$live" != "$n" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; echo "Daily #$n has no film yet (the site has #$live): filming."
+          else echo "Daily #$n's film is already up."; fi
       - uses: actions/checkout@v4
         if: steps.when.outputs.go
       - uses: actions/setup-node@v4
@@ -76,12 +76,6 @@ jobs:
           node scripts/recap/build-data.mjs "$dir"
           runs=$(node -e "console.log(require('./$dir/data.json').runs.length)")
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
-          # a later scheduled run, once this Daily's film is already up: nothing left to do
-          live=$(curl -s https://onemorecrypt.com/recap/latest.json | node -e "let s='';process.stdin.on('data',(d)=>(s+=d)).on('end',()=>{try{console.log(JSON.parse(s).daily??0)}catch{console.log(0)}})")
-          if { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.if_missing }}" = "true" ]; } && [ "$live" = "$(basename "$dir")" ]; then
-            echo "Daily #$live's film is already up."
-            runs=0
-          fi
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
       - name: Film it
         if: steps.when.outputs.go && steps.data.outputs.runs >= 5
