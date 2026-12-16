@@ -115,8 +115,8 @@ export interface Meta {
   invite: { from: string; claimed: boolean; friends: number };
   /** Souls given to the Soul Pyre, by month ('2026-11'). */
   pyre: Record<string, number>;
-  /** Crypt Race: Laurels earned, races finished and won, and the trail and finisher being worn ('' for none). */
-  race: { laurels: number; races: number; wins: number; trail: string; finisher: string };
+  /** Crypt Race: Laurels earned, races finished and won, the trail and finisher being worn ('' for none), and the deepest floor reached in a race. */
+  race: { laurels: number; races: number; wins: number; trail: string; finisher: string; best: number };
   /** Rare items the Crypt Keeper (the developer) gifted this player by hand. */
   gifts: string[];
   /** Hall decorations you own but took down. Still yours; put them back up any time. */
@@ -224,7 +224,7 @@ function empty(): Meta {
     podiums: {}, podiumChecked: 0, bought: [], streak: { best: 0, count: 0, last: 0 },
     bounties: { day: 0, ids: [], progress: [], done: [] },
     weekly: {}, weeklyChecked: '',
-    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '' }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [], heat: cleanHeat(undefined), tops: {}, heatWeekly: {}, heatWeeklyChecked: '',
+    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '', best: 0 }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [], heat: cleanHeat(undefined), tops: {}, heatWeekly: {}, heatWeeklyChecked: '',
   };
 }
 
@@ -245,7 +245,7 @@ function cleanRace(v: unknown): Meta['race'] {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
   const n = (x: unknown) => Math.max(0, Math.min(1_000_000, Math.floor(Number(x) || 0)));
   const worn = (x: unknown, kind: 'trail' | 'finisher') => (typeof x === 'string' && ALL_PRIZES.some((p) => p.kind === kind && p.id === x) ? x : '');
-  return { laurels: n(o.laurels), races: n(o.races), wins: n(o.wins), trail: worn(o.trail, 'trail'), finisher: worn(o.finisher, 'finisher') };
+  return { laurels: n(o.laurels), races: n(o.races), wins: n(o.wins), trail: worn(o.trail, 'trail'), finisher: worn(o.finisher, 'finisher'), best: Math.min(500, n(o.best)) };
 }
 
 function cleanPyre(v: unknown): Record<string, number> {
@@ -371,7 +371,7 @@ export function mergeMeta(other: Partial<Meta> | null | undefined): boolean {
   for (const [k, v] of Object.entries(cleanPyre(other.pyre))) meta.pyre[k] = Math.max(meta.pyre[k] ?? 0, v);
   {
     const o = cleanRace(other.race);
-    meta.race = { laurels: Math.max(meta.race.laurels, o.laurels), races: Math.max(meta.race.races, o.races), wins: Math.max(meta.race.wins, o.wins), trail: meta.race.trail || o.trail, finisher: meta.race.finisher || o.finisher };
+    meta.race = { laurels: Math.max(meta.race.laurels, o.laurels), races: Math.max(meta.race.races, o.races), wins: Math.max(meta.race.wins, o.wins), trail: meta.race.trail || o.trail, finisher: meta.race.finisher || o.finisher, best: Math.max(meta.race.best, o.best) };
   }
   const or = cleanRaid(other.raid);
   meta.raid = cleanRaid({ joined: [...meta.raid.joined, ...or.joined], won: [...meta.raid.won, ...or.won], lost: [...meta.raid.lost, ...or.lost] });
@@ -573,12 +573,13 @@ export const racePrizeOwned = (p: RacePrize) =>
  * A race is over: Souls and Laurels for it, and whatever those Laurels unlocked. The first trail
  * and the first finisher you win are put on at once.
  */
-export function finishRace(live: boolean, won: boolean, souls: number): { laurels: number; unlocked: RacePrize[]; next: RacePrize | null } {
+export function finishRace(live: boolean, won: boolean, souls: number, floor = 0): { laurels: number; unlocked: RacePrize[]; next: RacePrize | null } {
   const laurels = live ? (won ? LAURELS.liveWin : LAURELS.liveFinish) : won ? LAURELS.ghostWin : 0;
   const before = meta.race.laurels;
   meta.race.laurels += laurels;
   meta.race.races++;
   if (won) meta.race.wins++;
+  meta.race.best = Math.max(meta.race.best, Math.min(500, Math.floor(floor) || 0));
   meta.souls += souls;
   meta.earned += souls;
   const unlocked = RACE_PRIZES.filter((p) => p.at > before && p.at <= meta.race.laurels);

@@ -23,14 +23,14 @@
 
 import { HERO_BY_ID } from './content';
 import { Game } from './game';
-import { codeSeed } from './ghost-match';
+import { codeSeed, ghostOrder, ghostPace, RACE_MS, raceTarget } from './ghost-match';
 import { ONLINE, callForRacers, ghostBySeed, ghostsOf, livePlayers as onlinePlayers, onLiveCall as onlineCall, onLivePlayers as onlinePlayersChange, raceGhosts, raceLink, refreshLiveTag, sendLiveCall as onlineSend, setLiveTag, type LivePlayer, type RaceGhost, type RaceLink } from './online';
 import { Renderer } from './render';
 import { copyText, siteUrl } from './share';
 import { esc, hideOverlay, on, overlay, showOverlay, toast } from './ui';
 
 /** How long a race runs. */
-export const RACE_MS = 5 * 60 * 1000;
+export { RACE_MS };
 const COUNTDOWN_MS = 4000;
 /** The open lobby: how many race together. A full lobby starts at once; otherwise when everyone there is ready. */
 const MAX_RACERS = 4;
@@ -54,7 +54,7 @@ export interface RaceHost {
   /** Stop the run (time is up, or the race was decided): no results screen of the game's own. */
   stop(): void;
   /** Pay out a finished race: Souls and Laurels, and whatever prizes those unlocked. */
-  reward(live: boolean, won: boolean, souls: number): { laurels: number; total: number; unlocked: { emoji: string; name: string; what: string }[]; next: { name: string; at: number } | null };
+  reward(live: boolean, won: boolean, souls: number, floor: number): { laurels: number; total: number; unlocked: { emoji: string; name: string; what: string }[]; next: { name: string; at: number } | null };
   /** The prize ladder, for the race menu. */
   prizes(): { laurels: number; list: { emoji: string; name: string; what: string; at: number; owned: boolean }[] };
   showTitle(): void;
@@ -63,6 +63,8 @@ export interface RaceHost {
   rival(): string;
   /** This player's deepest Endless floor (0 if none), to pick a ghost near their level. */
   bestEndless(): number;
+  /** The deepest floor this player has reached in a race (0 if none). */
+  bestRace(): number;
   /** In a run right now: 'saved' if it can be continued after a race, 'lost' if leaving ends it; null between runs. */
   busy(): 'saved' | 'lost' | null;
   /** A short sound for a race call. */
@@ -861,8 +863,14 @@ async function startGhostRace(want: { seed?: number; name?: string } = {}) {
   let all: RaceGhost[];
   if (want.seed !== undefined) all = await ghostBySeed(want.seed).then((g) => (g ? [g] : []));
   else if (want.name) all = await ghostsOf(want.name);
-  // Nearest the player's own level first (a touch past their best Endless floor), so it's a close race.
-  else all = await raceGhosts(host.bestEndless());
+  else {
+    // Those that get about as far in five minutes as the player does (a touch further) first, so
+    // it's a close race. The server's list is a guess from each run's totals; the shortlist is
+    // then walked for real to where each ghost stands at 5:00.
+    const target = raceTarget(host.bestEndless(), host.bestRace());
+    const list = await raceGhosts(target);
+    all = ghostOrder(list.map((g) => ({ g, reach: reachAtBell(g) })), target).map((x) => x.g);
+  }
   if (race !== r) return;
   // Only a run this version of the game replays to the floor it was recorded at will do.
   let pick: RaceGhost | null = null;
@@ -892,8 +900,7 @@ async function startGhostRace(want: { seed?: number; name?: string } = {}) {
   r.head = pick.log.slice(0, pick.log.length - inputs.length);
   const ghost = newRival('ghost', pick.name);
   ghost.log = inputs;
-  // The pace it was played at, within reason: nobody wants to race a statue or a blur.
-  ghost.ghostEvery = Math.max(260, Math.min(1100, (pick.seconds * 1000) / Math.max(1, inputs.length)));
+  ghost.ghostEvery = ghostPace(pick.seconds, inputs.length);
   r.rivals = [ghost];
   countdown(COUNTDOWN_MS);
 }
@@ -1190,6 +1197,19 @@ const level = (a: Result, b: Result) => a.floor === b.floor && a.kills === b.kil
  * Where a ghost will stand when the clock runs out. Its run is a recording, so it can be played
  * ahead: "See the result now" judges it on its whole race, not on the floor it had reached so far.
  */
+/** The floor a recorded run's ghost stands on when the race ends (0 if this version can't walk its log). */
+function reachAtBell(g: RaceGhost): number {
+  try {
+    const { inputs, config } = Game.parseLog(g.log);
+    const n = Math.min(inputs.length, Math.floor(RACE_MS / ghostPace(g.seconds, inputs.length)));
+    const run = new Game('endless', g.seed, 0, config);
+    for (let i = 0; i < n && !fell(run); i++) run.applyInput(inputs[i]);
+    return run.floor;
+  } catch {
+    return 0;
+  }
+}
+
 function ghostEnd(r: Race, v: Rival): Result {
   const reach = Math.min(v.log.length, Math.floor(RACE_MS / v.ghostEvery!));
   const g = new Game('endless', r.seed, 0, Game.parseLog(r.head).config);
@@ -1209,7 +1229,7 @@ function finish() {
   const tied = r.rivals.some((v) => level(standing(v), mine));
   const won = place === 1 && !tied;
   const pay = PAY[r.kind][won ? 'win' : 'other'];
-  const got = host.reward(r.kind === 'live', won, pay);
+  const got = host.reward(r.kind === 'live', won, pay, mine.floor);
   const ordinal = ['1st', '2nd', '3rd', '4th'][place - 1];
   const title = won ? '🏆 You won the race' : place === 1 ? 'A dead heat' : r.rivals.length === 1 ? 'You lost the race' : `You came ${ordinal}`;
   let rank = 0;

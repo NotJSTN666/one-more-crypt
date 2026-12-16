@@ -6817,8 +6817,8 @@ setRaceHost({
     window.clearTimeout(overlayTimer);
     setMusicMood('silent');
   },
-  reward: (live, won, souls) => {
-    const got = finishRace(live, won, souls);
+  reward: (live, won, souls, floor) => {
+    const got = finishRace(live, won, souls, floor);
     if (got.unlocked.length) sfx.relic();
     return { laurels: got.laurels, total: meta.race.laurels, unlocked: got.unlocked.map((u) => ({ emoji: u.emoji, name: u.name, what: u.kind })), next: got.next ? { name: got.next.name, at: got.next.at } : null };
   },
@@ -6830,6 +6830,7 @@ setRaceHost({
   },
   backToMenu: () => showTitle(),
   bestEndless: () => save.bestEndless,
+  bestRace: () => meta.race.best,
   rival: () => meta.rival ?? '',
   busy: () => {
     if (screen === 'nightshift' && nightPresence()) return 'lost';

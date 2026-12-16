@@ -1,24 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { ghostOrder, ghostTarget } from './ghost-match';
+import { ghostOrder, ghostPace, raceFloorGuess, raceTarget } from './ghost-match';
 
-const runs = (...floors: number[]) => floors.map((floor, i) => ({ floor, id: i }));
+const ghosts = (...reach: number[]) => reach.map((r, i) => ({ reach: r, id: i }));
 
 describe('ghost matching', () => {
-  it('aims a little past your best, and at floor 9 with no best', () => {
-    expect(ghostTarget(20)).toBe(23);
-    expect(ghostTarget(0)).toBe(9);
+  it('aims a touch past your best race, or a guess from your deepest floor before your first', () => {
+    expect(raceTarget(200, 20)).toBe(23);
+    expect(raceTarget(0)).toBe(7);
+    expect(raceTarget(8)).toBe(9);
+    // A deep player is on about floor 16 to 23 at 5:00, not floor 200.
+    expect(raceTarget(200)).toBeGreaterThan(18);
+    expect(raceTarget(200)).toBeLessThan(26);
   });
-  it('tries the runs nearest your level first', () => {
-    const order = ghostOrder(runs(5, 60, 24, 18, 30, 110), 20, () => 0.5).map((g) => g.floor);
+  it('tries the ghosts that get nearest the mark in five minutes first', () => {
+    const order = ghostOrder(ghosts(5, 60, 24, 18, 30, 110), 23, () => 0.5).map((g) => g.reach);
     expect(order.slice(0, 3)).toEqual([24, 18, 30]);
     expect(order.slice(3).sort((a, b) => a - b)).toEqual([5, 60, 110]);
   });
   it('a new player meets an early-floor ghost, not a deep one', () => {
-    expect(ghostOrder(runs(40, 9, 70, 7), 0, () => 0.5).at(0)?.floor).toBe(9);
+    expect(ghostOrder(ghosts(40, 9, 70, 7), raceTarget(0), () => 0.5).at(0)?.reach).toBe(7);
   });
-  it('a deep player meets a deep ghost, not one that died on floor 5', () => {
-    // The pool once stopped at floor 150, so a best of 200 fell back to a random early death.
-    const pool = runs(5, 6, 8, 9, 7, 14, 31, 236, 251, 198);
-    expect(ghostOrder(pool, 200, () => 0.5).slice(0, 3).map((g) => g.floor)).toEqual([236, 251, 198]);
+  it('judges a run by where it stands at 5:00, not where it ended', () => {
+    // A floor-250 run of 4,000 turns in 40 minutes moves every 560 ms: 535 moves in a race, floor 31 or so.
+    expect(Math.round(raceFloorGuess({ floor: 250, turns: 4000, seconds: 2400 }))).toBe(31);
+    // A short run that ends inside the five minutes stands where it ended.
+    expect(raceFloorGuess({ floor: 9, turns: 150, seconds: 120 })).toBe(9);
+  });
+  it('keeps a ghost between a statue and a blur', () => {
+    expect(ghostPace(10, 1000)).toBe(260);
+    expect(ghostPace(5000, 1000)).toBe(1100);
+    expect(ghostPace(600, 1000)).toBe(600);
   });
 });

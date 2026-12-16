@@ -8,7 +8,7 @@ import type { Mode } from './game';
 import { siteUrl } from './share';
 import { dailyNumber, weekStart } from './daily';
 import { hashSeed } from './rng';
-import { ghostOrder } from './ghost-match';
+import { ghostOrder, raceFloorGuess } from './ghost-match';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -844,11 +844,11 @@ export async function callForRacers(): Promise<boolean> {
 export interface RaceGhost { name: string; seed: number; log: string; floor: number; kills: number; turns: number; seconds: number }
 
 /**
- * Recent Endless runs by real players to race against when nobody is waiting, nearest the
- * player's level first (see `ghostOrder`), with their input logs. Any depth can be a ghost: the
- * list is read without logs, and only the shortlist's logs are fetched, so deep runs cost little.
+ * Recent Endless runs by real players to race against when nobody is waiting, those that get
+ * nearest `target` in five minutes first (see `ghostOrder`), with their input logs. Any depth can
+ * be a ghost: the list is read without logs, and only the shortlist's logs are fetched.
  */
-export async function raceGhosts(best: number): Promise<RaceGhost[]> {
+export async function raceGhosts(target: number): Promise<RaceGhost[]> {
   if (!ONLINE) return [];
   try {
     const sb = await client();
@@ -861,7 +861,7 @@ export async function raceGhosts(best: number): Promise<RaceGhost[]> {
       .order('created_at', { ascending: false })
       .limit(200);
     if (error || !Array.isArray(data)) return [];
-    const picked = ghostOrder((data as Record<string, unknown>[]).map((r) => ({ r, floor: Number(r.floor) || 1 })), best)
+    const picked = ghostOrder((data as Record<string, unknown>[]).map((r) => ({ r, reach: raceFloorGuess({ floor: Number(r.floor) || 1, turns: Number(r.turns) || 0, seconds: Number(r.seconds) || 0 }) })), target)
       .slice(0, GHOST_SHORTLIST)
       .map((x) => x.r);
     if (!picked.length) return [];
