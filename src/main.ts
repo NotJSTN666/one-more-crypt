@@ -482,6 +482,8 @@ interface SavedRun {
   dailyNo: number;
   log: string;
   seconds?: number;
+  /** Seconds of play when each floor from 2 on began (see `runSplits`). */
+  splits?: number[];
   /** A challenge being played, so it carries on after a reload. */
   challenge?: Challenge;
 }
@@ -496,14 +498,36 @@ let lastChallenge: Challenge | null = null;
 const IDLE_CAP_MS = 30_000;
 let runSeconds = 0;
 let lastInputAt = 0;
+// The play clock when each floor from 2 on began, sent with the run so a race ghost can keep each
+// floor's real speed. Null when they can't be trusted (a run resumed from a save made before they were kept).
+let runSplits: number[] | null = [];
 
-function startClock(seconds = 0) {
+function startClock(seconds = 0, splits: number[] | null = []) {
   runSeconds = seconds;
+  runSplits = splits;
   lastInputAt = performance.now();
+}
+
+/** Stamp the floors reached since the last input (stairs, or a fall through several). */
+function noteSplits() {
+  if (!game || !runSplits) return;
+  while (runSplits.length < Math.min(game.floor - 1, 500)) runSplits.push(Math.round(runSeconds));
+}
+
+/** A saved run's floor times, if they cover every floor it has reached. */
+function savedSplits(floor: number): number[] | null {
+  try {
+    const run = JSON.parse(localStorage.getItem(RUN_KEY) ?? 'null') as SavedRun | null;
+    const s = Array.isArray(run?.splits) ? run.splits.map((x) => Math.max(0, Math.round(Number(x) || 0))) : [];
+    return s.length === floor - 1 ? s : null;
+  } catch {
+    return null;
+  }
 }
 
 function clockInput() {
   if (!game || tutorial) return;
+  noteSplits();
   const now = performance.now();
   if (lastInputAt) runSeconds += Math.min(now - lastInputAt, IDLE_CAP_MS) / 1000;
   lastInputAt = now;
@@ -587,7 +611,8 @@ function saveRun() {
     return;
   }
   try {
-    const run: SavedRun = { mode: game.mode, seed: game.seed, dailyNo: game.dailyNo, log: game.header() + game.log, seconds: Math.round(runSeconds), ...(challenge ? { challenge } : {}) };
+    noteSplits();
+    const run: SavedRun = { mode: game.mode, seed: game.seed, dailyNo: game.dailyNo, log: game.header() + game.log, seconds: Math.round(runSeconds), ...(runSplits ? { splits: runSplits } : {}), ...(challenge ? { challenge } : {}) };
     localStorage.setItem(RUN_KEY, JSON.stringify(run));
     cloudPush('run', run);
   } catch {
@@ -671,7 +696,7 @@ function savedChallenge(): Challenge | null {
 function resumeRun(g: Game) {
   challenge = savedChallenge();
   unlockAudio();
-  startClock(savedSeconds());
+  startClock(savedSeconds(), savedSplits(g.floor));
   showGame(g);
   if (g.mode === 'daily' || g.mode === 'endless') noteRun(g.mode, 'start');
   setMusicDepth(g.floor, g.zone.def.key);
@@ -713,6 +738,8 @@ function finishRun(abandoned = false) {
     combos: runCombos.map((c) => `${c.emoji} ${c.name}`).join(', ') || undefined,
     seconds: Math.round(runSeconds),
   };
+  noteSplits();
+  const splits = runSplits?.length ? runSplits.join(',') : undefined;
   clearRun();
   clearBeat();
   if (game.mode === 'daily' || game.mode === 'endless') noteRun(game.mode, 'end', game.floor, signedIn());
@@ -804,6 +831,7 @@ function finishRun(abandoned = false) {
     killed_by: result.killedBy,
     log: game.header() + game.log,
     seconds: result.seconds,
+    ...(splits ? { splits } : {}),
   });
   window.clearTimeout(overlayTimer);
   overlayTimer = window.setTimeout(() => {

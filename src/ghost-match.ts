@@ -22,6 +22,51 @@ export function raceFloorGuess(run: { floor: number; turns: number; seconds: num
   return Math.max(1, run.floor * Math.min(1, moves / inputs));
 }
 
+/** A ghost's quickest and slowest move when it keeps a floor's own time (a floor left idle doesn't freeze it). */
+export const MOVE_MS = { min: 180, max: 3000 };
+
+/** A run's floor times, from what the server stores ("12,25,40": seconds of play when floors 2, 3, 4 began). Empty if missing or garbled. */
+export function parseSplits(v: unknown): number[] {
+  if (typeof v !== 'string' || !/^\d+(,\d+)*$/.test(v)) return [];
+  const out = v.split(',').map(Number);
+  return out.every((x, i) => i === 0 || x >= out[i - 1]) ? out : [];
+}
+
+/**
+ * When a ghost plays each move, in ms from the start: each floor's moves spread evenly over the
+ * time that floor really took (within `MOVE_MS` a move), floor after floor, so it hurries through
+ * easy floors and stops to think where the player did. `starts[f]` is the first move made on floor f + 1, `walked` the moves known,
+ * `total` the run's moves, `splits` from `parseSplits`, `seconds` the run's play time. A floor
+ * with no times (an older run) goes at the run's even pace, `every`.
+ */
+export function ghostSchedule(starts: number[], walked: number, total: number, splits: number[], seconds: number, every: number): number[] {
+  const at: number[] = [];
+  let t = 0;
+  for (let f = 0; f < starts.length; f++) {
+    const a = starts[f], b = f + 1 < starts.length ? starts[f + 1] : walked;
+    if (b <= a) continue;
+    const begin = f === 0 ? 0 : splits[f - 1];
+    const end = f + 1 < starts.length ? splits[f] : b >= total ? seconds : undefined;
+    const timed = begin !== undefined && end !== undefined && end >= begin;
+    const per = timed ? Math.max(MOVE_MS.min, Math.min(MOVE_MS.max, ((end - begin) * 1000) / (b - a))) : every;
+    for (let k = 1; k <= b - a; k++) at.push(t + k * per);
+    t = at[at.length - 1];
+  }
+  return at;
+}
+
+/** How many of its moves a ghost has made `ms` into the race: by its schedule, then at its even pace past the end of it. */
+export function movesBy(at: number[], every: number, ms: number, total: number): number {
+  let lo = 0, hi = at.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (at[mid] <= ms) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo === at.length) lo += Math.max(0, Math.floor((ms - (at[lo - 1] ?? 0)) / every));
+  return Math.min(total, lo);
+}
+
 /**
  * The floor to aim a ghost at: a touch past the player's best race. With no race yet, a guess
  * from their deepest Endless floor. Deep players don't go deep in five minutes: over 30 days,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ghostOrder, ghostPace, raceFloorGuess, raceTarget } from './ghost-match';
+import { ghostOrder, ghostPace, ghostSchedule, movesBy, parseSplits, raceFloorGuess, raceTarget } from './ghost-match';
 
 const ghosts = (...reach: number[]) => reach.map((r, i) => ({ reach: r, id: i }));
 
@@ -30,5 +30,42 @@ describe('ghost matching', () => {
     expect(ghostPace(10, 1000)).toBe(260);
     expect(ghostPace(5000, 1000)).toBe(1100);
     expect(ghostPace(600, 1000)).toBe(600);
+  });
+});
+
+describe('a ghost at its own speed', () => {
+  it('reads floor times, and refuses garbled ones', () => {
+    expect(parseSplits('12,25,40')).toEqual([12, 25, 40]);
+    expect(parseSplits('12,9')).toEqual([]);
+    expect(parseSplits('12, 25')).toEqual([]);
+    expect(parseSplits(null)).toEqual([]);
+  });
+  it('spreads each floor over the time it really took', () => {
+    // Floor 1: moves 0-9 over 10 s. Floor 2: moves 10-29 over 6 s. Floor 3: 30-39, to the end at 26 s.
+    const at = ghostSchedule([0, 10, 30], 40, 40, [10, 16], 26, 650);
+    expect(at).toHaveLength(40);
+    expect(at[9]).toBe(10_000);
+    expect(at[10]).toBe(10_300);
+    expect(at[29]).toBe(16_000);
+    expect(at[39]).toBe(26_000);
+    expect(movesBy(at, 650, 10_000, 40)).toBe(10);
+    expect(movesBy(at, 650, 16_000, 40)).toBe(30);
+  });
+  it('keeps a floor left idle from freezing the ghost', () => {
+    // 5 moves over 5 minutes is a minute a move: held to 3 s.
+    const at = ghostSchedule([0, 5], 6, 6, [300], 301, 1000);
+    expect(at[4]).toBe(15_000);
+    // and the next floor follows straight on, not after the five minutes the player sat there
+    expect(at[5]).toBe(16_000);
+  });
+  it('an older run without floor times keeps its even pace', () => {
+    const at = ghostSchedule([0, 10, 30], 40, 40, [], 26, 650);
+    expect(at[0]).toBe(650);
+    expect(at[39]).toBe(26_000);
+    expect(movesBy([], 650, 6_500, 40)).toBe(10);
+  });
+  it('carries on at the even pace past the moves it worked out', () => {
+    expect(movesBy([500, 1000], 400, 2_000, 99)).toBe(4);
+    expect(movesBy([500, 1000], 400, 2_000, 3)).toBe(3);
   });
 });

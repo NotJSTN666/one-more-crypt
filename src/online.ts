@@ -8,7 +8,7 @@ import type { Mode } from './game';
 import { siteUrl } from './share';
 import { dailyNumber, weekStart } from './daily';
 import { hashSeed } from './rng';
-import { ghostOrder, raceFloorGuess } from './ghost-match';
+import { ghostOrder, parseSplits, raceFloorGuess } from './ghost-match';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -38,6 +38,8 @@ export interface RunSubmission {
   log: string;
   /** Seconds of active play. */
   seconds?: number;
+  /** Seconds of play when each floor from 2 on began ("12,25,40"), for race ghosts. */
+  splits?: string;
 }
 
 export interface BoardRow {
@@ -841,7 +843,7 @@ export async function callForRacers(): Promise<boolean> {
   }
 }
 
-export interface RaceGhost { name: string; seed: number; log: string; floor: number; kills: number; turns: number; seconds: number }
+export interface RaceGhost { name: string; seed: number; log: string; floor: number; kills: number; turns: number; seconds: number; /** Seconds of play when each floor from 2 on began (empty for older runs). */ splits: number[] }
 
 /**
  * Recent Endless runs by real players to race against when nobody is waiting, those that get
@@ -865,9 +867,9 @@ export async function raceGhosts(target: number): Promise<RaceGhost[]> {
       .slice(0, GHOST_SHORTLIST)
       .map((x) => x.r);
     if (!picked.length) return [];
-    const logs = await sb.from('runs').select('id, log').in('id', picked.map((r) => Number(r.id)));
-    const logOf = new Map(((logs.data ?? []) as { id: number; log: unknown }[]).map((l) => [Number(l.id), l.log]));
-    const rows = picked.map((r): Record<string, unknown> => ({ ...r, log: logOf.get(Number(r.id)) })).filter(raceable);
+    const logs = await sb.from('runs').select('id, log, splits').in('id', picked.map((r) => Number(r.id)));
+    const logOf = new Map(((logs.data ?? []) as { id: number; log: unknown; splits: unknown }[]).map((l) => [Number(l.id), l]));
+    const rows = picked.map((r): Record<string, unknown> => ({ ...r, log: logOf.get(Number(r.id))?.log, splits: logOf.get(Number(r.id))?.splits })).filter(raceable);
     const ids = [...new Set(rows.map((r) => String(r.user_id)))];
     const names = new Map<string, string>();
     if (ids.length) {
@@ -883,9 +885,9 @@ export async function raceGhosts(target: number): Promise<RaceGhost[]> {
 /** How many ghosts a race will try (each is replayed to check this version still walks it). */
 export const GHOST_SHORTLIST = 12;
 
-const GHOST_COLS = 'user_id, seed, floor, kills, turns, log, seconds';
+const GHOST_COLS = 'user_id, seed, floor, kills, turns, log, seconds, splits';
 const asGhost = (r: Record<string, unknown>, name: string): RaceGhost => ({
-  name, seed: Number(r.seed), log: String(r.log), floor: Number(r.floor) || 1, kills: Number(r.kills) || 0, turns: Number(r.turns) || 0, seconds: Number(r.seconds) || 0,
+  name, seed: Number(r.seed), log: String(r.log), floor: Number(r.floor) || 1, kills: Number(r.kills) || 0, turns: Number(r.turns) || 0, seconds: Number(r.seconds) || 0, splits: parseSplits(r.splits),
 });
 const raceable = (r: Record<string, unknown>) => typeof r.log === 'string' && (r.log as string).startsWith('#');
 

@@ -122,6 +122,12 @@ alter table public.runs add column if not exists seconds int;
 alter table public.runs drop constraint if exists runs_seconds_range;
 alter table public.runs add constraint runs_seconds_range check (seconds is null or seconds between 0 and 172800) not valid;
 
+-- Seconds of play when each floor from 2 on began ("12,25,40"), so a race ghost can take each
+-- floor at its real speed. Whole numbers, commas between, at most 500 floors. Older runs have none.
+alter table public.runs add column if not exists splits text;
+alter table public.runs drop constraint if exists runs_splits_shape;
+alter table public.runs add constraint runs_splits_shape check (splits is null or (length(splits) <= 4000 and splits ~ '^[0-9]{1,6}(,[0-9]{1,6})*$')) not valid;
+
 -- A real run's input log grows with every floor (13 or more characters a floor in every real
 -- run so far), and its relics are emoji. A forged run once posted floor 419 with a 21-character
 -- log and relics typed as "=*".

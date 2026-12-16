@@ -23,7 +23,7 @@
 
 import { HERO_BY_ID } from './content';
 import { Game } from './game';
-import { codeSeed, ghostOrder, ghostPace, RACE_MS, raceTarget } from './ghost-match';
+import { codeSeed, ghostOrder, ghostPace, ghostSchedule, MOVE_MS, movesBy, RACE_MS, raceTarget } from './ghost-match';
 import { ONLINE, callForRacers, ghostBySeed, ghostsOf, livePlayers as onlinePlayers, onLiveCall as onlineCall, onLivePlayers as onlinePlayersChange, raceGhosts, raceLink, refreshLiveTag, sendLiveCall as onlineSend, setLiveTag, type LivePlayer, type RaceGhost, type RaceLink } from './online';
 import { Renderer } from './render';
 import { copyText, siteUrl } from './share';
@@ -84,8 +84,9 @@ interface Rival {
   log: string;
   applied: number;
   nextAt: number;
-  /** A ghost's inputs are let out at the pace of the recorded run (0 for a live racer). */
+  /** A ghost's inputs are let out at the pace of the recorded run (0 for a live racer): when each is due, ms into the race, and the even pace past those. */
   ghostEvery: number;
+  ghostAt: number[];
   done: Result | null;
   goneAt: number;
 }
@@ -132,7 +133,7 @@ export const raceOn = () => Boolean(race && (race.phase === 'run' || race.phase 
 
 const raceUrl = (code: string) => `${siteUrl()}?race=${code}&ref=race`;
 const newCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
-const newRival = (id: string, name: string): Rival => ({ id, name: name.slice(0, 24) || 'A rival', game: null, renderer: null, el: null, log: '', applied: 0, nextAt: 0, ghostEvery: 0, done: null, goneAt: 0 });
+const newRival = (id: string, name: string): Rival => ({ id, name: name.slice(0, 24) || 'A rival', game: null, renderer: null, el: null, log: '', applied: 0, nextAt: 0, ghostEvery: 0, ghostAt: [], done: null, goneAt: 0 });
 const fell = (g: Game | null) => (g?.phase as string | undefined) === 'dead';
 
 function blank(code: string, kind: Race['kind'], role: Race['role']): Race {
@@ -869,7 +870,7 @@ async function startGhostRace(want: { seed?: number; name?: string } = {}) {
     // then walked for real to where each ghost stands at 5:00.
     const target = raceTarget(host.bestEndless(), host.bestRace());
     const list = await raceGhosts(target);
-    all = ghostOrder(list.map((g) => ({ g, reach: reachAtBell(g) })), target).map((x) => x.g);
+    all = ghostOrder(list.map((g) => ({ g, reach: planGhost(g)?.reach ?? 0 })), target).map((x) => x.g);
   }
   if (race !== r) return;
   // Only a run this version of the game replays to the floor it was recorded at will do.
@@ -900,7 +901,9 @@ async function startGhostRace(want: { seed?: number; name?: string } = {}) {
   r.head = pick.log.slice(0, pick.log.length - inputs.length);
   const ghost = newRival('ghost', pick.name);
   ghost.log = inputs;
-  ghost.ghostEvery = ghostPace(pick.seconds, inputs.length);
+  const plan = planGhost(pick);
+  ghost.ghostEvery = plan?.every ?? ghostPace(pick.seconds, inputs.length);
+  ghost.ghostAt = plan?.at ?? [];
   r.rivals = [ghost];
   countdown(COUNTDOWN_MS);
 }
@@ -1085,7 +1088,7 @@ export function raceFrame(dt: number) {
   for (const v of r.rivals) {
     if (!v.game || !v.renderer) continue;
     // ---- their inputs, one at a time so the board moves like a played game ----
-    const have = v.ghostEvery ? Math.min(v.log.length, Math.floor((now - r.startAt) / v.ghostEvery)) : v.log.length;
+    const have = v.ghostEvery ? movesBy(v.ghostAt, v.ghostEvery, now - r.startAt, v.log.length) : v.log.length;
     if (v.applied < have && now >= v.nextAt && !fell(v.game)) {
       // (far behind, as after a hiccup on the line: catch up quickly)
       const n = have - v.applied > 12 ? 4 : 1;
@@ -1197,21 +1200,42 @@ const level = (a: Result, b: Result) => a.floor === b.floor && a.kills === b.kil
  * Where a ghost will stand when the clock runs out. Its run is a recording, so it can be played
  * ahead: "See the result now" judges it on its whole race, not on the floor it had reached so far.
  */
-/** The floor a recorded run's ghost stands on when the race ends (0 if this version can't walk its log). */
-function reachAtBell(g: RaceGhost): number {
+/**
+ * How a recorded run's ghost will race: when each move is due (each floor at its real speed, where
+ * the run kept its floor times) and the floor it stands on when the race ends. The run is walked
+ * only as far as the race can take it. Null if this version can't walk its log.
+ */
+function planGhost(g: RaceGhost): { at: number[]; every: number; reach: number } | null {
   try {
     const { inputs, config } = Game.parseLog(g.log);
-    const n = Math.min(inputs.length, Math.floor(RACE_MS / ghostPace(g.seconds, inputs.length)));
+    const every = ghostPace(g.seconds, inputs.length);
     const run = new Game('endless', g.seed, 0, config);
-    for (let i = 0; i < n && !fell(run); i++) run.applyInput(inputs[i]);
-    return run.floor;
+    // The first move made on each floor; floors skipped by a fall share one.
+    const starts = [0];
+    const cap = Math.ceil(RACE_MS / MOVE_MS.min);
+    let walked = 0;
+    while (walked < inputs.length && walked < cap && !fell(run)) {
+      run.applyInput(inputs[walked++]);
+      while (starts.length < run.floor) starts.push(walked);
+      // A floor this run reached well after the bell: the race is over by then (the slack covers
+      // idle time the schedule leaves out; anything past what's walked goes at the even pace).
+      const began = g.splits[run.floor - 2];
+      if (began !== undefined && began * 1000 > RACE_MS + 120_000) break;
+      if (!g.splits.length && walked * every > RACE_MS) break;
+    }
+    const total = fell(run) ? walked : inputs.length;
+    const at = ghostSchedule(starts, walked, total, g.splits, g.seconds, every);
+    const n = movesBy(at, every, RACE_MS, total);
+    let floor = 1;
+    while (floor < starts.length && starts[floor] <= n) floor++;
+    return { at, every, reach: floor };
   } catch {
-    return 0;
+    return null;
   }
 }
 
 function ghostEnd(r: Race, v: Rival): Result {
-  const reach = Math.min(v.log.length, Math.floor(RACE_MS / v.ghostEvery!));
+  const reach = movesBy(v.ghostAt, v.ghostEvery, RACE_MS, v.log.length);
   const g = new Game('endless', r.seed, 0, Game.parseLog(r.head).config);
   for (let i = 0; i < reach && !fell(g); i++) g.applyInput(v.log[i]);
   return { floor: g.floor, kills: g.kills, dead: fell(g) };
