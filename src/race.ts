@@ -870,7 +870,7 @@ async function startGhostRace(want: { seed?: number; name?: string } = {}) {
     // then walked for real to where each ghost stands at 5:00.
     const target = raceTarget(host.bestEndless(), host.bestRace());
     const list = await raceGhosts(target);
-    all = ghostOrder(list.map((g) => ({ g, reach: planGhost(g)?.reach ?? 0 })), target).map((x) => x.g);
+    all = ghostOrder(list.map((g) => ({ g, timed: g.splits.length > 0, reach: planGhost(g)?.reach ?? 0 })), target).map((x) => x.g);
   }
   if (race !== r) return;
   // Only a run this version of the game replays to the floor it was recorded at will do.

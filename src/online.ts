@@ -876,16 +876,18 @@ export async function raceGhosts(target: number): Promise<RaceGhost[]> {
   if (!ONLINE) return [];
   try {
     const sb = await client();
-    const { data, error } = await sb
-      .from('runs')
-      .select('id, user_id, seed, floor, kills, turns, seconds')
-      .eq('mode', 'endless')
-      .gte('floor', 4)
-      .gt('seconds', 30)
-      .order('created_at', { ascending: false })
-      .limit(200);
-    if (error || !Array.isArray(data)) return [];
-    const picked = ghostOrder((data as Record<string, unknown>[]).map((r) => ({ r, reach: raceFloorGuess({ floor: Number(r.floor) || 1, turns: Number(r.turns) || 0, seconds: Number(r.seconds) || 0 }) })), target)
+    const recent = () => sb.from('runs').select('id, user_id, seed, floor, kills, turns, seconds').eq('mode', 'endless').gte('floor', 4).gt('seconds', 30);
+    // The last 200 Endless runs, and the last 100 that saved their floor times (fewer of those so
+    // far, so they're looked for further back): timed runs go first, as they keep each floor's pace.
+    const [all, withTimes] = await Promise.all([
+      recent().order('created_at', { ascending: false }).limit(200),
+      recent().not('splits', 'is', null).order('created_at', { ascending: false }).limit(100),
+    ]);
+    if (all.error || !Array.isArray(all.data)) return [];
+    const timed = new Set(((withTimes.data ?? []) as Record<string, unknown>[]).map((r) => Number(r.id)));
+    const byId = new Map<number, Record<string, unknown>>();
+    for (const r of [...(all.data as Record<string, unknown>[]), ...((withTimes.data ?? []) as Record<string, unknown>[])]) byId.set(Number(r.id), r);
+    const picked = ghostOrder([...byId.values()].map((r) => ({ r, timed: timed.has(Number(r.id)), reach: raceFloorGuess({ floor: Number(r.floor) || 1, turns: Number(r.turns) || 0, seconds: Number(r.seconds) || 0 }) })), target)
       .slice(0, GHOST_SHORTLIST)
       .map((x) => x.r);
     if (!picked.length) return [];

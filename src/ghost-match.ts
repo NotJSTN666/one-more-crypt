@@ -79,14 +79,20 @@ export function raceTarget(bestEndless: number, bestRace = 0): number {
 }
 
 /**
- * Candidates in the order to try them: those within the band round the target first (closest
- * first, ties shuffled), then the rest at random. `rand` is injectable for tests.
+ * Candidates in the order to try them: those within the band round the target first, then the rest
+ * at random. In each group, runs that saved their floor times (`timed`) come before older ones, as
+ * they keep the pace the player really had on each floor; within that, closest first, ties shuffled.
+ * `rand` is injectable for tests.
  */
-export function ghostOrder<T extends { reach: number }>(all: T[], target: number, rand: () => number = Math.random): T[] {
+export function ghostOrder<T extends { reach: number; timed?: boolean }>(all: T[], target: number, rand: () => number = Math.random): T[] {
   const lo = target * 0.7, hi = target * 1.4;
-  const keyed = all.map((g) => ({ g, near: g.reach >= lo && g.reach <= hi, d: Math.abs(g.reach - target), r: rand() }));
+  const keyed = all.map((g) => ({ g, near: g.reach >= lo && g.reach <= hi, timed: !!g.timed, d: Math.abs(g.reach - target), r: rand() }));
   return keyed
-    .sort((a, b) => (a.near === b.near ? (a.near ? a.d - b.d || a.r - b.r : a.r - b.r) : a.near ? -1 : 1))
+    .sort((a, b) => {
+      if (a.near !== b.near) return a.near ? -1 : 1;
+      if (a.timed !== b.timed) return a.timed ? -1 : 1;
+      return a.near ? a.d - b.d || a.r - b.r : a.r - b.r;
+    })
     .map((k) => k.g);
 }
 

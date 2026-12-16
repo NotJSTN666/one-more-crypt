@@ -17,6 +17,11 @@ describe('ghost matching', () => {
     expect(order.slice(0, 3)).toEqual([24, 18, 30]);
     expect(order.slice(3).sort((a, b) => a - b)).toEqual([5, 60, 110]);
   });
+  it('tries a run with floor times before an older one near the mark, but never over the band', () => {
+    const pool = [{ reach: 23, timed: false }, { reach: 29, timed: true }, { reach: 18, timed: false }, { reach: 100, timed: true }, { reach: 5, timed: false }];
+    const order = ghostOrder(pool, 23, () => 0.5);
+    expect(order.map((g) => g.reach)).toEqual([29, 23, 18, 100, 5]);
+  });
   it('a new player meets an early-floor ghost, not a deep one', () => {
     expect(ghostOrder(ghosts(40, 9, 70, 7), raceTarget(0), () => 0.5).at(0)?.reach).toBe(7);
   });
