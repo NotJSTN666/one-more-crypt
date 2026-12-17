@@ -52,6 +52,8 @@ const seed = async (extra = {}) => {
   await p.evaluate(async (extra) => {
     const { ACHIEVEMENTS } = await import('/src/content.ts');
     localStorage.clear();
+    // (the Daily's crypt as if the server had already handed it out, so a Daily starts with no server)
+    localStorage.setItem('omc:daily-seeds', JSON.stringify(Object.fromEntries(Array.from({ length: 60 }, (_, i) => [60 + i, 424242]))));
     localStorage.setItem('cryptfall:v1', JSON.stringify({ seenLogin: true, seenOnlineLogin: true, tutorialDone: true, name: 'Gravekeeper', bestEndless: 31, totals: { runs: 40, bestDaily: 12 } }));
     for (const [k, v] of [['omc:news-read-day', '2099-01-01'], ['omc:news', 'story-act1'], ['omc:news-bell', '1'], ['omc:ns-intro', '1'], ['omc:news-midwinter-2026', '1'], ['omc:delve-clip', '1'], ['omc:android-test', 'no'], ['omc:invite-ask', '{"no":9}'], ['omc:tips-seen', JSON.stringify(['ossuary', 'wardrobe', 'hall', 'grimoire', 'board', 'delve', 'race', 'hollow', 'quests', 'raid', 'heroes'])]]) localStorage.setItem(k, v);
     localStorage.setItem('wardenfall:meta', JSON.stringify({ gifts: ['keepersfavour'],
