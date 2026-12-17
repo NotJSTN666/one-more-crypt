@@ -29,16 +29,16 @@
 
       // ---------- the day's look ----------
       // Posted one a day, the films shouldn't all look alike: each Daily gets one of seven looks
-      // (lettering, light, weather, walls, cuts and letterbox, and the music's key), on top of one
+      // (lettering, light, weather, walls, the colour of a flash cut, and the music's key), on top of one
       // of four openings, so the same pairing comes round only every four weeks.
       const THEMES = [
-        { name: 'ember', font: 'Pirata One', lit: '255,180,110', hi: '#ffd27a', ink: '#e8dcc4', bg: '#06040a', fx: 'embers', fxc: '255,150,50', wall: ['#0c0910', '#1a1420'], bars: true, cut: '', shift: 0 },
-        { name: 'frost', font: 'Grenze Gotisch', weight: '700', lit: '140,200,255', hi: '#bfe6ff', ink: '#e6f0ff', bg: '#03070d', fx: 'snow', fxc: '220,235,255', wall: ['#070b12', '#141d2a'], bars: false, cut: '255,255,255', shift: 2 },
-        { name: 'blood', font: 'Metal Mania', lit: '255,95,95', hi: '#ff9a8a', ink: '#f0d8d0', bg: '#0a0305', fx: 'ash', fxc: '170,150,150', wall: ['#100608', '#24100f'], bars: true, cut: '255,60,60', shift: -2 },
-        { name: 'plague', font: 'New Rocker', lit: '130,240,150', hi: '#c4ff9e', ink: '#dfeedd', bg: '#040805', fx: 'motes', fxc: '150,255,140', wall: ['#070c08', '#142017'], bars: false, cut: '', shift: 3 },
-        { name: 'void', font: 'Cinzel Decorative', weight: '700', lit: '200,150,255', hi: '#e2c8ff', ink: '#e8e0f4', bg: '#05030b', fx: 'sparks', fxc: '190,140,255', wall: ['#0a0712', '#1b1328'], bars: true, cut: '200,150,255', shift: -3 },
-        { name: 'gilded', font: 'IM Fell English SC', lit: '255,215,120', hi: '#ffe08a', ink: '#f2e6c8', bg: '#080604', fx: 'motes', fxc: '255,210,110', wall: ['#0e0b06', '#211a0e'], bars: false, cut: '', shift: 5 },
-        { name: 'storm', font: 'Jacquard 24', lit: '120,220,230', hi: '#a6f4ff', ink: '#d9f2f4', bg: '#030809', fx: 'rain', fxc: '170,220,235', wall: ['#060b0c', '#122023'], bars: true, cut: '220,245,255', shift: -5 },
+        { name: 'ember', font: 'Pirata One', lit: '255,180,110', hi: '#ffd27a', ink: '#e8dcc4', bg: '#06040a', fx: 'embers', fxc: '255,150,50', wall: ['#0c0910', '#1a1420'], cut: '', shift: 0 },
+        { name: 'frost', font: 'Grenze Gotisch', weight: '700', lit: '140,200,255', hi: '#bfe6ff', ink: '#e6f0ff', bg: '#03070d', fx: 'snow', fxc: '220,235,255', wall: ['#070b12', '#141d2a'], cut: '255,255,255', shift: 2 },
+        { name: 'blood', font: 'Metal Mania', lit: '255,95,95', hi: '#ff9a8a', ink: '#f0d8d0', bg: '#0a0305', fx: 'ash', fxc: '170,150,150', wall: ['#100608', '#24100f'], cut: '255,60,60', shift: -2 },
+        { name: 'plague', font: 'New Rocker', lit: '130,240,150', hi: '#c4ff9e', ink: '#dfeedd', bg: '#040805', fx: 'motes', fxc: '150,255,140', wall: ['#070c08', '#142017'], cut: '', shift: 3 },
+        { name: 'void', font: 'Cinzel Decorative', weight: '700', lit: '200,150,255', hi: '#e2c8ff', ink: '#e8e0f4', bg: '#05030b', fx: 'sparks', fxc: '190,140,255', wall: ['#0a0712', '#1b1328'], cut: '200,150,255', shift: -3 },
+        { name: 'gilded', font: 'IM Fell English SC', lit: '255,215,120', hi: '#ffe08a', ink: '#f2e6c8', bg: '#080604', fx: 'motes', fxc: '255,210,110', wall: ['#0e0b06', '#211a0e'], cut: '', shift: 5 },
+        { name: 'storm', font: 'Jacquard 24', lit: '120,220,230', hi: '#a6f4ff', ink: '#d9f2f4', bg: '#030809', fx: 'rain', fxc: '170,220,235', wall: ['#060b0c', '#122023'], cut: '220,245,255', shift: -5 },
       ];
       const TH = THEMES[D.daily % THEMES.length];
       // the day's highlight colour as r,g,b, for light and glows
@@ -69,15 +69,41 @@
       // Each Daily opens on one of four hooks, and is drawn in the day's look (THEMES above).
       const LIT = TH.lit;
       const HOOK = D.daily % 4; // 0 the candle, 1 the graveyard, 2 who got this deep, 3 could you
+      // Beyond the look, the film itself changes too: the order of the middle scenes, how the cuts
+      // change, the frame round the picture, the camera's move, which way the heroes face and how the
+      // streaks stand. Each comes from its own hash of the Daily number, so the mix rarely repeats.
+      const pick = (salt, n) => {
+        let h = (Math.imul(D.daily, 2654435761) ^ Math.imul(salt, 40503)) >>> 0;
+        h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+        h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
+        return ((h ^ (h >>> 16)) >>> 0) % n;
+      };
+      const DAY = {
+        streaksFirst: pick(1, 2) === 1,
+        cut: ['dip', 'flash', 'iris', 'wipe'][pick(2, 4)],
+        frame: ['none', 'bars', 'border', 'round'][pick(3, 4)],
+        camera: ['still', 'push', 'pull'][pick(4, 3)],
+        drift: [-1, 0, 1][pick(5, 3)], // the picture rises, holds or sinks through the film
+        mirror: pick(6, 2) === 1,
+        podium: pick(7, 2) === 1, // the longest streak in the middle, the rest either side
+      };
 
       // ---------- chapters (seconds) ----------
       // Ten seconds, to keep attention: the hook, the fall, the count down to the deepest, the
       // longest streaks, the end card. The crypt gate is left out (a zero-length chapter), and so
       // are the streaks on a day with none to show.
       const STREAKS = (D.streaks ?? []).length > 0;
-      const C = STREAKS
-        ? { open: [0, 1.3], crypt: [1.3, 1.3], fall: [1.3, 3.8], five: [3.8, 6.6], faithful: [6.6, 8.3], end: [8.3, 10] }
-        : { open: [0, 1.5], crypt: [1.5, 1.5], fall: [1.5, 4.3], five: [4.3, 7.6], faithful: [7.6, 7.6], end: [7.6, 10] };
+      // On some days the streaks come before the deepest five.
+      let C;
+      if (STREAKS) {
+        C = { open: [0, 1.1], crypt: [1.1, 1.1], fall: [1.1, 3.1] };
+        const len = { five: 2.8, faithful: 2.6 };
+        let a = C.fall[1];
+        for (const k of DAY.streaksFirst ? ['faithful', 'five'] : ['five', 'faithful']) { C[k] = [a, a + len[k]]; a += len[k]; }
+        C.end = [a, 10];
+      } else {
+        C = { open: [0, 1.5], crypt: [1.5, 1.5], fall: [1.5, 4.3], five: [4.3, 7.6], faithful: [7.6, 7.6], end: [7.6, 10] };
+      }
       const TOTAL_S = 10;
       window.TOTAL = TOTAL_S * FPS;
       const within = (t, [a, b]) => t >= a && t < b;
@@ -85,7 +111,7 @@
       const CARD = STREAKS ? 0.4 : 0.5, ONE = C.five[0] + CARD * 4, DROP = ONE + (STREAKS ? 0.35 : 0.4);
 
       // ---------- text ----------
-      function words(text, x, y, size, { font = TH.font, color = '#fff', alpha = 1, glow = '', spacing = 0, align = 'center', max = 1000, weight = font === TH.font ? TH.weight ?? '' : '' } = {}) {
+      function words(text, x, y, size, { font = TH.font, color = '#fff', alpha = 1, glow = '', spacing = 0, align = 'center', max = 900, weight = font === TH.font ? TH.weight ?? '' : '' } = {}) {
         if (alpha <= 0) return;
         ctx.save();
         ctx.globalAlpha = clamp(alpha);
@@ -198,7 +224,7 @@
           // after the cut only, fading out fast
           const a = 0.7 * (1 - (t - s) / 0.18);
           if (t < s || a <= 0) return;
-          ctx.fillStyle = `rgba(${TH.cut},${a})`;
+          ctx.fillStyle = `rgba(${TH.cut || HIRGB},${a})`;
           ctx.fillRect(0, 0, W, H);
           return;
         }
@@ -206,6 +232,26 @@
         if (a <= 0) return;
         ctx.fillStyle = `rgba(0,0,0,${a})`;
         ctx.fillRect(0, 0, W, H);
+      }
+      /** The day's cut at time s: a dip to black, a flash, an iris or a wipe. */
+      function cutAt(t, s) {
+        if (DAY.cut === 'dip') return dip(t, s, 0.2);
+        if (DAY.cut === 'flash') return dip(t, s, 0.2, true);
+        const u = (t - s) / 0.2;
+        if (Math.abs(u) >= 1) return;
+        ctx.save();
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        if (DAY.cut === 'iris') {
+          ctx.rect(0, 0, W, H);
+          ctx.arc(W / 2, H / 2, (Math.hypot(W, H) / 2) * Math.abs(u), 0, Math.PI * 2);
+          ctx.fill('evenodd');
+        } else {
+          // down over the picture, then off the bottom
+          if (u < 0) ctx.rect(0, 0, W, H * (1 + u)); else ctx.rect(0, H * u, W, H * (1 - u));
+          ctx.fill();
+        }
+        ctx.restore();
       }
       function push(t0, t, from = 1, to = 1.06, cx = W / 2, cy = H / 2, d = 4) {
         const sc = from + (to - from) * clamp((t - t0) / d);
@@ -248,6 +294,8 @@
       function heroAt(fit, x, y, size, t, { alpha = 1, white = 0, rim = '' } = {}) {
         const img = sprite(fit);
         ctx.imageSmoothingEnabled = false;
+        ctx.save();
+        if (DAY.mirror) { ctx.translate(x * 2 + size, 0); ctx.scale(-1, 1); }
         ctx.globalAlpha = alpha;
         if (fit?.aura) drawAura(ctx, fit.aura, x + size / 2, y + size, size, t, 'back');
         ctx.globalAlpha = alpha;
@@ -256,6 +304,7 @@
         if (white > 0) { ctx.globalAlpha = alpha * white; ctx.drawImage(tint(img, '#ffffff'), x, y, size, size); }
         ctx.globalAlpha = alpha;
         if (fit?.aura) drawAura(ctx, fit.aura, x + size / 2, y + size, size, t, 'front');
+        ctx.restore();
         ctx.globalAlpha = 1;
       }
 
@@ -342,7 +391,7 @@
       // ---------- the fall: down the crypt, past where everyone fell ----------
       const K = 46; // pixels per floor
       const wy = (f) => f * K;
-      const FALL_IN = 0.1, FALL_D = STREAKS ? 1.9 : 2.2; // when the camera starts and how long it takes
+      const FALL_IN = 0.1, FALL_D = STREAKS ? 1.45 : 2.2; // when the camera starts and how long it takes
       const camAt = (tt) => wy(-5) + (wy(maxF) - wy(-5)) * ease(clamp((tt - FALL_IN) / FALL_D));
       const landAt = C.fall[0] + FALL_IN + FALL_D;
       const bandColor = (f) => {
@@ -464,7 +513,7 @@
         words(String(fNow), WIDE ? 190 : W / 2, WIDE ? 215 : 340, WIDE ? 90 : 110, { font: 'Silkscreen', color: fNow >= 60 ? '#d8c0ff' : '#ffffff', glow: 'rgba(0,0,0,0.9)' });
         if (landed) {
           const a = rise(tt, FALL_IN + FALL_D + 0.15);
-          words(`Only one reached floor ${maxF}.`, W / 2, (WIDE ? H - 170 : 1300) + (1 - a) * 30, 84, { color: TH.hi, alpha: a, glow: 'rgba(0,0,0,0.9)', max: 960 });
+          words(`Only one reached floor ${maxF}.`, W / 2, (WIDE ? H - 170 : 1300) + (1 - a) * 30, 84, { color: TH.hi, alpha: a, glow: 'rgba(0,0,0,0.9)', max: 900 });
         }
         return sy(wy(60));
       }
@@ -498,7 +547,7 @@
         heroAt(p.fit, MID - 190, 640, 380, t, { white: clamp(1 - tt / 0.22) });
         const a = rise(tt, 0.08, 0.3);
         small(gold ? 'THE DEEPEST' : `#${p.rank}`, 330, 34, gold ? TH.hi : '#9a8fa8', a);
-        words(p.name, MID, 1210 + (1 - a) * 24, 132, { color: gold ? TH.hi : '#ffffff', alpha: a, glow: gold ? `rgba(${HIRGB},0.6)` : 'rgba(0,0,0,0.9)', max: 940 });
+        words(p.name, MID, 1210 + (1 - a) * 24, 132, { color: gold ? TH.hi : '#ffffff', alpha: a, glow: gold ? `rgba(${HIRGB},0.6)` : 'rgba(0,0,0,0.9)', max: 880 });
         small(`FLOOR ${p.floor}`, 1310 + (1 - a) * 24, 56, gold ? '#ffffff' : TH.hi, rise(tt, 0.18, 0.3), 10);
       }
       function fiveScene(t) {
@@ -520,7 +569,7 @@
           card(five[0], tt, t, true);
           ctx.restore();
           const f = clamp(1 - tt / 0.35);
-          if (f > 0) { ctx.fillStyle = `rgba(255,214,140,${0.6 * f})`; ctx.fillRect(-W, -H, 4 * W, 4 * H); }
+          if (f > 0) { ctx.fillStyle = `rgba(${HIRGB},${0.6 * f})`; ctx.fillRect(-W, -H, 4 * W, 4 * H); }
         }
       }
 
@@ -530,10 +579,11 @@
       // it sits above the address tag.
       const faithful = (D.streaks ?? []).slice(0, 5).map(([name, days, fit], i, all) => {
         const n = all.length;
-        return { name, days, fit, x: 540 + (i - (n - 1) / 2) * (WIDE ? 300 : 204) };
+        const slot = DAY.podium ? [[0], [0, 1], [1, 0, 2], [1, 2, 0, 3], [2, 1, 3, 0, 4]][n - 1][i] : i;
+        return { name, days, fit, x: 540 + (slot - (n - 1) / 2) * (WIDE ? 300 : 204) };
       });
       const longest = Math.max(1, ...faithful.map((p) => p.days));
-      const LIGHT = (i) => 0.25 + i * 0.12;
+      const LIGHT = (i) => 0.2 + i * 0.2; // one after another, slow enough to read each
       function faithfulScene(tt, t) {
         words('The Faithful', MID, 360, 130, { alpha: rise(tt, 0.02, 0.3), color: '#ffffff', glow: `rgba(${LIT},0.45)` });
         small('LONGEST DAILY STREAKS', 440, 30, '#9a8fa8', rise(tt, 0.1, 0.3));
@@ -598,7 +648,7 @@
           ctx.drawImage(tint(deepImg, '#0a0610'), MID - 190, 640 - bob, 380, 380);
           small(date, 330, 30, '#9a8fa8', 1);
           words(`Floor ${maxF}.`, MID, 520, 150, { color: '#ffffff', glow: `rgba(${LIT},0.6)` });
-          words('Who got this deep?', MID, 1230, 104, { alpha: rise(t, 0.45, 0.2), color: TH.ink, glow: 'rgba(0,0,0,0.9)', max: 960 });
+          words('Who got this deep?', MID, 1230, 104, { alpha: rise(t, 0.45, 0.2), color: TH.ink, glow: 'rgba(0,0,0,0.9)', max: 900 });
           small(`${n} WENT DOWN · ONE GOT HERE`, 1330, 30, '#9a8fa8', rise(t, 0.7));
         } else {
           // a dare: could you go as deep?
@@ -624,8 +674,8 @@
         const a = rise(tt, 0.05, 0.35);
         ctx.save();
         push(0, tt, 1.08, 1, MID, 800, 3.5);
-        words('One More', MID, 760, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
-        words('Crypt', MID, 930, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)' });
+        words('One More', MID, 760, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)', max: 860 });
+        words('Crypt', MID, 930, 180, { color: '#d23a46', alpha: a, glow: 'rgba(210,58,70,0.85)', max: 860 });
         ctx.restore();
         words("Today's crypt is open.", MID, 1120, 84, { color: '#ffffff', alpha: rise(tt, 0.35) });
         small('FREE · PHONE OR PC', 1240, 30, TH.ink, rise(tt, 0.6));
@@ -637,6 +687,12 @@
         ctx.fillStyle = TH.bg;
         ctx.fillRect(0, 0, W, H);
         ctx.save();
+        // the day's camera: still, pushing in or pulling out, drifting up or down over the ten seconds
+        const u = t / TOTAL_S;
+        const zs = DAY.camera === 'push' ? 1 + 0.05 * u : DAY.camera === 'pull' ? 1.05 - 0.05 * u : 1;
+        ctx.translate(W / 2, H / 2 + DAY.drift * 30 * (u - 0.5));
+        ctx.scale(zs, zs);
+        ctx.translate(-W / 2, -H / 2);
         // (the opening stages its own words over a picture that fills the frame)
         const staged = !within(t, C.open) && !within(t, C.crypt) && !within(t, C.fall);
         MID = staged ? 540 : W / 2;
@@ -674,13 +730,22 @@
         embers(t, 46, within(t, C.five) && t < DROP && t >= ONE ? 0.2 : 1);
         shade(W / 2, H / 2, H * 0.3, H * 0.75, 0.6);
         grain(i);
-        for (const k of ['crypt', 'fall', 'five', 'faithful', 'end']) if (C[k][1] > C[k][0]) dip(t, C[k][0], 0.2, !!TH.cut);
-        // the letterbox, on the looks that have one
-        if (TH.bars) {
+        for (const k of ['crypt', 'fall', 'five', 'faithful', 'end']) if (C[k][1] > C[k][0]) cutAt(t, C[k][0]);
+        // the day's frame: a letterbox, a thin border in the day's colour, a deep vignette, or none
+        if (DAY.frame === 'bars') {
           ctx.fillStyle = '#000';
           const bar = WIDE ? 44 : 110;
           ctx.fillRect(0, 0, W, bar);
           ctx.fillRect(0, H - bar, W, bar);
+        } else if (DAY.frame === 'border') {
+          const m = WIDE ? 28 : 40;
+          ctx.strokeStyle = `rgba(${HIRGB},0.55)`;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
+          ctx.fillStyle = `rgba(${HIRGB},0.8)`;
+          for (const [x, y] of [[m, m], [W - m, m], [m, H - m], [W - m, H - m]]) ctx.fillRect(x - 7, y - 7, 14, 14);
+        } else if (DAY.frame === 'round') {
+          shade(W / 2, H / 2, Math.min(W, H) * 0.42, Math.max(W, H) * 0.62, 0.85);
         }
         siteBadge(t);
       };
