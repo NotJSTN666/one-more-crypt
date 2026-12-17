@@ -28,18 +28,23 @@
       const FPS = 30;
 
       // ---------- the day's look ----------
-      // Posted one a day, the films shouldn't all look alike: each Daily gets one of seven looks
-      // (lettering, light, weather, walls, the colour of a flash cut, and the music's key), on top of one
-      // of four openings, so the same pairing comes round only every four weeks.
+      // Posted one a day, the films shouldn't all look alike: each Daily gets one of eleven looks
+      // (the sky's colours, lettering, light, weather, walls, the colour of a flash cut, and the
+      // music's key), on top of one of four openings.
       const THEMES = [
-        { name: 'ember', font: 'Pirata One', lit: '255,180,110', hi: '#ffd27a', ink: '#e8dcc4', bg: '#06040a', fx: 'embers', fxc: '255,150,50', wall: ['#0c0910', '#1a1420'], cut: '', shift: 0 },
-        { name: 'frost', font: 'Grenze Gotisch', weight: '700', lit: '140,200,255', hi: '#bfe6ff', ink: '#e6f0ff', bg: '#03070d', fx: 'snow', fxc: '220,235,255', wall: ['#070b12', '#141d2a'], cut: '255,255,255', shift: 2 },
-        { name: 'blood', font: 'Metal Mania', lit: '255,95,95', hi: '#ff9a8a', ink: '#f0d8d0', bg: '#0a0305', fx: 'ash', fxc: '170,150,150', wall: ['#100608', '#24100f'], cut: '255,60,60', shift: -2 },
-        { name: 'plague', font: 'New Rocker', lit: '130,240,150', hi: '#c4ff9e', ink: '#dfeedd', bg: '#040805', fx: 'motes', fxc: '150,255,140', wall: ['#070c08', '#142017'], cut: '', shift: 3 },
-        { name: 'void', font: 'Cinzel Decorative', weight: '700', lit: '200,150,255', hi: '#e2c8ff', ink: '#e8e0f4', bg: '#05030b', fx: 'sparks', fxc: '190,140,255', wall: ['#0a0712', '#1b1328'], cut: '200,150,255', shift: -3 },
-        { name: 'gilded', font: 'IM Fell English SC', lit: '255,215,120', hi: '#ffe08a', ink: '#f2e6c8', bg: '#080604', fx: 'motes', fxc: '255,210,110', wall: ['#0e0b06', '#211a0e'], cut: '', shift: 5 },
-        { name: 'storm', font: 'Jacquard 24', lit: '120,220,230', hi: '#a6f4ff', ink: '#d9f2f4', bg: '#030809', fx: 'rain', fxc: '170,220,235', wall: ['#060b0c', '#122023'], cut: '220,245,255', shift: -5 },
+        { name: 'ember', sky: ['#3c1707', '#0a0405'], font: 'Pirata One', lit: '255,180,110', hi: '#ffd27a', ink: '#e8dcc4', bg: '#06040a', fx: 'embers', fxc: '255,150,50', wall: ['#0c0910', '#1a1420'], cut: '', shift: 0 },
+        { name: 'frost', sky: ['#0c2a4c', '#03070d'], font: 'Grenze Gotisch', weight: '700', lit: '140,200,255', hi: '#bfe6ff', ink: '#e6f0ff', bg: '#03070d', fx: 'snow', fxc: '220,235,255', wall: ['#070b12', '#141d2a'], cut: '255,255,255', shift: 2 },
+        { name: 'blood', sky: ['#46081a', '#0a0204'], font: 'Metal Mania', lit: '255,95,95', hi: '#ff9a8a', ink: '#f0d8d0', bg: '#0a0305', fx: 'ash', fxc: '170,150,150', wall: ['#100608', '#24100f'], cut: '255,60,60', shift: -2 },
+        { name: 'plague', sky: ['#143f16', '#030803'], font: 'New Rocker', lit: '130,240,150', hi: '#c4ff9e', ink: '#dfeedd', bg: '#040805', fx: 'motes', fxc: '150,255,140', wall: ['#070c08', '#142017'], cut: '', shift: 3 },
+        { name: 'void', sky: ['#311055', '#06030c'], font: 'Cinzel Decorative', weight: '700', lit: '200,150,255', hi: '#e2c8ff', ink: '#e8e0f4', bg: '#05030b', fx: 'sparks', fxc: '190,140,255', wall: ['#0a0712', '#1b1328'], cut: '200,150,255', shift: -3 },
+        { name: 'gilded', sky: ['#43300a', '#080604'], font: 'IM Fell English SC', lit: '255,215,120', hi: '#ffe08a', ink: '#f2e6c8', bg: '#080604', fx: 'motes', fxc: '255,210,110', wall: ['#0e0b06', '#211a0e'], cut: '', shift: 5 },
+        { name: 'storm', sky: ['#0b363d', '#020708'], font: 'Jacquard 24', lit: '120,220,230', hi: '#a6f4ff', ink: '#d9f2f4', bg: '#030809', fx: 'rain', fxc: '170,220,235', wall: ['#060b0c', '#122023'], cut: '220,245,255', shift: -5 },
+        { name: 'rose', sky: ['#4a1236', '#0b0308'], font: 'Pirata One', lit: '255,120,190', hi: '#ffb3dc', ink: '#f6e0ee', bg: '#0b0308', fx: 'motes', fxc: '255,140,200', wall: ['#12060e', '#2a1022'], cut: '255,120,190', shift: 1 },
+        { name: 'sunset', sky: ['#5a1f2e', '#140a2e'], font: 'Grenze Gotisch', weight: '700', lit: '255,150,90', hi: '#ffb36b', ink: '#f6e2d0', bg: '#0a0612', fx: 'embers', fxc: '255,140,90', wall: ['#120816', '#2a1428'], cut: '', shift: 4 },
+        { name: 'abyss', sky: ['#04284a', '#010409'], font: 'New Rocker', lit: '80,200,255', hi: '#7fe0ff', ink: '#d8f4ff', bg: '#010409', fx: 'motes', fxc: '120,220,255', wall: ['#03101a', '#0a2436'], cut: '120,220,255', shift: -1 },
+        { name: 'toxic', sky: ['#324304', '#060801'], font: 'Metal Mania', lit: '210,255,60', hi: '#e6ff7a', ink: '#f0f6d8', bg: '#060801', fx: 'sparks', fxc: '200,255,80', wall: ['#0b0f03', '#1c2408'], cut: '220,255,90', shift: 6 },
       ];
+      // eleven looks against four openings: the same pairing comes round only every 44 days
       const TH = THEMES[D.daily % THEMES.length];
       // the day's highlight colour as r,g,b, for light and glows
       const HIRGB = [1, 3, 5].map((k) => parseInt(TH.hi.slice(k, k + 2), 16)).join(',');
@@ -83,7 +88,8 @@
         cut: ['dip', 'flash', 'iris', 'wipe'][pick(2, 4)],
         frame: ['none', 'bars', 'border', 'round'][pick(3, 4)],
         camera: ['still', 'push', 'pull'][pick(4, 3)],
-        drift: [-1, 0, 1][pick(5, 3)], // the picture rises, holds or sinks through the film
+        drift: [-1, 0, 1][pick(5, 3)],
+        sky: ['top', 'bottom', 'centre'][pick(8, 3)], // where the day's colour is strongest // the picture rises, holds or sinks through the film
         mirror: pick(6, 2) === 1,
         podium: pick(7, 2) === 1, // the longest streak in the middle, the rest either side
       };
@@ -681,10 +687,31 @@
         small('FREE · PHONE OR PC', 1240, 30, TH.ink, rise(tt, 0.6));
       }
 
+      // ---------- the day's colour ----------
+      // The sky behind the column scenes, and a wash of the same colours over every scene, so the
+      // whole film takes the day's colour, strongest at the top, the foot or the middle.
+      function skyGrad(a, b) {
+        const g = DAY.sky === 'centre' ? ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.7)
+          : DAY.sky === 'top' ? ctx.createLinearGradient(0, 0, 0, H) : ctx.createLinearGradient(0, H, 0, 0);
+        g.addColorStop(0, a);
+        g.addColorStop(1, b);
+        return g;
+      }
+      const skyFill = skyGrad(TH.sky[0], TH.sky[1]);
+      const washFill = skyGrad(TH.sky[0], TH.bg);
+      function wash() {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = washFill;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
       // ---------- the frame ----------
       window.frame = (i) => {
         const t = i / FPS;
-        ctx.fillStyle = TH.bg;
+        ctx.fillStyle = skyFill;
         ctx.fillRect(0, 0, W, H);
         ctx.save();
         // the day's camera: still, pushing in or pulling out, drifting up or down over the ten seconds
@@ -727,6 +754,7 @@
         }
         ctx.restore();
         MID = W / 2;
+        wash();
         embers(t, 46, within(t, C.five) && t < DROP && t >= ONE ? 0.2 : 1);
         shade(W / 2, H / 2, H * 0.3, H * 0.75, 0.6);
         grain(i);
