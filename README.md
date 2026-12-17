@@ -2,7 +2,7 @@
 
 A daily dark-fantasy roguelite that runs in the browser. Same crypt for everyone, one attempt a day. Players go down floor by floor, stack relics into broken builds, and share how deep they got.
 
-**Play:** https://onemorecrypt.com/
+**Play:** https://onemorecrypt.com/ · **Android:** https://play.google.com/store/apps/details?id=com.onemorecrypt.app
 
 ## How it plays
 

@@ -23,6 +23,13 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-17',
+    title: 'One More Crypt is on Google Play',
+    notes: [
+      "📱 One More Crypt is now an Android app on Google Play. Search One More Crypt in the Play Store, or tap Get it on Google Play at the bottom of the title screen. It's the same game and still free, and your progress carries over. Thanks to everyone who tested it for 14 days so it could launch.",
+    ],
+  },
+  {
     date: '2026-12-15',
     title: 'The Salt Caves open',
     notes: [

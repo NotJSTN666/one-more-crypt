@@ -13,6 +13,7 @@ const LINKS = {
   x: 'https://x.com/OneMoreCrypt',
   tiktok: 'https://www.tiktok.com/@onemorecrypt',
   kofi: 'https://ko-fi.com/onemorecrypt',
+  play: 'https://play.google.com/store/apps/details?id=com.onemorecrypt.app',
 };
 
 const MODES: [string, string, string, string][] = [
@@ -29,7 +30,7 @@ const FAQ: [string, string][] = [
   ['Do I need to download anything or make an account?', 'No. It plays in your browser on a phone or computer. You can play as a guest and pick a name whenever you like; an account just keeps your progress across devices.'],
   ['When does the Daily Crypt reset?', 'A new Daily Crypt opens every day at midnight Central Time (US). Everyone gets the same crypt, and you get one try.'],
   ['How long is a run?', 'A few minutes, which is why there is always time for one more.'],
-  ['Does it work on phones?', 'Yes. Swipe or tap a tile to move, and tap your hero to wait. You can add it to your home screen and it plays like an app.'],
+  ['Does it work on phones?', 'Yes. Swipe or tap a tile to move, and tap your hero to wait. You can add it to your home screen and it plays like an app, and on Android you can get it from Google Play.'],
   ['When does Death come?', 'From floor 60 in the Daily, and floor 150 in Endless. He appears in a far corner with a countdown, then walks straight at you through walls. Nothing stops his touch: clear the floor and take the stairs before he reaches you.'],
 ];
 
@@ -241,7 +242,7 @@ ${FAQ.map(([q, a]) => `    <dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('\n')}
 </main>
 <footer>
   <div class="wrap">
-    <a href="../">Play</a>·<a href="${LINKS.discord}" rel="noopener">Discord</a>·<a href="${LINKS.x}" rel="noopener">X</a>·<a href="${LINKS.tiktok}" rel="noopener">TikTok</a>·<a href="${LINKS.kofi}" rel="noopener">Ko-fi</a>·<a href="../press/">Press kit</a>·<a href="../privacy.html">Privacy</a>
+    <a href="../">Play</a>·<a href="${LINKS.play}" rel="noopener">Google Play</a>·<a href="${LINKS.discord}" rel="noopener">Discord</a>·<a href="${LINKS.x}" rel="noopener">X</a>·<a href="${LINKS.tiktok}" rel="noopener">TikTok</a>·<a href="${LINKS.kofi}" rel="noopener">Ko-fi</a>·<a href="../press/">Press kit</a>·<a href="../privacy.html">Privacy</a>
   </div>
 </footer>
 </body>

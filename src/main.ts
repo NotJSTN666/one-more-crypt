@@ -2824,7 +2824,7 @@ function installBannerHtml(today: number): string {
     : `<button class="ib-go" id="install-banner-go">${installMode() === 'ios' ? 'Show me' : 'Install'}</button>`;
   return `<div class="install-banner" id="install-banner" role="region" aria-label="Install the app">
       <img class="ib-icon" src="./icons/icon-192.png" alt="" width="36" height="36" />
-      <span class="ib-text"><b>Install the app</b><small>Play from your home screen</small></span>
+      <span class="ib-text">${playBanner() ? '<b>Now on Google Play</b><small>Free, keeps your progress</small>' : '<b>Install the app</b><small>Play from your home screen</small>'}</span>
       ${go}
       <button class="ib-x" id="install-banner-x" aria-label="Not now">✕</button>
     </div>`;
