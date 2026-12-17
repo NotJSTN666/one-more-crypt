@@ -86,7 +86,7 @@
       const DAY = {
         streaksFirst: pick(1, 2) === 1,
         cut: ['dip', 'flash', 'iris', 'wipe'][pick(2, 4)],
-        frame: ['none', 'bars', 'border', 'round'][pick(3, 4)],
+        frame: ['none', 'bars', 'round'][D.daily % 3], // in turn, so no look runs for days
         camera: ['still', 'push', 'pull'][pick(4, 3)],
         drift: [-1, 0, 1][pick(5, 3)],
         sky: ['top', 'bottom', 'centre'][pick(8, 3)], // where the day's colour is strongest // the picture rises, holds or sinks through the film
@@ -759,19 +759,12 @@
         shade(W / 2, H / 2, H * 0.3, H * 0.75, 0.6);
         grain(i);
         for (const k of ['crypt', 'fall', 'five', 'faithful', 'end']) if (C[k][1] > C[k][0]) cutAt(t, C[k][0]);
-        // the day's frame: a letterbox, a thin border in the day's colour, a deep vignette, or none
+        // the day's frame: a letterbox, a deep vignette, or none
         if (DAY.frame === 'bars') {
           ctx.fillStyle = '#000';
           const bar = WIDE ? 44 : 110;
           ctx.fillRect(0, 0, W, bar);
           ctx.fillRect(0, H - bar, W, bar);
-        } else if (DAY.frame === 'border') {
-          const m = WIDE ? 28 : 40;
-          ctx.strokeStyle = `rgba(${HIRGB},0.55)`;
-          ctx.lineWidth = 3;
-          ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
-          ctx.fillStyle = `rgba(${HIRGB},0.8)`;
-          for (const [x, y] of [[m, m], [W - m, m], [m, H - m], [W - m, H - m]]) ctx.fillRect(x - 7, y - 7, 14, 14);
         } else if (DAY.frame === 'round') {
           shade(W / 2, H / 2, Math.min(W, H) * 0.42, Math.max(W, H) * 0.62, 0.85);
         }
