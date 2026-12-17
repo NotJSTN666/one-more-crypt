@@ -28,6 +28,13 @@ function pick(main, fits, hero = played) {
   return { hero: bestHero, ...best };
 }
 
+// The maker's own account (JSTN) is left out of the film: its runs and its streak.
+const MAKER = 'jstn';
+const notMaker = (row) => String(row[0] ?? '').trim().toLowerCase() !== MAKER;
+R.runs = (R.runs ?? []).filter(notMaker);
+R.streaks = (R.streaks ?? []).filter(notMaker);
+if (!R.runs.length) throw new Error(`Daily #${R.daily}: no runs to film once the maker's are left out`);
+
 const data = {
   daily: R.daily,
   date,

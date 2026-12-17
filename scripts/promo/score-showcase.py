@@ -5,7 +5,8 @@
 marks.json comes from scripts/tiktok/showcase.mjs: when each clip cuts in, when the end card
 comes up, and how long it all is. In E minor throughout: a low drone, strings changing chord on
 each cut, a soft plucked ostinato, a bell on every cut, and on the end card a choir and the toll.
-No drums and no hits, so it sits quietly under the game's own sounds. Needs numpy and scipy.
+No drums and no hits, so it sits quietly under the game's own sounds. SPARE=1 leaves out the
+plucked ostinato and the heartbeat: just the drone, the strings and a bell on each cut. Needs numpy and scipy.
 """
 import json
 import os
@@ -16,6 +17,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'recap'))
 from score import SR, Score  # noqa: E402
+
+SPARE = bool(os.environ.get('SPARE'))
 
 
 def main():
@@ -42,6 +45,8 @@ def main():
         sc.strings(a, b - a + 0.2, ch, 0.075, 1100 + 60 * (k % 4), 0.45, 0.8)
         # a bell marks the cut
         sc.bell(a + 0.02, bells[k % len(bells)], 0.07, 2.6, -0.4 if k % 2 else 0.4)
+        if SPARE:
+            continue
         # the ostinato: root, fifth, octave, fifth, gently, a little busier as it goes on
         step = 0.4 if a < total * 0.35 else 0.3
         r = roots[id(ch)]

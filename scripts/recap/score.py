@@ -17,8 +17,12 @@ SR = 44100
 rng = np.random.default_rng(48)
 
 
+# the day's key, in semitones from E minor (window.SCORE.shift: each of the film's looks has its own)
+SHIFT = 0
+
+
 def hz(m):
-    return 440.0 * 2 ** ((m - 69) / 12)
+    return 440.0 * 2 ** ((m + SHIFT - 69) / 12)
 
 
 def lp(x, fc, order=2):
@@ -210,6 +214,8 @@ class Score:
 
 def main():
     S = json.load(open(sys.argv[1]))
+    global SHIFT
+    SHIFT = int(S.get('shift', 0))
     out = sys.argv[2]
     game = sys.argv[3] if len(sys.argv) > 3 else None
     C = S['chapters']
