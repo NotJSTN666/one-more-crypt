@@ -234,7 +234,17 @@ export function chatChipHtml(id = 'title-chat'): string {
   return `<button class="account-chip mute-chip chat-chip${typing ? ' typing' : ''}" ${id ? `id="${id}" ` : ''}data-chat aria-label="Chat${unread ? `, ${unread} new` : ''}"><span class="chat-bubble">${pxi('chat')}</span><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>${unread ? `<i class="news-dot"></i>` : ''}</button>`;
 }
 
+/** The 💬 button in a run's top bar, beside sound and the menu (empty until the chat is known to be there). */
+function hudChatHtml(): string {
+  if (!ready) return '';
+  return `<button id="hud-chat" class="icon-btn hud-chat" data-chat aria-label="Chat${unread ? `, ${unread} new` : ''}">${pxi('chat')}${unread ? '<i class="news-dot"></i>' : ''}</button>`;
+}
+
 function paintChip() {
+  // the run's top bar
+  const hud = document.getElementById('hud-chat');
+  if (hud) hud.outerHTML = hudChatHtml();
+  else document.getElementById('mute')?.insertAdjacentHTML('beforebegin', hudChatHtml());
   const chips = document.querySelectorAll('#title-chat');
   chips.forEach((b) => (b.outerHTML = chatChipHtml()));
   // (the first time, the title screen is already up without one)

@@ -236,6 +236,25 @@ html.calm .hp-ghost { transition: none; }
   gap: 4px;
 }
 
+/* the 💬 in a run's top bar: its red dot for new messages sits on the corner */
+.hud-chat { position: relative; }
+
+/* On a narrow phone the bar holds three buttons and long deep-run numbers: tighter gaps, so the
+   health bar keeps some width. */
+@media (max-width: 420px) {
+  #hud { gap: 5px; }
+  /* the HP number sits inside the bar instead of beside it */
+  #hud .hp { position: relative; min-width: 50px; }
+  #hud .hp-bar { height: 18px; }
+  #hud #hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; pointer-events: none;
+    text-shadow: 0 0 2px #000, 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; }
+  .stats { gap: 6px; font-size: 12px; }
+  .stats span { gap: 2px; }
+  #hud .stats .pxi { width: 14px; height: 14px; }
+  .hud-buttons { gap: 3px; }
+  .hud-buttons .icon-btn { width: 28px; }
+}
+
 .icon-btn {
   background: none;
   border: 1px solid var(--line);

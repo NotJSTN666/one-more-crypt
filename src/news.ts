@@ -27,6 +27,7 @@ export const NEWS: NewsDay[] = [
     title: 'WAIT moves out of the middle',
     notes: [
       "👆 On phones, WAIT now sits on its own beside the arrows (on the side nearer the middle of the screen) instead of in the middle of the pad, so reaching for Up won't waste a turn. A player asked for this.",
+      "💬 The chat button is now in the bar at the top of a run too, next to sound and the menu, with a red dot when there are new messages. Now you can talk without leaving your run.",
       "✨ The moving backgrounds and effects play again on computers set to reduce motion (Windows' Animation effects setting turns this on). If you'd like things still, turn on Calm motion in Settings.",
     ],
     go: ['settings'],
