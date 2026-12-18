@@ -1547,3 +1547,19 @@ begin
 end $$;
 revoke all on function public.enter_giveaway(text, boolean) from public;
 grant execute on function public.enter_giveaway(text, boolean) to authenticated;
+
+-- Chat watchers: players who get a push for every chat message, not only their @mentions (the
+-- keeper, so nothing said in the crypt chat goes unseen). Each message from someone else adds a
+-- chat_mentions row marked `watch` for each watcher, unless it already mentions them; the
+-- mention-push Edge Function sends those as "Rowley in Crypt chat", one buzz a message. Watched
+-- rows stay out of the in-game mention pop-up. Add yourself with:
+--   insert into public.chat_watchers (user_id) select id from public.profiles where name = '<your name>';
+create table if not exists public.chat_watchers (user_id uuid primary key references auth.users (id) on delete cascade, created_at timestamptz not null default now());
+alter table public.chat_watchers enable row level security;
+alter table public.chat_mentions add column if not exists watch boolean not null default false;
+-- (runs after chat_mentions_note, triggers firing in name order, so a mention is already noted)
+create or replace function public.note_chat_watchers() returns trigger language plpgsql security definer set search_path = public as $$ begin insert into chat_mentions (user_id, chat_id, from_user, from_name, body, watch) select w.user_id, new.id, new.user_id, new.name, new.body, true from chat_watchers w where w.user_id <> new.user_id and not exists (select 1 from chat_mentions m where m.chat_id = new.id and m.user_id = w.user_id); return new; exception when others then return new; end $$;
+revoke all on function public.note_chat_watchers() from public;
+drop trigger if exists chat_watchers_note on public.chat;
+create trigger chat_watchers_note after insert on public.chat for each row execute function public.note_chat_watchers();
+create or replace function public.my_mentions() returns json language sql stable security definer set search_path = public as $$ select coalesce(json_agg(json_build_object('id', m.id, 'chat_id', m.chat_id, 'from_user', m.from_user, 'from_name', m.from_name, 'body', m.body, 'created_at', m.created_at) order by m.id), '[]'::json) from (select * from chat_mentions where user_id = auth.uid() and not seen and not watch and created_at > now() - interval '14 days' order by id desc limit 20) m $$;
