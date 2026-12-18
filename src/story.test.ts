@@ -122,6 +122,22 @@ describe('Act II', () => {
     expect(g.stairsOpen).toBe(true);
   });
 
+  it('blows the mist away and heals 1 HP each time the Vespers bell brings a new wave', () => {
+    const g = act2(22);
+    const [, end] = QUEST_BY_N[22].dungeon.floors;
+    while (g.floor < end) {
+      clearFloor(g);
+      g.choose(-1);
+    }
+    g.mist.fill(true);
+    g.player.hp = g.player.maxHp - 2;
+    for (const e of g.enemies) e.dead = true;
+    g.act(0, 0);
+    expect(g.holdout!.wave).toBe(2);
+    expect(g.mist.some(Boolean)).toBe(false);
+    expect(g.player.hp).toBe(g.player.maxHp - 1);
+  });
+
   it('puts the Dormitory to sleep with the stairs open, and wakes a sleeper you stand beside', () => {
     const g = act2(33);
     expect(g.stairsOpen).toBe(true);

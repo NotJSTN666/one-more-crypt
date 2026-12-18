@@ -2407,10 +2407,18 @@ export class Game {
     if (this.mistTurns % MIST_BITE === 0) this.hurtPlayer(1, null, 'the plague mist');
   }
 
-  /** Vespers: the bell tolls and the next wave of the choir pours in from the edges. */
+  /** Vespers: the bell tolls and the next wave of the choir pours in from the edges. The toll blows
+   * the plague mist off the floor (so the puffs the fallen monks leave don't build up into a fog to
+   * hide in) and steadies you for 1 HP. */
   private vespersWave() {
     const h = this.holdout!;
     h.wave++;
+    if (this.mist.some(Boolean)) {
+      this.mist.fill(false);
+      this.mistTurns = 0;
+      this.terrain++;
+    }
+    this.heal(1);
     const rng = mulberry32(hashSeed(this.seed, 'vespers', this.floor, h.wave));
     const p = this.player;
     const spots: Pos[] = [];
