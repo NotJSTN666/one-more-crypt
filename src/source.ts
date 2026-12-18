@@ -31,7 +31,7 @@ export interface VisitSource {
   host: string;
 }
 
-export function trafficSource(url: string, referrer: string, opts: { itch?: boolean; app?: boolean; crazygames?: boolean } = {}): VisitSource {
+export function trafficSource(url: string, referrer: string, opts: { itch?: boolean; app?: boolean; android?: boolean; crazygames?: boolean } = {}): VisitSource {
   let here = '';
   try {
     const u = new URL(url);
@@ -55,7 +55,7 @@ export function trafficSource(url: string, referrer: string, opts: { itch?: bool
   }
   // Coming back from our own pages (or sign-in) isn't a new source.
   if (!host || host === here.replace(/^www\./, '') || /(^|\.)onemorecrypt\.com$|supabase\.co$/.test(host)) {
-    return { source: opts.app ? 'app' : 'direct', host: '' };
+    return { source: opts.android ? 'android' : opts.app ? 'app' : 'direct', host: '' };
   }
   const site = SITES.find(([re]) => re.test(host));
   return { source: site ? site[1] : clean(host) || 'other', host: clean(host) };

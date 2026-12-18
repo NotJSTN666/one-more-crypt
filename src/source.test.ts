@@ -25,6 +25,8 @@ describe('traffic sources', () => {
     expect(trafficSource(`${HOME}?play=night`, 'https://onemorecrypt.com/night/').source).toBe('direct');
     expect(trafficSource(HOME, 'https://onemorecrypt.com/#hall=bob').source).toBe('direct');
     expect(trafficSource(HOME, '', { app: true }).source).toBe('app');
+    expect(trafficSource(HOME, '', { android: true }).source).toBe('android');
+    expect(trafficSource(`${HOME}?ref=invite`, '', { android: true }).source).toBe('invite');
     expect(trafficSource('https://html-classic.itch.zone/html/1/index.html', 'https://notjstn.itch.io/one-more-crypt', { itch: true }).source).toBe('itch');
   });
 });

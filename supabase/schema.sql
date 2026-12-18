@@ -1563,3 +1563,74 @@ revoke all on function public.note_chat_watchers() from public;
 drop trigger if exists chat_watchers_note on public.chat;
 create trigger chat_watchers_note after insert on public.chat for each row execute function public.note_chat_watchers();
 create or replace function public.my_mentions() returns json language sql stable security definer set search_path = public as $$ select coalesce(json_agg(json_build_object('id', m.id, 'chat_id', m.chat_id, 'from_user', m.from_user, 'from_name', m.from_name, 'body', m.body, 'created_at', m.created_at) order by m.id), '[]'::json) from (select * from chat_mentions where user_id = auth.uid() and not seen and not watch and created_at > now() - interval '14 days' order by id desc limit 20) m $$;
+
+-- ---------- the Google Play app, counted apart from the home-screen web app ----------
+-- The game marks visits from inside the Android app (its own user agent) with p_android, and
+-- no longer counts them as the home-screen app. Older copies of the game still call the
+-- three-argument form by name, which this one answers.
+alter table public.activity add column if not exists android boolean not null default false;
+
+drop function if exists public.ping(text, boolean, boolean);
+create or replace function public.ping(p_device text, p_played boolean default false, p_app boolean default false, p_android boolean default false)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.activity (device, played, app, android)
+  values (p_device, coalesce(p_played, false), coalesce(p_app, false), coalesce(p_android, false))
+  on conflict (device, day) do update
+    set last_seen = now(),
+        played = public.activity.played or excluded.played,
+        app = public.activity.app or excluded.app,
+        android = public.activity.android or excluded.android;
+$$;
+revoke all on function public.ping(text, boolean, boolean, boolean) from public;
+grant execute on function public.ping(text, boolean, boolean, boolean) to anon, authenticated;
+
+create or replace function public.crypt_stats()
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with today as (select (now() at time zone 'America/Chicago')::date as d)
+  select json_build_object(
+    'online_now', (select count(*) from activity where last_seen > now() - interval '2 minutes'),
+    'visitors_today', (select count(*) from activity, today where day = today.d),
+    'players_today', (select count(*) from activity, today where day = today.d and played),
+    'players_all', (select count(distinct device) from activity where played),
+    'visitors_all', (select count(distinct device) from activity),
+    'runs_today', (select count(*) from runs, today where created_at >= (today.d::timestamp at time zone 'America/Chicago')),
+    'runs_all', (select count(*) from runs),
+    'accounts', (select count(*) from profiles),
+    'tracking_since', (select min(first_seen) from activity),
+    'app', json_build_object(
+      'installs', (select count(*) from installs),
+      'installs_today', (select count(*) from installs, today where at >= (today.d::timestamp at time zone 'America/Chicago')),
+      'devices', (select count(distinct device) from activity where app and not android),
+      'today', (select count(*) from activity, today where day = today.d and app and not android),
+      'android_devices', (select count(distinct device) from activity where android),
+      'android_today', (select count(*) from activity, today where day = today.d and android),
+      'android_online', (select count(*) from activity where android and last_seen > now() - interval '2 minutes'),
+      'android_since', (select min(first_seen) from activity where android),
+      'reminders', (select count(*) from push_subs),
+      'reminder_players', (select count(distinct user_id) from push_subs),
+      'since', (select min(at) from installs)
+    ),
+    'daily', coalesce((
+      select json_agg(json_build_object('day', day, 'players', players, 'visitors', visitors) order by day)
+      from (
+        select day, count(*) filter (where played) as players, count(*) as visitors
+        from activity, today
+        where day > today.d - 14
+        group by day
+      ) s
+    ), '[]'::json),
+    'as_of', now()
+  );
+$$;
+revoke all on function public.crypt_stats() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';

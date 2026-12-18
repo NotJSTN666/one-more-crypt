@@ -751,9 +751,12 @@ export async function pingActivity(played = false): Promise<void> {
   lastPing = Date.now();
   try {
     const sb = await client();
-    const { error } = await sb.rpc('ping', { p_device: deviceId(), p_played: played, p_app: runningAsApp() });
-    // A server without the app column yet: count the visit anyway.
-    if (error) await sb.rpc('ping', { p_device: deviceId(), p_played: played });
+    const { error } = await sb.rpc('ping', { p_device: deviceId(), p_played: played, p_app: runningAsApp(), p_android: inAndroidApp() });
+    // A server without the newer columns yet: count the visit anyway.
+    if (error) {
+      const { error: again } = await sb.rpc('ping', { p_device: deviceId(), p_played: played, p_app: runningAsApp() });
+      if (again) await sb.rpc('ping', { p_device: deviceId(), p_played: played });
+    }
     // Who's playing, and what: a signed-in player's name comes from their account on the server.
     const now = presenceNow();
     const ping = { p_device: deviceId(), p_doing: now.doing, p_detail: now.detail, p_hero: now.hero };
@@ -984,8 +987,21 @@ export async function pyreGive(event: string, player: string, name: string, soul
   return st;
 }
 
-/** Opened from the home screen as the installed app, rather than in a browser tab. */
+/** Inside the Google Play app, whose WebView adds this to its user agent (as testers.ts checks). */
+function inAndroidApp(): boolean {
+  try {
+    return /OneMoreCryptAndroid/.test(navigator.userAgent);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opened from the home screen as the installed web app, rather than in a browser tab.
+ * The Google Play app is counted on its own (inAndroidApp), never as this.
+ */
 function runningAsApp(): boolean {
+  if (inAndroidApp()) return false;
   try {
     return matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
   } catch {
@@ -1009,7 +1025,7 @@ async function noteSource(): Promise<void> {
   try {
     if (sessionStorage.getItem('omc:source')) return;
     sessionStorage.setItem('omc:source', '1');
-    const { source, host } = trafficSource(location.href, document.referrer, { itch: import.meta.env.MODE === 'itch', crazygames: import.meta.env.MODE === 'crazygames', app: runningAsApp() });
+    const { source, host } = trafficSource(location.href, document.referrer, { itch: import.meta.env.MODE === 'itch', crazygames: import.meta.env.MODE === 'crazygames', app: runningAsApp(), android: inAndroidApp() });
     // Tidy the tag out of the address bar, so shared links don't carry it on.
     const u = new globalThis.URL(location.href);
     if (u.searchParams.has('ref') || u.searchParams.has('via') || [...u.searchParams.keys()].some((k) => k.startsWith('utm_'))) {
@@ -1114,7 +1130,7 @@ export type FeedbackKind = 'bug' | 'idea' | 'balance' | 'love' | 'other';
 /** Send a player's feedback (a few a day per device). The hourly job emails new ones to the maker. */
 export async function sendFeedback(kind: FeedbackKind, message: string, context: Record<string, unknown>): Promise<void> {
   const sb = await client();
-  const { error } = await sb.rpc('send_feedback', { p_kind: kind, p_message: message, p_device: deviceId(), p_context: { ...context, app: runningAsApp() } });
+  const { error } = await sb.rpc('send_feedback', { p_kind: kind, p_message: message, p_device: deviceId(), p_context: { ...context, app: runningAsApp(), android: inAndroidApp() } });
   if (error) throw friendly(error, 'Could not send that. Try again in a moment.');
 }
 
