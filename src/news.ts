@@ -27,7 +27,9 @@ export const NEWS: NewsDay[] = [
     title: 'One More Crypt is on Google Play',
     notes: [
       "📱 One More Crypt is now an Android app on Google Play. Search One More Crypt in the Play Store, or tap Get it on Google Play at the bottom of the title screen. It's the same game and still free, and your progress carries over. Thanks to everyone who tested it for 14 days so it could launch.",
+      '⛪ Vespers is a little fairer: each time the bell rings for a new wave in the Chapter House, it blows the plague mist away and heals you 1 HP.',
     ],
+    go: ['story'],
   },
   {
     date: '2026-12-15',
