@@ -23,6 +23,15 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-18',
+    title: 'WAIT moves out of the middle',
+    notes: [
+      "👆 On phones, WAIT now sits on its own beside the arrows (on the side nearer the middle of the screen) instead of in the middle of the pad, so reaching for Up won't waste a turn. A player asked for this.",
+      "✨ The moving backgrounds and effects play again on computers set to reduce motion (Windows' Animation effects setting turns this on). If you'd like things still, turn on Calm motion in Settings.",
+    ],
+    go: ['settings'],
+  },
+  {
     date: '2026-12-17',
     title: 'One More Crypt is on Google Play',
     notes: [

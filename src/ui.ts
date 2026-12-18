@@ -52,14 +52,12 @@ overlay.addEventListener(
   true,
 );
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
 const CALM_KEY = 'omc:calm';
 
 /**
  * Calm motion, chosen in Settings: skips the forge's fusion and softens movement. Off unless the
- * player turns it on; a device set to reduce motion only softens the smaller touches (see
- * calmMotion), since many computers have that set without anyone choosing it.
+ * player turns it on. The device's reduce-motion setting is ignored: many computers have it on
+ * without anyone choosing it (Windows' "Animation effects"), and it hid the game's effects.
  */
 export function calmChosen(): boolean {
   try {
@@ -80,8 +78,8 @@ export function setCalm(on: boolean) {
 // (the stylesheet stills its own small animations, like name effects, under .calm)
 document.documentElement.classList.toggle('calm', calmChosen());
 
-/** Soften small movement: when the player chose calm motion, or the device asks for it. */
-export const calmMotion = () => calmChosen() || calm.matches;
+/** Soften movement: only when the player chose Calm motion in Settings. */
+export const calmMotion = () => calmChosen();
 
 /**
  * Leave a copy of the screen that's going away, animating out on top, so screens hand over

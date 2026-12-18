@@ -122,6 +122,8 @@ function applyDisplay() {
   const root = document.documentElement.style;
   root.setProperty('--pad-k', String(padSize().k));
   root.setProperty('--pad-justify', padSide().justify);
+  // WAIT stands beside the arrows on the side facing the middle of the screen
+  document.documentElement.classList.toggle('pad-right', padSide().justify === 'end');
 }
 applyDisplay();
 const touchScreen = () => matchMedia('(pointer: coarse)').matches;

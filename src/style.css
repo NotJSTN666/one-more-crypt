@@ -223,10 +223,8 @@ button {
   100% { transform: scale(1); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hp.hit .hp-bar, .stats b.bump { animation: none; }
-  .hp-ghost { transition: none; }
-}
+html.calm .hp.hit .hp-bar, html.calm .stats b.bump { animation: none; }
+html.calm .hp-ghost { transition: none; }
 
 /* The foes left on this floor: a computer-only panel under the health bar. */
 #foes {
@@ -423,9 +421,7 @@ button {
   border-color: var(--edge-v);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .relic-chip .timer.soon { animation: none; }
-}
+html.calm .relic-chip .timer.soon { animation: none; }
 
 .relic-chip .timer.soon.still {
   animation: none;
@@ -461,14 +457,14 @@ button {
 }
 @keyframes danger-breathe { from { outline-color: rgba(255, 77, 94, 0.4); } to { outline-color: rgba(255, 77, 94, 1); } }
 html.calm #stage.danger #board { animation: none; }
-@media (prefers-reduced-motion: reduce) { #stage.danger #board { animation: none; } }
 
 /* ---------- d-pad (touch only) ---------- */
 
 /* --pad-k (the Arrow size setting) scales the arrows; --pad-justify (Arrow position) puts them left, centre or right. */
 #dpad {
   display: none;
-  grid-template-columns: repeat(3, calc(64px * var(--pad-k, 1)));
+  /* three arrow columns, then WAIT on its own to the right; tracks give way on a narrow phone at Huge */
+  grid-template-columns: repeat(3, minmax(0, calc(64px * var(--pad-k, 1)))) minmax(0, calc(56px * var(--pad-k, 1)));
   grid-template-rows: repeat(3, calc(48px * var(--pad-k, 1)));
   gap: 6px;
   justify-content: var(--pad-justify, center);
@@ -498,7 +494,16 @@ html.calm #stage.danger #board { animation: none; }
 
 #dpad [data-dir='0,-1'] { grid-area: 1 / 2; }
 #dpad [data-dir='-1,0'] { grid-area: 2 / 1; }
-#dpad [data-dir='0,0'] { grid-area: 2 / 2; font-size: 10px; }
+/* WAIT stands apart, to the right of the pad, so a thumb reaching for an arrow doesn't wait by mistake. */
+#dpad [data-dir='0,0'] { grid-area: 1 / 4 / 4 / 5; margin-left: 10px; font-size: 10px; }
+/* Arrows set to the right side: WAIT goes on their left, toward the middle of the screen. */
+html.pad-right #dpad { grid-template-columns: minmax(0, calc(56px * var(--pad-k, 1))) repeat(3, minmax(0, calc(64px * var(--pad-k, 1)))); }
+html.pad-right #dpad [data-dir='0,0'] { grid-area: 1 / 1 / 4 / 2; margin: 0 10px 0 0; }
+html.pad-right #dpad [data-dir='0,-1'] { grid-area: 1 / 3; }
+html.pad-right #dpad [data-dir='-1,0'] { grid-area: 2 / 2; }
+html.pad-right #dpad [data-dir='1,0'] { grid-area: 2 / 4; }
+html.pad-right #dpad [data-dir='0,1'] { grid-area: 3 / 3; }
+html.pad-right #dpad .bow-pad { grid-area: 1 / 4; }
 #dpad [data-dir='1,0'] { grid-area: 2 / 3; }
 #dpad [data-dir='0,1'] { grid-area: 3 / 2; }
 
@@ -599,9 +604,7 @@ button.wait.missile,
   50% { text-shadow: 0 0 34px rgba(255, 77, 90, 0.85), 0 0 70px color-mix(in srgb, var(--blood) 35%, transparent), 0 4px 0 #000; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .logo { animation: none; }
-}
+html.calm .logo { animation: none; }
 
 .tagline {
   color: var(--muted);
@@ -937,10 +940,7 @@ h2.dead {
   box-shadow: 0 0 6px 1px rgba(255, 77, 90, 0.3);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .account-chip.kofi-chip,
-  .kofi-heart { animation: none; }
-}
+html.calm .account-chip.kofi-chip, html.calm .kofi-heart { animation: none; }
 
 .account-chip {
   background: var(--panel);
@@ -1239,10 +1239,8 @@ html.calm .online-dot {
   animation: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .online-dot {
-    animation: none;
-  }
+html.calm .online-dot {
+  animation: none;
 }
 
 /* A player's title sits on its own line under their name, so it isn't cut off beside it. */
@@ -1755,9 +1753,7 @@ kbd {
   20% { transform: scale(1); filter: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .evolution img { animation: none; }
-}
+html.calm .evolution img { animation: none; }
 
 /* The key a demo just pressed, flashed in its corner. */
 .demo-key {
@@ -1988,10 +1984,8 @@ kbd {
 .m-horde { --mode: #ff8a2a; }
 .m-story { --mode: #5fe3ff; }
 
-@media (prefers-reduced-motion: reduce) {
-  .pick3-card.chosen, .demo-key.on { animation: none; }
-  .demo-key.on { opacity: 0.8; }
-}
+html.calm .pick3-card.chosen, html.calm .demo-key.on { animation: none; }
+html.calm .demo-key.on { opacity: 0.8; }
 
 /* ---------- tutorial coach ---------- */
 #coach {
@@ -2807,9 +2801,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 
 .grant-chip b { font-weight: normal; color: var(--gold); }
 
-@media (prefers-reduced-motion: reduce) {
-  .fused-reveal, .fused-reveal > *, .fused-emoji, .fused-recipe > *, .fused-new { animation: none !important; }
-}
+html.calm .fused-reveal, html.calm .fused-reveal > *, html.calm .fused-emoji, html.calm .fused-recipe > *, html.calm .fused-new { animation: none !important; }
 
 @keyframes fused-float {
   50% { transform: translateY(-4px); }
@@ -2874,9 +2866,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   50% { box-shadow: 0 0 0 1px rgba(255, 107, 116, 0.7), 0 0 26px rgba(255, 107, 116, 0.45); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #rest.rest-urge { animation: none; }
-}
+html.calm #rest.rest-urge { animation: none; }
 
 /* Install the app */
 .install-btn {
@@ -2987,9 +2977,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   font-size: 12px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .podium-medal { animation: none; }
-}
+html.calm .podium-medal { animation: none; }
 
 /* Ossuary: Endless-only relics and legendary cosmetics */
 .endless-tag,
@@ -3361,11 +3349,8 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   100% { filter: drop-shadow(0 0 3px #ff4d5a) drop-shadow(0 0 7px #ff4d5a); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .aura-glow,
-  .aura-glow.aura-prism {
-    animation: none;
-  }
+html.calm .aura-glow, html.calm .aura-glow.aura-prism {
+  animation: none;
 }
 
 #ward-live {
@@ -3439,10 +3424,8 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   animation-duration: 3.5s;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .title-fx {
-    animation: none;
-  }
+html.calm .title-fx {
+  animation: none;
 }
 
 /* ---------- challenge links ---------- */
@@ -3804,10 +3787,8 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   50% { box-shadow: 0 0 22px color-mix(in srgb, var(--gold) 70%, transparent), 0 0 40px color-mix(in srgb, var(--gold) 20%, transparent); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .btn.join-cta, .account-chip.claim-chip, .btn.join-cta::after, .account-chip.claim-chip::after, .claim-inline { animation: none; }
-  .btn.join-cta, .account-chip.claim-chip { box-shadow: 0 0 16px color-mix(in srgb, var(--gold) 50%, transparent); }
-}
+html.calm .btn.join-cta, html.calm .account-chip.claim-chip, html.calm .btn.join-cta::after, html.calm .account-chip.claim-chip::after, html.calm .claim-inline { animation: none; }
+html.calm .btn.join-cta, html.calm .account-chip.claim-chip { box-shadow: 0 0 16px color-mix(in srgb, var(--gold) 50%, transparent); }
 
 /* After a run: the reminder offer, the strongest reason to come back tomorrow. */
 .btn.remind-cta {
@@ -3994,9 +3975,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   50% { box-shadow: 0 0 28px color-mix(in srgb, var(--gold) 60%, transparent); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .btn.raid-btn.live { animation: none; }
-}
+html.calm .btn.raid-btn.live { animation: none; }
 
 .raid-mini {
   display: block;
@@ -4303,10 +4282,8 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   50% { transform: scale(1.12); box-shadow: 0 0 16px rgba(255, 77, 90, 1); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .btn.horde-btn, .btn.horde-btn::after, .horde-btn .new-badge { animation: none; }
-  .btn.horde-btn { box-shadow: 0 0 16px rgba(255, 138, 42, 0.5); }
-}
+html.calm .btn.horde-btn, html.calm .btn.horde-btn::after, html.calm .horde-btn .new-badge { animation: none; }
+html.calm .btn.horde-btn { box-shadow: 0 0 16px rgba(255, 138, 42, 0.5); }
 
 .horde-score {
   display: grid;
@@ -4391,9 +4368,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   50% { box-shadow: 0 0 16px rgba(95, 227, 255, 0.8); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #surge-bar.near .surge-track { animation: none; }
-}
+html.calm #surge-bar.near .surge-track { animation: none; }
 
 .btn.forge-pick {
   border-color: #7fb4ff;
@@ -4572,13 +4547,10 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   100% { transform: translateY(-60px) scale(0.7); box-shadow: 0 0 40px transparent; filter: brightness(2); opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  #overlay.enter, #overlay.enter::before, #overlay.enter > .panel, #overlay.enter > .panel > h2,
-  #overlay.enter .offer button, #overlay.enter .offer button::after, #overlay.enter > .panel > .btn {
-    animation: none !important;
-  }
-  .overlay-ghost { display: none; }
+html.calm #overlay.enter, html.calm #overlay.enter::before, html.calm #overlay.enter > .panel, html.calm #overlay.enter > .panel > h2, html.calm #overlay.enter .offer button, html.calm #overlay.enter .offer button::after, html.calm #overlay.enter > .panel > .btn {
+  animation: none !important;
 }
+html.calm .overlay-ghost { display: none; }
 
 /* Install, in the top bar: a gold edge so it reads as an offer, not a setting. */
 .account-chip.install-chip {
@@ -4631,9 +4603,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   to { transform: rotate(360deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .gift-title, .gift-burst { animation: none; }
-}
+html.calm .gift-title, html.calm .gift-burst { animation: none; }
 
 /* ---------- your build, and the last few turns ---------- */
 
@@ -4948,9 +4918,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   letter-spacing: 12px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .news-dot { animation: none; }
-}
+html.calm .news-dot { animation: none; }
 
 /* The Grave Shift tile: green while something is waiting out on the plot, gold when new. */
 .tile.graveshift-ready { border-color: #7ee081; box-shadow: 0 0 12px rgba(126, 224, 129, 0.35); }
@@ -5717,9 +5685,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   50% { box-shadow: 0 0 18px rgba(111, 143, 255, 0.55), inset 0 0 12px rgba(111, 143, 255, 0.15); border-color: #9fb4ff; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .btn.horde-btn.night-btn { animation: none; box-shadow: 0 0 16px rgba(111, 143, 255, 0.5); }
-}
+html.calm .btn.horde-btn.night-btn { animation: none; box-shadow: 0 0 16px rgba(111, 143, 255, 0.5); }
 
 /* An odd tile out spans the row. */
 .tiles > .tile:last-child:nth-child(odd) {
@@ -6130,9 +6096,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   100% { opacity: 0; transform: scale(1.02); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ns-bosscard.go { animation: none; }
-}
+html.calm .ns-bosscard.go { animation: none; }
 
 /* The privacy notice under the first screen's choices. */
 .fine.legal {
@@ -6335,7 +6299,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 }
 .ns-ult.active { opacity: 1; border-color: #fff3b0; box-shadow: 0 0 22px rgba(255, 243, 176, 0.8); }
 @keyframes ult-ready { 50% { box-shadow: 0 0 26px color-mix(in srgb, var(--gold) 90%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .ns-ult.ready { animation: none; } }
+html.calm .ns-ult.ready { animation: none; }
 .ns-pad .ns-ult { top: 50%; margin-top: -32px; }
 .ns-pad .ns-ult.left { left: 128px; }
 .ns-pad .ns-ult.right { right: 128px; }
@@ -6369,7 +6333,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   75% { opacity: 1; transform: scale(1.04) skewX(-8deg); }
   100% { opacity: 0; transform: scale(1.1) skewX(-8deg); }
 }
-@media (prefers-reduced-motion: reduce) { .ns-ultcard.go { animation: none; } }
+html.calm .ns-ultcard.go { animation: none; }
 
 /* The Night Shift's relic row stays one line however many you carry (swipe it sideways),
    so the field never shrinks as the night goes on. */
@@ -6416,7 +6380,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 }
 @keyframes move-hint-pulse { 50% { opacity: 0.35; transform: scale(0.9); } }
 @keyframes move-hint-bob { 50% { transform: translateY(-5px); } }
-@media (prefers-reduced-motion: reduce) { #move-hint i, #move-hint span { animation: none; } }
+html.calm #move-hint i, html.calm #move-hint span { animation: none; }
 #move-hint[hidden] { display: none; }
 
 /* A claimed relic, flying from the hero to the relic row. */
@@ -6439,7 +6403,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   margin: 2px auto 0;
   image-rendering: pixelated;
 }
-@media (prefers-reduced-motion: reduce) { .strip.fill-in i, .big-stats b.landed { animation: none; } }
+html.calm .strip.fill-in i, html.calm .big-stats b.landed { animation: none; }
 .title-scene-name {
   font-family: var(--pixel);
   font-size: 9px;
@@ -6527,7 +6491,7 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
 .pyre-top { list-style: none; margin: 0 0 12px; padding: 0; font-family: var(--read); font-size: 13px; }
 .pyre-top li { display: flex; justify-content: space-between; padding: 5px 8px; border-bottom: 1px solid var(--line); }
 .pyre-top b { font-weight: normal; color: #ff8a2a; }
-@media (prefers-reduced-motion: reduce) { .pyre-bar.full .pyre-fill { animation: none; } }
+html.calm .pyre-bar.full .pyre-fill { animation: none; }
 
 /* ---------- the results screen, tidied: one screen on a phone, the rest folded away ---------- */
 .death-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 6px; padding-top: 26px; text-align: left; }
@@ -6592,7 +6556,7 @@ body[data-dying='spikes'] #app { filter: grayscale(0.85) brightness(0.8) contras
 body[data-dying='blast'] #app { filter: grayscale(1) brightness(1.25) contrast(0.9); }
 body[data-dying='plague'] #app { filter: sepia(1) saturate(4) hue-rotate(55deg) brightness(0.9); }
 body[data-dying='boss'] #app { filter: sepia(1) saturate(7) hue-rotate(-52deg) brightness(0.65) contrast(1.3); }
-@media (prefers-reduced-motion: reduce) { #app { transition: none; } }
+html.calm #app { transition: none; }
 
 /* ---------- the title screen: the runs playing behind it are the show ----------
    On the title (and only there) the ghost boards come up to nearly full strength and the
@@ -6607,7 +6571,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .title-live { display: inline-flex; align-items: center; gap: 7px; margin: 0 auto 8px; padding: 3px 10px; min-height: 23px; box-sizing: border-box; /* the same height before its text arrives, so nothing below it moves */ background: color-mix(in srgb, var(--bg) 72%, transparent); border: 1px solid var(--line); font-family: var(--read); font-size: 12px; color: var(--text); }
 .title-live i { width: 7px; height: 7px; border-radius: 50%; background: #ff4d5a; box-shadow: 0 0 8px #ff4d5a; animation: live-dot 1.4s ease-in-out infinite; }
 @keyframes live-dot { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .title-live i { animation: none; } }
+html.calm .title-live i { animation: none; }
 
 /* ---------- Crypt Race ---------- */
 .race-btn { position: relative; border-color: #8a5a2a; }
@@ -6669,7 +6633,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .race-result small { grid-area: note; font-family: var(--read); font-size: 12px; color: var(--muted); }
 .race-result .race-big { grid-area: floor; font-family: var(--gothic); font-size: 26px; color: var(--text); }
 .race-result li.won .race-big { color: var(--gold); }
-@media (prefers-reduced-motion: reduce) { .race-wait i, #race-rivals .race-clock.late { animation: none; } }
+html.calm .race-wait i, html.calm #race-rivals .race-clock.late { animation: none; }
 
 /* The open lobby: who is ready, and the count of racers waiting on the title's race button. */
 .race-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -6687,7 +6651,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .race-call-sub { font-family: var(--read); font-size: 13px; line-height: 1.3; color: var(--text); }
 .race-call-btns { display: flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
 .race-call-btns .btn { width: auto; min-width: 0; margin: 0; padding: 8px 12px; font-size: 0.8rem; }
-@media (prefers-reduced-motion: reduce) { .race-call { transition: none; } }
+html.calm .race-call { transition: none; }
 /* looking for a race while playing: a pill at the bottom, out of the way of the board */
 #race-pill { position: fixed; z-index: 940; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: stretch; background: #170f20; border: 1px solid var(--gold); border-radius: 999px; box-shadow: 0 3px 14px rgba(0, 0, 0, 0.7); white-space: nowrap; }
 #race-pill button { font: inherit; font-family: var(--pixel); font-size: 11px; color: var(--gold); background: none; border: 0; cursor: pointer; padding: 8px 12px; }
@@ -6695,7 +6659,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 #race-pill .race-pill-x { padding: 8px 12px 8px 6px; color: var(--muted); }
 #race-pill .race-pill-open::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--heal); vertical-align: 1px; animation: live-dot 1.1s ease-in-out infinite; }
 #race-pill.in-run { position: static; transform: none; width: max-content; max-width: calc(100% - 24px); margin: 4px auto 6px; box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { #race-pill .race-pill-open::before { animation: none; } }
+html.calm #race-pill .race-pill-open::before { animation: none; }
 /* inviting someone online, in the lobby and a private room */
 .race-invite-head { margin-top: 14px; }
 .race-invite { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
@@ -6718,7 +6682,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .race-prize-won b { font-weight: normal; color: var(--gold); }
 .race-prize-won small { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
 .look-card.locked { opacity: 0.55; }
-@media (prefers-reduced-motion: reduce) { .race-prize-won { animation: none; } }
+html.calm .race-prize-won { animation: none; }
 
 /* Yesterday's Daily champion, named on the title screen for everyone. */
 .champion-line { margin: -2px auto 8px; padding: 6px 10px; max-width: 100%; border: 1px solid var(--gold-dim); background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 4%, transparent), color-mix(in srgb, var(--gold) 14%, transparent), color-mix(in srgb, var(--gold) 4%, transparent)); font-family: var(--read); font-size: 13px; color: var(--text); }
@@ -6754,7 +6718,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 @media (max-width: 520px) { .chat-drawer { width: 100vw; border-left: 0; } }
 .chat-status { min-height: 1.2em; margin: 4px 0 0; font-size: 0.8rem; color: #ff8a8a; }
 .chat-signin { width: 100%; }
-@media (prefers-reduced-motion: reduce) { .chat-drawer { transition: none; } }
+html.calm .chat-drawer { transition: none; }
 
 /* someone is typing: the 💬 button bobs with three dots, and the drawer names who */
 .chat-chip .typing-dots { display: none; position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); gap: 2px; }
@@ -6768,7 +6732,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .chat-typing { min-height: 1.3em; margin: 6px 0 0; font-family: 'Pixelify Sans', sans-serif; text-transform: none; letter-spacing: 0; font-size: 0.85rem; color: #c9bfa8; }
 @keyframes chat-bob { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-3px) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } }
 @keyframes chat-dot { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .chat-chip.typing .chat-bubble, .typing-dots i { animation: none; opacity: 1; } }
+html.calm .chat-chip.typing .chat-bubble, html.calm .typing-dots i { animation: none; opacity: 1; }
 
 /* @mentions in the chat (chat.ts, chat-mentions.ts) */
 .chat-at { font-weight: 600; color: #9fe8ff; }
@@ -6788,7 +6752,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .chat-at-quote { font-family: 'Pixelify Sans', sans-serif; text-transform: none; letter-spacing: 0; font-size: 0.95rem; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
 .chat-at-open small { font-size: 0.7rem; color: var(--dim); }
 .chat-at-x { flex: 0 0 auto; padding: 0 12px; font-size: 1rem; color: var(--dim); background: none; border: 0; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .chat-at-pop { transition: none; } }
+html.calm .chat-at-pop { transition: none; }
 /* the chat's 💬 button on screens other than the title (chat.ts) */
 #chat-fab { position: fixed; z-index: 850; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
 #chat-fab[hidden] { display: none; }
@@ -6842,7 +6806,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
   .talk-bar { height: 4vh; }
   .talk-stage { bottom: calc(4vh + 10px + env(safe-area-inset-bottom)); }
 }
-@media (prefers-reduced-motion: reduce) { .talk-bar, .talk-stage .talk img, .talk.said .talk-more { animation: none; } }
+html.calm .talk-bar, html.calm .talk-stage .talk img, html.calm .talk.said .talk-more { animation: none; }
 
 /* ---------- the story: a map in the quest log, title cards, and a quest's end ---------- */
 .wmap { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, auto); gap: 10px 8px; margin: 10px 0 14px; padding: 12px 10px; background: radial-gradient(ellipse at 50% 50%, #1c1524, var(--deep)); border: 1px solid var(--line); }
@@ -6881,7 +6845,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .won-from img { image-rendering: pixelated; border: 1px solid var(--gold); background: var(--panel-2); }
 .talk[data-who='abbot'] { --who: #c9c36a; }
 @keyframes won-rays { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .chapter-card { animation-duration: 2.6s; } .chapter-card i, .won-rays, .wmap-spot.wanted { animation: none; } }
+html.calm .chapter-card { animation-duration: 2.6s; } html.calm .chapter-card i, html.calm .won-rays, html.calm .wmap-spot.wanted { animation: none; }
 
 /* ---------- going through a door in the world (passThrough in hollow.ts) ---------- */
 .hollow-veil { position: fixed; inset: 0; z-index: 950; pointer-events: none; overflow: hidden; }
@@ -6893,7 +6857,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .hollow-veil.dip { background: var(--bg); opacity: 0; transition: opacity 0.22s ease-in; }
 .hollow-veil.dip.shut { opacity: 1; }
 .hollow-veil.dip.opening { opacity: 0; transition: opacity 0.26s ease-out; }
-@media (prefers-reduced-motion: reduce) { .hollow-veil.dip { transition-duration: 0.12s; } }
+html.calm .hollow-veil.dip { transition-duration: 0.12s; }
 
 /* ---------- pixel icons (pixel-icons.ts) in place of emoji ---------- */
 .pxi { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; background: no-repeat center / contain; image-rendering: pixelated; flex: none; font-style: normal; }
@@ -7293,9 +7257,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 @keyframes ns-glint { 0%, 60%, 100% { transform: scale(0); } 75% { transform: scale(1) rotate(45deg); } }
 
 :root.calm .pname, :root.calm .pname *, :root.calm .pname::before, :root.calm .pname::after, :root.calm .pname *::before, :root.calm .pname *::after { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .pname, .pname *, .pname::before, .pname::after, .pname *::before, .pname *::after { animation: none !important; }
-}
+html.calm .pname, html.calm .pname *, html.calm .pname::before, html.calm .pname::after, html.calm .pname *::before, html.calm .pname *::after { animation: none !important; }
 
 /* The Hall's Name tab */
 .ns-preview { margin: 6px 0 4px; padding: 14px; border: 1px solid var(--gold-dim); background: var(--panel); text-align: center; }
@@ -7394,7 +7356,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .champ-run { font-family: var(--read); font-size: 12px; color: var(--muted); }
 .champ-cta { font-family: var(--read); font-size: 12px; color: var(--gold); }
 :root.calm .champ-hero { animation: none; }
-@media (prefers-reduced-motion: reduce) { .champ-hero { animation: none; } }
+html.calm .champ-hero { animation: none; }
 
 /* More drawer: the day's and week's goals fold away under Challenges */
 .title-challenges { margin: 0 0 10px; }
@@ -7520,9 +7482,7 @@ body.menu:has(#overlay[data-screen='title']:not([hidden])) #ghosts { opacity: 0.
 .streak-pop .sf-goal,
 .streak-pop .sf-wards { font-size: 12px; color: var(--muted); }
 
-@media (prefers-reduced-motion: reduce) {
-  .streak-chip.low, .streak-chip.warded { animation: none; }
-}
+html.calm .streak-chip.low, html.calm .streak-chip.warded { animation: none; }
 :root.calm .streak-chip { animation: none; }
 
 /* ---------- Act III: The Long Night ---------- */
@@ -7612,9 +7572,7 @@ body.midwinter #overlay[data-screen='title'] .logo::before {
   filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5));
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mw-garland i, .mw-garland::after { animation: none; }
-}
+html.calm .mw-garland i, html.calm .mw-garland::after { animation: none; }
 :root.calm .mw-garland i, :root.calm .mw-garland::after { animation: none; }
 
 /* ---------- Story cutscenes ---------- */
@@ -7674,7 +7632,7 @@ body.midwinter #overlay[data-screen='title'] .logo::before {
 .recap-btn small { font-family: var(--read); font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recap-play { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: var(--bg); font-style: normal; font-size: 13px; padding-left: 2px; }
 @keyframes recap-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .recap-btn { animation: none; } }
+html.calm .recap-btn { animation: none; }
 .recap-video { display: block; height: min(62vh, 640px); width: auto; max-width: 100%; aspect-ratio: 9 / 16; margin: 6px auto 14px; background: #000; border: 1px solid var(--line); object-fit: contain; }
 /* the wide cut, on a computer: the panel opens out to fit it */
 #overlay[data-screen='recap'] > .panel:has(.recap-video.wide) { max-width: min(980px, 94vw); }
@@ -7694,7 +7652,7 @@ iframe.recap-video:has(+ .recap-yt) { margin-bottom: 6px; }
 .delve-pop-x { position: absolute; top: 6px; right: 8px; padding: 6px 8px; background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
 @keyframes delve-pop-in { from { opacity: 0; transform: translateY(8px); } }
 html.calm .delve-pop { animation: none; }
-@media (prefers-reduced-motion: reduce) { .delve-pop { animation: none; } }
+html.calm .delve-pop { animation: none; }
 
 /* ---------- the graveyard behind the title, on a wide screen (graveyard.ts) ----------
    It takes the place of the ghost runs there; the title's backdrop darkens only the middle, behind
@@ -7711,7 +7669,7 @@ html.calm .delve-pop { animation: none; }
   /* (it names the ghost run behind the logo, which this screen no longer shows) */
   #overlay[data-screen='title'] .title-live { visibility: hidden; }
 }
-@media (min-width: 900px) and (prefers-reduced-motion: reduce) { #graveyard { transition: none; } }
+@media (min-width: 900px) { html.calm #graveyard { transition: none; } }
 
 /* Free your first hero: the results dim and one hero steps forward, in chains until freed. */
 .free-hero { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(6, 3, 10, 0.82); animation: free-fade 0.25s ease-out both; }
@@ -7738,7 +7696,7 @@ html.calm .delve-pop { animation: none; }
 .free-portrait.freed img { filter: drop-shadow(0 0 14px rgba(242, 193, 78, 0.8)); animation: free-pop 0.5s ease-out; }
 .free-portrait.freed .free-chains { opacity: 0; transform: scale(1.4); }
 @keyframes free-pop { 40% { transform: scale(1.15); } }
-@media (prefers-reduced-motion: reduce) { .free-hero, .free-card, .free-portrait.freed img { animation: none; } }
+html.calm .free-hero, html.calm .free-card, html.calm .free-portrait.freed img { animation: none; }
 
 /* ---------- supporters ---------- */
 /* the support screen: your own hero and name as a supporter would look */
@@ -7916,11 +7874,8 @@ html.calm .account-chip.merch-chip {
   box-shadow: 0 0 8px 1px rgba(242, 193, 78, 0.45);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .account-chip.merch-chip,
-  .account-chip.merch-chip::after { animation: none; }
-  .account-chip.merch-chip { box-shadow: 0 0 8px 1px rgba(242, 193, 78, 0.45); }
-}
+html.calm .account-chip.merch-chip, html.calm .account-chip.merch-chip::after { animation: none; }
+html.calm .account-chip.merch-chip { box-shadow: 0 0 8px 1px rgba(242, 193, 78, 0.45); }
 
 /* The Merch chip gives way on the narrowest phones, so a signed-in player's top row (with chat
    and the streak candle) stays on one line; Merch is still in More and the footer there. */
@@ -8000,10 +7955,8 @@ html.calm .account-chip.merch-chip {
 .lv-up b { font-weight: normal; font-size: 18px; color: var(--gold); text-shadow: 0 0 10px rgba(242, 193, 78, 0.7); }
 .lv-up span { font-size: 12px; color: var(--muted); }
 @keyframes lv-pop { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) {
-  .lv-track .lv-gain { animation: none; width: var(--w); }
-  .lv-up, .lv-badge.lv-eternal { animation: none; }
-}
+html.calm .lv-track .lv-gain { animation: none; width: var(--w); }
+html.calm .lv-up, html.calm .lv-badge.lv-eternal { animation: none; }
 
 .lv-frames { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 10px; }
 .level-road { display: grid; gap: 4px; }
@@ -8142,11 +8095,9 @@ html.calm .account-chip.merch-chip {
   font-size: 16px;
   cursor: pointer;
 }
-@media (prefers-reduced-motion: reduce) {
-  .install-banner {
-    animation: none;
-    transition: none;
-  }
+html.calm .install-banner {
+  animation: none;
+  transition: none;
 }
 
 /* ---------- the beanie giveaway ---------- */
@@ -8160,7 +8111,7 @@ html.calm .account-chip.merch-chip {
 .giveaway-card small { font-family: var(--read); font-size: 13px; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
 .giveaway-card.won { border-color: var(--gold); box-shadow: 0 0 24px color-mix(in srgb, var(--gold) 34%, transparent); }
 .giveaway-go { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: var(--bg); font-style: normal; font-size: 13px; padding-left: 2px; }
-@media (prefers-reduced-motion: reduce) { .giveaway-card { animation: none; } }
+html.calm .giveaway-card { animation: none; }
 .giveaway-line { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 8px; padding: 6px 10px; text-align: left; cursor: pointer;
   background: color-mix(in srgb, var(--gold) 10%, var(--panel)); border: 1px solid var(--gold-mid); color: var(--text); font-family: var(--read); font-size: 14px; line-height: 1.35; }
 .giveaway-line img { width: 26px; height: 28px; flex: none; object-fit: cover; }

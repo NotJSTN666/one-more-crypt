@@ -442,9 +442,7 @@
     0 0 70px rgba(58, 240, 255, 0.3);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root[data-theme] .logo { animation: none; }
-}
+:root.calm[data-theme] .logo { animation: none; }
 
 /* Settings: each theme's card shows that theme's own colours and lettering. */
 .theme-pick[style*='--pk-bg'] {
