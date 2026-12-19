@@ -33,6 +33,15 @@ export function dailyNumber(now = Date.now()): number {
   return Math.round((centralDay(now) - EPOCH) / DAY_MS) + 1;
 }
 
+/**
+ * Whether a saved, unfinished Daily run can still be continued: today's, or yesterday's left
+ * open over midnight (the server takes a Daily up to a day late), and only if that Daily
+ * hasn't already been finished.
+ */
+export function dailyRunResumable(runDaily: number, today: number, finished: boolean): boolean {
+  return !finished && (runDaily === today || runDaily === today - 1);
+}
+
 export function msUntilNextDaily(now = Date.now()): number {
   const [h, m, s] = timeFormat.format(now).split(':').map(Number);
   const intoDay = ((h * 60 + m) * 60 + s) * 1000 + (now % 1000);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyNumber, msUntilNextDaily, weekStart } from './daily';
+import { dailyNumber, dailyRunResumable, msUntilNextDaily, weekStart } from './daily';
 
 const t = (iso: string) => Date.parse(iso);
 
@@ -26,5 +26,17 @@ describe('weeks', () => {
     expect(weekStart(0, t('2026-10-19T04:59:59Z'))).toBe('2026-10-12'); // Sunday 23:59 CDT
     expect(weekStart(0, t('2026-10-19T05:00:00Z'))).toBe('2026-10-19'); // Monday midnight CDT
     expect(weekStart(1, t('2026-10-19T05:00:00Z'))).toBe('2026-10-12');
+  });
+});
+
+describe('unfinished Daily runs', () => {
+  it("keeps today's and yesterday's runs, if not already finished", () => {
+    expect(dailyRunResumable(66, 66, false)).toBe(true);
+    expect(dailyRunResumable(65, 66, false)).toBe(true);
+    expect(dailyRunResumable(65, 66, true)).toBe(false);
+  });
+  it('drops runs older than yesterday', () => {
+    expect(dailyRunResumable(64, 66, false)).toBe(false);
+    expect(dailyRunResumable(67, 66, false)).toBe(false);
   });
 });

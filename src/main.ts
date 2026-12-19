@@ -12,7 +12,7 @@ import './themes.css';
 import { PORTAL, initPortal, portalHappy, portalLoaded, portalPlaying } from './portal';
 import { GIVEAWAY_ID, GIVEAWAY_RULES_URL, dailyCounts, giveawayPhase, readGiveawayState, type GiveawayState } from './giveaway';
 import { audioRunning, fusionSound, isMusicEnabled, isMuted, onAudioState, setMusicDepth, setMusicEnabled, setMusicMood, setMidwinterBells, setMusicStyle, setForgeStyle, setMuted, sfx, unlockAudio } from './audio';
-import { centralDate, dailyNumber, formatCountdown, msUntilNextDaily, weekStart } from './daily';
+import { centralDate, dailyNumber, dailyRunResumable, formatCountdown, msUntilNextDaily, weekStart } from './daily';
 import { liveNews, unreadNews, type NewsGo } from './news';
 import { TRIAL_SOULS, trialProgressText, weekTrial } from './trials';
 import { ACHIEVEMENT_BY_ID, DAILY_TOTALS, ELITES, FEATURES, HERO_BY_ID, HEROES, dailyHero, hordeHero, type ComboDef, type HeroId } from './content';
@@ -693,7 +693,8 @@ function savedRun(): Game | null {
     const raw = localStorage.getItem(RUN_KEY);
     if (!raw) return null;
     const run = JSON.parse(raw) as SavedRun;
-    if (run.mode === 'daily' && (run.dailyNo !== dailyNumber() || save.daily[run.dailyNo])) {
+    // Yesterday's Daily left unfinished over midnight can still be finished (and still counts).
+    if (run.mode === 'daily' && !dailyRunResumable(run.dailyNo, dailyNumber(), Boolean(save.daily[run.dailyNo]))) {
       clearRun();
       return null;
     }
@@ -724,6 +725,7 @@ function resumeRun(g: Game) {
   startClock(savedSeconds(), savedSplits(g.floor));
   showGame(g);
   if (g.mode === 'daily' || g.mode === 'endless') noteRun(g.mode, 'start');
+  if (g.mode === 'daily' && g.dailyNo !== dailyNumber()) toast(`Yesterday's crypt, Daily #${g.dailyNo}. It still counts, and today's opens once you finish it.`);
   setMusicDepth(g.floor, g.zone.def.key);
   setMusicMood(g.isBossFloor() ? 'boss' : 'crypt');
   hideOverlay();
@@ -2449,7 +2451,7 @@ function showTitle() {
   // Once today's daily is done (and nothing is waiting to be continued), Endless is the next step.
   const endlessNext = Boolean(done) && !resumable;
   const continueBlock = resumable
-    ? `<button class="btn primary" id="continue">▶ Continue ${resumable.mode === 'daily' ? `Daily #${resumable.dailyNo}` : 'Endless'}<small>${HERO_BY_ID[resumable.hero].name} · floor ${resumable.floor} · ${resumable.player.hp}/${resumable.player.maxHp} HP</small></button>`
+    ? `<button class="btn primary" id="continue">▶ ${resumable.mode !== 'daily' ? 'Continue Endless' : resumable.dailyNo === today ? `Continue Daily #${today}` : `Finish yesterday's Daily #${resumable.dailyNo}`}<small>${HERO_BY_ID[resumable.hero].name} · floor ${resumable.floor} · ${resumable.player.hp}/${resumable.player.maxHp} HP</small></button>`
     : '';
   const ns = (n: number) => n.toLocaleString();
   // One thing to do, front and centre: today's crypt (or the run waiting), then a single
@@ -3204,7 +3206,11 @@ function describePlace(place: HollowPlace): string {
   const resumable = savedRun();
   switch (place) {
     case 'daily':
-      if (resumable?.mode === 'daily') return `Your Daily #${today} run waits on floor ${resumable.floor}. Continue it?`;
+      if (resumable?.mode === 'daily') {
+        return resumable.dailyNo === today
+          ? `Your Daily #${today} run waits on floor ${resumable.floor}. Continue it?`
+          : `Yesterday's Daily #${resumable.dailyNo} waits on floor ${resumable.floor}. Finish it and it still counts, then today's crypt opens.`;
+      }
       if (save.daily[today]) return `You've faced Daily #${today}: floor ${save.daily[today].floor}. The next crypt opens in ${formatCountdown(msUntilNextDaily())}.`;
       return `Daily #${today}. Today's hero: the ${HERO_BY_ID[dailyHero(today)].name}. One attempt, the same crypt for everyone.`;
     case 'endless':
