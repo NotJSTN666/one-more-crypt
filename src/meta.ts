@@ -687,8 +687,8 @@ export const MELT_DAILY = 61;
 export const GRANT_DAILY = 64;
 /** The Wraith Shroud joins the Daily's pool from this Daily (#65, December 17 2026). */
 export const SHROUD_DAILY = 65;
-/** Relic paths (two paths a run, and the fifteen path relics) join the Daily from this Daily (#68, December 20 2026). */
-export const PATHS_DAILY = 68;
+/** Relic paths (two paths a run, and the fifteen path relics) join the Daily from this Daily (#69, December 21 2026). */
+export const PATHS_DAILY = 69;
 
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Daily #1 ran with the launch relic set; new relics join from Daily #2.
