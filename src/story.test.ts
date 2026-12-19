@@ -153,6 +153,32 @@ describe('Act II', () => {
     expect(e.asleep).toBe(false);
   });
 
+  it("keeps the Crypt Hound off sleepers, and lets it bite once they're awake", () => {
+    const d = QUEST_BY_N[33].dungeon;
+    const g = new Game('story', 40, 0, {
+      hero: 'knight',
+      pool: fullPool(),
+      story: { start: d.floors[0], end: d.floors[1], gifts: 0, look: d.look, sleepers: true, pet: { hp: 4, dmg: 1 } },
+    });
+    const hound = g.enemies.find((e) => e.ally && e.kind === 'hound')!;
+    const foes = g.enemies.filter((e) => !e.ally && !e.dead);
+    const e = foes[0];
+    for (const o of foes.slice(1)) o.dead = true;
+    const walls = (g as unknown as { walls: boolean[] }).walls;
+    // the sleeper in the middle, the hound beside it, the player out of reach in a corner
+    Object.assign(e, { x: 3, y: 3, hp: 99, maxHp: 99 });
+    Object.assign(hound, { x: 2, y: 3 });
+    Object.assign(g.player, { x: 6, y: 0 });
+    for (const [x, y] of [[3, 3], [2, 3], [6, 0], [5, 0], [6, 1]]) walls[y * 7 + x] = false;
+    g.act(0, 0);
+    expect(e.asleep).toBe(true);
+    expect(e.hp).toBe(99);
+    e.asleep = false;
+    Object.assign(hound, { x: 2, y: 3 });
+    g.act(0, 0);
+    expect(e.hp).toBeLessThan(99);
+  });
+
   it('stays shut until Friday', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(ACT2_OPENS - 1);
     expect(questStatus(QUEST_BY_N[21], state({ done: [1, 2, 3, 4] }))).toBe('locked');

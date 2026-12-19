@@ -3109,14 +3109,15 @@ export class Game {
   }
 
   private allyAct(a: Enemy) {
+    // Allies leave sleepers be (a bite would wake them and everything near), so sneaking works.
     const foe = this.adjacentUnit(a, false);
-    if (foe) {
+    if (foe && !foe.asleep) {
       this.events.push({ t: 'eattack', id: a.id, dir: { x: foe.x - a.x, y: foe.y - a.y } });
       this.damageEnemy(foe, a.dmg, 'ally');
       this.checkCleared();
       return;
     }
-    const foes = this.alive;
+    const foes = this.alive.filter((f) => !f.asleep);
     if (foes.length) {
       this.stepToward(a, this.distanceMap(foes.map((f) => ({ x: f.x, y: f.y })), false), false);
     } else if (Math.abs(a.x - this.player.x) + Math.abs(a.y - this.player.y) > 2) {
