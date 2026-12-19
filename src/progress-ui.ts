@@ -10,7 +10,7 @@ import { HEATS, HEAT_MAX, HEAT_NEXT_FLOOR, HEAT_SOULS } from './game';
 import { AURAS, DECOR, DUNCE_AT, HEADS, LEGENDARY, LOOKS, MASTERY_SOULS, SEASONS, SHAME, isMarket, masteryRank, marketPiece, seasonOf, shopPrice, type AuraDef } from './progression';
 import { dailyNumber } from './daily';
 import { auraClass, drawAura } from './aura';
-import { ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, RELICS, RELIC_BY_ID, UNLOCKABLE_RELICS, type RelicId } from './relics';
+import { ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, RELICS, RELIC_BY_ID, SCHOOL_BY_ID, SCHOOL_OF, UNLOCKABLE_RELICS, type RelicId } from './relics';
 import { $, esc, on, overlay, screen, showOverlay, toast } from './ui';
 import { showWardrobe } from './wardrobe';
 import { SHOP_COMPANIONS } from './companions';
@@ -465,11 +465,13 @@ export function showGrimoire(back: () => void, tab: GrimoireTab = 'relics') {
   ];
   let body = '';
   if (tab === 'relics') {
-    body = `<div class="codex">${RELICS.map((r) => {
+    body = `<p class="fine">Relics on a path: ${pathKey()}. The first relic you take from a path puts you on it. You can follow two, and the rest close for the run (Daily and Endless).</p>
+      <div class="codex">${RELICS.map((r) => {
       const seen = relicDiscovered(r.id);
+      const school = SCHOOL_OF[r.id];
       return `<div class="codex-item ${seen ? '' : 'unknown'}">
         <span class="shop-emoji">${seen ? relicIcon(r.id, r.emoji) : '❔'}</span>
-        <span class="shop-info"><span class="name">${seen ? r.name : '???'}</span>
+        <span class="shop-info"><span class="name">${seen ? r.name : '???'}${school ? ` <small title="${SCHOOL_BY_ID[school].name} path">${SCHOOL_BY_ID[school].emoji}</small>` : ''}</span>
         <span class="desc">${seen ? `${r.desc(1)} · taken ${meta.codex[r.id]}×` : 'Claim this relic to record it.'}</span></span>
       </div>`;
     }).join('')}</div>`;
@@ -593,4 +595,9 @@ function skullPortrait(hero: HeroId, look: string): string {
   ctx.drawImage(heroSprite(hero, {}, [], look, 'skullhalo').normal, 3 * S, 3 * S, 12 * S, 12 * S);
   drawAura(ctx, undefined, 9 * S, 15 * S, 12 * S, t, 'front', 'skullhalo');
   return c.toDataURL();
+}
+
+/** The five paths with their marks, for the Grimoire's key. */
+function pathKey(): string {
+  return Object.values(SCHOOL_BY_ID).map((p) => `${p.emoji} ${p.name}`).join(', ');
 }

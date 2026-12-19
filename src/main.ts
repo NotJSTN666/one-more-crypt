@@ -21,7 +21,7 @@ import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, ty
 import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, RETUNE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
-import { ASCEND_FLOOR, FUSION_BY_ID, RELIC_BY_ID, type FusedId, type RelicId } from './relics';
+import { ASCEND_FLOOR, FUSION_BY_ID, MAX_SCHOOLS, RELIC_BY_ID, SCHOOLS, SCHOOL_BY_ID, SCHOOL_OF, type FusedId, type RelicDef, type RelicId } from './relics';
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
 import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
 import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, levelFor, levelText, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
@@ -1746,7 +1746,7 @@ function updateHud(reset = false) {
   const ghost = $('hp-ghost');
   fill.style.width = `${pct}%`;
   fill.classList.toggle('low', p.hp <= 3);
-  $('hp-text').textContent = `${p.hp}/${p.maxHp}`;
+  $('hp-text').textContent = `${p.hp}/${p.maxHp}${game.bloodShield > 0 ? ` +${game.bloodShield}` : ''}`;
   const hpBox = fill.closest<HTMLElement>('.hp')!;
   if (reset) {
     // A fresh run or a restored one: nothing to animate.
@@ -3373,8 +3373,8 @@ function showChoice() {
       const have = game.own(r.id);
       return { name: r.name, html: `<button class="${r.rarity}" data-i="${i}">
         <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
-        <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${have ? ` · OWNED ×${have}` : ''}</span>
-        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span></span>
+        <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${pathTag(r)}${have ? ` · OWNED ×${have}` : ''}</span>
+        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span>${pathNote(r)}</span>
       </button>` };
     }),
     ...offer.boons.map((id, k) => {
@@ -3402,6 +3402,7 @@ function showChoice() {
     <h2>${surge ? '⚡ Power surge!' : game.mode === 'horde' ? `Wave ${game.horde.wave} held` : `Floor ${game.floor} cleared`}</h2>
     <p class="sub">${surge ? 'The souls of the slain gather. Claim a relic' : 'Claim a relic from the dead'}<span class="keys-hint"> · ↑↓ to choose, Enter to take, 1-${offer.relics.length + offer.boons.length} to pick, R to rest${canForge ? ', F for the forge' : ''}, Y for your relics</span></p>
     <p class="choice-hp ${low ? 'low' : ''}">❤ ${game.player.hp}/${game.player.maxHp} HP${low ? ' · Low on health. Resting may be the smart pick.' : ''}</p>
+    ${pathsLine()}
     ${tutorial ? `<div class="coach-inline"><span>${TUTORIAL.length} / ${TUTORIAL.length} · Relics</span>${RELIC_COACH}</div>` : ''}
     <div class="offer">${cards}</div>
     ${rerollBtn}
@@ -3621,8 +3622,8 @@ function showMeltOffer(): void {
       const have = game.own(r.id);
       return `<button class="${r.rarity}" data-i="${i}">
         <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
-        <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${have ? ` · OWNED ×${have}` : ''}</span>
-        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span></span>
+        <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${pathTag(r)}${have ? ` · OWNED ×${have}` : ''}</span>
+        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span>${pathNote(r)}</span>
       </button>`;
     })
     .join('');
@@ -5338,6 +5339,8 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
     stat('Dodge', g.dodgeChance() ? pct(g.dodgeChance()) : '–'),
     stat('Hits on you', g.r('scale') || g.r('moon') ? `${g.r('scale') ? `−${g.r('scale')}${g.config.retune ? ` or −${g.r('scale') * 10}%` : ''}` : ''}${g.r('moon') ? ' +1' : ''}` : '–', g.r('scale') ? (g.config.retune ? 'whichever is more, never below 1' : 'never below 1') : ''),
     stat('Shields', `${g.shield}`, `${g.r('mirror') + g.boons.ward} a floor`),
+    ...(g.r('rose') ? [stat('Blood shield', `${g.bloodShield}/${g.bloodShieldCap()}`, 'takes hits first')] : []),
+    ...(g.spiteCharge ? [stat('Spite', `+${g.spiteCharge}`, 'on your next attack')] : []),
     stat('Heal per kill', healKill ? `+${healKill}` : '–'),
   ].join('');
   const hero = HERO_BY_ID[g.hero];
@@ -5363,6 +5366,7 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
     ${tab === 'build'
       ? `<div class="build-stats">${stats}</div>
     <p class="fine build-perk"><b>${esc(hero.name)}</b>: ${esc(hero.perkDesc)}</p>
+    ${pathsLine()}
     ${owned ? `<h3 class="shop-head">Relics</h3><ul class="build-list">${owned}</ul>` : '<p class="fine">No relics yet.</p>'}
     ${boons ? `<h3 class="shop-head">Abyss boons</h3><ul class="build-list">${boons}</ul>` : ''}`
       : `<div class="build-log">${log}</div>`}
@@ -5372,6 +5376,33 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
   on('#back', () => (back ? back() : hideOverlay()));
 }
 
+
+// ---------- relic paths ----------
+
+/** A relic card's path, after its rarity: " · ⚡ STORM". */
+function pathTag(r: RelicDef): string {
+  const school = game.config.paths ? SCHOOL_OF[r.id] : undefined;
+  return school ? ` · ${SCHOOL_BY_ID[school].emoji} ${SCHOOL_BY_ID[school].name.toUpperCase()}` : '';
+}
+
+/** Under a relic card: what taking it does to your paths, when it starts one. */
+function pathNote(r: RelicDef): string {
+  if (!game.startsPath(r)) return '';
+  return `<span class="path-note">${game.schools.length + 1 >= MAX_SCHOOLS ? 'Your second path. The other three close for this run.' : 'Starts a new path.'}</span>`;
+}
+
+/** The run's paths, for the relic screen and the build screen (in pieces, so each can be translated). */
+function pathsLine(): string {
+  if (!game.config.paths) return '';
+  const taken = game.schools.map((s) => `<b>${SCHOOL_BY_ID[s].emoji} ${SCHOOL_BY_ID[s].name}</b>`).join(' · ');
+  const open = SCHOOLS.filter((s) => !game.schools.includes(s.id)).map((s) => s.emoji).join(' ');
+  const rest = !game.schools.length
+    ? `<span>The first relic you take from a path puts you on it, and you get two.</span> <span>${open}</span>`
+    : game.schools.length < MAX_SCHOOLS
+      ? `<span>One more to choose.</span> <span>${open}</span>`
+      : '<span>The others are closed.</span>';
+  return `<p class="choice-paths"><span>Paths:</span> ${taken || '<span>none yet.</span>'} · ${rest}</p>`;
+}
 
 /** Relic text for the run under way: in the Horde, what works floor by floor works wave by wave. */
 function relicText(text: string): string {

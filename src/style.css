@@ -2875,6 +2875,21 @@ html.calm .fused-reveal, html.calm .fused-reveal > *, html.calm .fused-emoji, ht
   color: #ff6b74;
 }
 
+/* Relic paths: the run's paths, and the note on a card that would start one. */
+.choice-paths {
+  margin: -6px 0 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.offer .path-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #f2c14e;
+}
+
 #rest.rest-urge {
   border-color: #ff6b74;
   box-shadow: 0 0 0 1px rgba(255, 107, 116, 0.4), 0 0 18px rgba(255, 107, 116, 0.25);

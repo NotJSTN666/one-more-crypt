@@ -687,6 +687,8 @@ export const MELT_DAILY = 61;
 export const GRANT_DAILY = 64;
 /** The Wraith Shroud joins the Daily's pool from this Daily (#65, December 17 2026). */
 export const SHROUD_DAILY = 65;
+/** Relic paths (two paths a run, and the fifteen path relics) join the Daily from this Daily (#68, December 20 2026). */
+export const PATHS_DAILY = 68;
 
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Daily #1 ran with the launch relic set; new relics join from Daily #2.
@@ -712,6 +714,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
     if (MELT_LIVE && dailyNo >= MELT_DAILY && config.late) config.melt = true;
     if (dailyNo >= GRANT_DAILY && config.melt) config.grant = true;
     if (dailyNo >= SHROUD_DAILY && config.grant) config.shroud = true;
+    if (dailyNo >= PATHS_DAILY && config.shroud) config.paths = true;
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
@@ -730,6 +733,8 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   if (MELT_LIVE) config.melt = true;
   if (config.melt) config.grant = true;
   if (config.grant) config.shroud = true;
+  // Relic paths: Endless (and races) from today, never the Horde.
+  if (mode === 'endless' && config.shroud) config.paths = true;
   return config;
 }
 

@@ -4,7 +4,7 @@
 // out of date. Pure: no DOM, nothing from the game that needs a browser.
 
 import { COMBOS, ELITES, HEROES } from './content';
-import { FUSED_RELICS, FUSIONS, RELICS, RELIC_BY_ID, ENDLESS_RELICS, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type RelicDef } from './relics';
+import { FUSED_RELICS, FUSIONS, RELICS, RELIC_BY_ID, ENDLESS_RELICS, SCHOOL_BY_ID, SCHOOL_OF, SCHOOLS, CAPSTONE_FLOOR, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type RelicDef } from './relics';
 
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -36,6 +36,8 @@ const FAQ: [string, string][] = [
 
 function relicTags(r: RelicDef): string {
   const tags: string[] = [];
+  const school = SCHOOL_OF[r.id];
+  if (school) tags.push(`${SCHOOL_BY_ID[school].emoji} ${SCHOOL_BY_ID[school].name} path${r.capstone ? `, from floor ${CAPSTONE_FLOOR}` : ''}`);
   if (ENDLESS_RELICS.includes(r.id)) tags.push('Endless only');
   else if (r.horde) tags.push('Horde only');
   else if (UNLOCKABLE_RELICS.includes(r.id)) tags.push('Unlock in the Ossuary');
@@ -188,6 +190,7 @@ ${HEROES.map((h) => `    <li><div><h4>${esc(h.name)} <span class="tag">♥ ${h.h
 <section id="relics">
   <h2>Every relic</h2>
   <p>There are ${RELICS.length} relics. After each floor you choose 1 of 3. Commons are the backbone of a build, rares are stronger, and cursed relics give great power at a price. Numbers below are for one copy; many relics grow as you stack them.</p>
+  <p>Relic paths: many relics belong to one of five paths (${SCHOOLS.map((p) => `${p.emoji} ${p.name}`).join(', ')}). In the Daily and Endless, the first relic you take from a path puts you on it. You can follow two paths; once you have, the other three close for the rest of the run, so two deep runs rarely end with the same build. Chests and gifts only hand out relics from your paths or from none. Each path has a deep relic, offered from floor ${CAPSTONE_FLOOR} only to runs on that path.</p>
   <h3>Common</h3>
   <ul class="cards">
 ${relicRows(byRarity('common'))}

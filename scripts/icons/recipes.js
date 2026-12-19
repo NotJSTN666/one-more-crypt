@@ -772,6 +772,108 @@ RECIPES.shroud = { name: 'Wraith Shroud', old: '🫥', s: [
   { t: 'ellipse', x: 11, y: 10, rx: 3.2, ry: 3.6, m: 'violet', dark: 1.2, seam: false },
   { t: 'px', pts: [[10, 10, 'h'], [12, 10, 'h']] },
 ] };
+// Added with relic paths: three for each path.
+const SMALL_BOLT = ['..kgk', '.kgGk', 'kggk.', '.kgk.', 'kgk..', 'kk...'];
+RECIPES.coil = { name: 'Static Coil', old: '🔋', s: [
+  { t: 'rect', x: 7, y: 5, w: 10, h: 15, m: 'gold' },
+  ...[8, 11, 14, 17].map((y) => ({ t: 'line', x1: 7.5, y1: y, x2: 16.5, y2: y, w: 1, m: 'gold', dark: 2, seam: false })),
+  { t: 'rect', x: 6, y: 2.5, w: 12, h: 3, m: 'steel' },
+  { t: 'rect', x: 6, y: 19.5, w: 12, h: 3, m: 'steel' },
+  { t: 'sprite', x: 18, y: 8, rows: SMALL_BOLT },
+] };
+RECIPES.rod = { name: 'Lightning Rod', old: '🗼', s: [
+  { t: 'line', x1: 13, y1: 6, x2: 13, y2: 19, w: 2, m: 'steel' },
+  { t: 'poly', pts: [[13, 2.5], [14.6, 7], [11.4, 7]], m: 'steel', seam: false },
+  { t: 'line', x1: 10, y1: 12, x2: 16, y2: 12, w: 1.2, m: 'steel', seam: false },
+  { t: 'poly', pts: [[7, 22.5], [19, 22.5], [17, 18.5], [9, 18.5]], m: 'stone' },
+  { t: 'sprite', x: 2, y: 1, rows: BOLT },
+] };
+RECIPES.maul = { name: 'Thunder Maul', old: '🔨', s: [
+  { t: 'line', x1: 4, y1: 21, x2: 14, y2: 11, w: 2.4, m: 'wood' },
+  { t: 'poly', pts: [[9, 6], [16, 1], [23, 8], [16, 14]], m: 'steel', hi: 1 },
+  { t: 'line', x1: 12.5, y1: 3.5, x2: 19.5, y2: 10.5, w: 1, m: 'steel', dark: 2, seam: false },
+  { t: 'sprite', x: 1, y: 2, rows: SMALL_BOLT },
+] };
+RECIPES.kindling = { name: 'Kindling', old: '🪵', s: [
+  { t: 'line', x1: 3, y1: 20, x2: 21, y2: 15, w: 4, m: 'wood' },
+  { t: 'line', x1: 3, y1: 15, x2: 21, y2: 20, w: 4, m: 'wood' },
+  { t: 'circle', x: 21, y: 20, r: 2, m: 'wood', dark: 1.5, seam: false },
+  { t: 'poly', pts: [[12, 2], [16.5, 9], [15, 14], [9, 14], [7.5, 9], [10, 7]], m: 'fire', hi: 1 },
+  { t: 'poly', pts: [[12, 7], [14, 11], [12.5, 13.5], [10.5, 12]], m: 'gold', seam: false },
+] };
+RECIPES.trail = { name: 'Ember Trail', old: '👣', s: [
+  { t: 'poly', pts: [[1, 21], [3, 13], [5, 16], [6, 9], [9, 15], [10, 21]], m: 'fire', hi: 1 },
+  { t: 'poly', pts: [[4, 21], [5.5, 17], [7, 21]], m: 'gold', seam: false },
+  { t: 'rect', x: 11, y: 3, w: 7, h: 12, m: 'wood' },
+  { t: 'poly', pts: [[11, 14], [18, 14], [23, 16], [23, 20], [11, 20]], m: 'wood' },
+  { t: 'rect', x: 10, y: 19, w: 13.5, h: 2.5, m: 'shadow' },
+  { t: 'rect', x: 10.5, y: 3, w: 8, h: 2, m: 'fire' },
+] };
+RECIPES.phoenix = { name: 'Phoenix Feather', old: '🪶', s: [
+  { t: 'poly', pts: [[19, 1.5], [22.5, 4], [18, 13], [10, 19.5], [6, 19], [7.5, 13], [13.5, 6]], m: 'fire', shade: 'round', hi: 1 },
+  { t: 'poly', pts: [[18.5, 4], [20, 5.5], [15, 12.5], [10.5, 16], [11, 12.5]], m: 'gold', seam: false },
+  { t: 'line', x1: 3, y1: 22.5, x2: 19.5, y2: 3.5, w: 1.2, m: 'bone', seam: false },
+] };
+RECIPES.nova = { name: "Winter's Breath", old: '🌨️', s: [
+  { t: 'circle', x: 8, y: 10, r: 4.5, m: 'white' },
+  { t: 'circle', x: 15, y: 8.5, r: 5.5, m: 'white', hi: 1 },
+  { t: 'ellipse', x: 12, y: 12.5, rx: 9, ry: 3.5, m: 'white' },
+  ...[[6, 18.5], [11, 20.5], [16, 18.5], [8, 22.5], [14, 22.5], [19.5, 21.5]].map(([x, y]) => ({ t: 'circle', x, y, r: 1.1, m: 'ice', nobevel: true })),
+] };
+RECIPES.still = { name: 'Stillness Rune', old: '☃️', s: [
+  { t: 'poly', pts: [[6, 3], [16, 2], [19, 5], [19, 20], [15, 22], [5, 21], [4, 6]], m: 'stone' },
+  { t: 'line', x1: 12, y1: 6, x2: 12, y2: 18, w: 1.6, m: 'ice', seam: false },
+  { t: 'line', x1: 6.8, y1: 9, x2: 17.2, y2: 15, w: 1.6, m: 'ice', seam: false },
+  { t: 'line', x1: 6.8, y1: 15, x2: 17.2, y2: 9, w: 1.6, m: 'ice', seam: false },
+  { t: 'circle', x: 12, y: 12, r: 2, m: 'ice', hi: 2, seam: false },
+] };
+RECIPES.winter = { name: 'Heart of Winter', old: '💠', s: [
+  { t: 'poly', pts: [[12, 1.5], [20.5, 10], [12, 22.5], [3.5, 10]], m: 'ice', hi: 2 },
+  { t: 'poly', pts: [[12, 2.5], [16, 10], [12, 21], [8, 10]], m: 'ice', dark: -0.6, seam: false },
+  { t: 'line', x1: 4.5, y1: 10, x2: 19.5, y2: 10, w: 1, m: 'ice', dark: 2, seam: false },
+  { t: 'px', pts: [[2, 3, 'c'], [21, 3, 'c'], [21, 19, 'c'], [2, 19, 'c']] },
+] };
+RECIPES.thirst = { name: 'Crimson Thirst', old: '🦇', s: [
+  { t: 'poly', pts: [[1.5, 9], [7, 6], [10, 9], [10.5, 5.5], [12, 7.5], [13.5, 5.5], [14, 9], [17, 6], [22.5, 9], [19, 12], [20, 16], [16, 13.5], [14, 17], [12, 15], [10, 17], [8, 13.5], [4, 16], [5, 12]], m: 'blood', hi: 1 },
+  { t: 'px', pts: [[11, 10, 'y'], [13, 10, 'y']] },
+] };
+RECIPES.spite = { name: 'Spite', old: '💢', s: [
+  { t: 'ring', x: 2, y: 2, r: 9, w: 3, a0: 0, a1: Math.PI / 2, m: 'blood' },
+  { t: 'ring', x: 22, y: 2, r: 9, w: 3, a0: Math.PI / 2, a1: Math.PI, m: 'blood' },
+  { t: 'ring', x: 2, y: 22, r: 9, w: 3, a0: -Math.PI / 2, a1: 0, m: 'blood' },
+  { t: 'ring', x: 22, y: 22, r: 9, w: 3, a0: Math.PI, a1: Math.PI * 1.5, m: 'blood' },
+] };
+RECIPES.rose = { name: 'Crimson Rose', old: '🥀', s: [
+  { t: 'line', x1: 8, y1: 22.5, x2: 12, y2: 11, w: 1.6, m: 'green' },
+  { t: 'ellipse', x: 7.5, y: 16.5, rx: 3, ry: 1.6, m: 'green', seam: false },
+  { t: 'circle', x: 14, y: 8, r: 5.5, m: 'blood', hi: 1 },
+  { t: 'ring', x: 14, y: 8, r: 3.4, w: 1, m: 'blood', dark: 1.5, seam: false },
+  { t: 'circle', x: 14, y: 8, r: 1.2, m: 'blood', dark: 2, seam: false, nobevel: true },
+  { t: 'ellipse', x: 18.5, y: 18.5, rx: 2, ry: 1.2, m: 'blood', seam: false },
+] };
+RECIPES.sigil = { name: 'Barrow Sigil', old: '🪦', s: [
+  { t: 'poly', pts: [[5, 21], [5, 9], [7, 5], [12, 3], [17, 5], [19, 9], [19, 21]], m: 'stone' },
+  { t: 'rect', x: 3, y: 19.5, w: 18, h: 3, m: 'stone', dark: 1 },
+  { t: 'ring', x: 12, y: 12, r: 4.2, w: 1.4, m: 'green', seam: false },
+  { t: 'line', x1: 12, y1: 6.5, x2: 12, y2: 17.5, w: 1.2, m: 'green', seam: false },
+] };
+RECIPES.hex = { name: 'Hex Doll', old: '🪆', s: [
+  { t: 'line', x1: 4, y1: 13, x2: 20, y2: 13, w: 2.6, m: 'wood' },
+  { t: 'poly', pts: [[8.5, 11], [15.5, 11], [17.5, 21], [6.5, 21]], m: 'wood' },
+  { t: 'circle', x: 12, y: 7, r: 4.5, m: 'wood', hi: 1 },
+  { t: 'line', x1: 12, y1: 12, x2: 12, y2: 20, w: 1, m: 'wood', dark: 2, seam: false },
+  { t: 'px', pts: [[10, 6, 'k'], [11, 7, 'k'], [11, 6, 'k'], [10, 7, 'k'], [13, 6, 'k'], [14, 7, 'k'], [14, 6, 'k'], [13, 7, 'k']] },
+  { t: 'line', x1: 15, y1: 16, x2: 21, y2: 10, w: 1, m: 'steel', seam: false },
+  { t: 'circle', x: 21, y: 10, r: 1.4, m: 'violet', seam: false },
+  { t: 'line', x1: 3, y1: 19, x2: 9, y2: 15, w: 1, m: 'steel', seam: false },
+  { t: 'circle', x: 3, y: 19, r: 1.4, m: 'blood', seam: false },
+] };
+RECIPES.banner = { name: 'Legion Banner', old: '🏴', s: [
+  { t: 'poly', pts: [[6, 3], [21.5, 4], [18, 9.5], [21.5, 15], [6, 15]], m: 'violet', dark: 1 },
+  { t: 'sprite', x: 10, y: 6, rows: SKULL_S },
+  { t: 'line', x1: 5, y1: 3, x2: 5, y2: 22.5, w: 1.8, m: 'wood' },
+  { t: 'circle', x: 5, y: 2, r: 1.6, m: 'gold', seam: false },
+] };
 // The hand-drawn ones.
 for (const id of ['fang', 'heart', 'ember', 'crown', 'tome', 'hourglass', 'chalice', 'phylactery', 'echo', 'mirror', 'lantern', 'scythe']) {
   const old = { fang: '🦷', heart: '🫀', ember: '🔥', crown: '👑', tome: '📕', hourglass: '⏳', chalice: '🍷', phylactery: '⚱️', echo: '🔔', mirror: '🛡️', lantern: '🏮', scythe: '🌙' }[id];
@@ -779,7 +881,7 @@ for (const id of ['fang', 'heart', 'ember', 'crown', 'tome', 'hourglass', 'chali
 }
 var TITLE = 'All relic icons · 24×24 (old emoji on the left)';
 var GROUPS = [
-  ['Relics', ['fang', 'heart', 'whetstone', 'thorns', 'ember', 'frost', 'storm', 'bloom', 'dust', 'mark', 'lantern', 'crown', 'pact', 'whirl', 'pike', 'candle', 'hellfire', 'coin', 'dice', 'wildfire', 'shatter', 'conductor', 'mirror', 'phylactery', 'flask', 'harvest', 'echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'rosary', 'idol', 'hourglass', 'chalice', 'scale', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass', 'magnet', 'drum', 'spade', 'invitation', 'orbit', 'quiver', 'sanguine', 'miasma', 'shroud']],
+  ['Relics', ['fang', 'heart', 'whetstone', 'thorns', 'ember', 'frost', 'storm', 'bloom', 'dust', 'mark', 'lantern', 'crown', 'pact', 'whirl', 'pike', 'candle', 'hellfire', 'coin', 'dice', 'wildfire', 'shatter', 'conductor', 'mirror', 'phylactery', 'flask', 'harvest', 'echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'rosary', 'idol', 'hourglass', 'chalice', 'scale', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass', 'magnet', 'drum', 'spade', 'invitation', 'orbit', 'quiver', 'sanguine', 'miasma', 'shroud', 'coil', 'rod', 'maul', 'kindling', 'trail', 'phoenix', 'nova', 'still', 'winter', 'thirst', 'spite', 'rose', 'sigil', 'hex', 'banner']],
   ['Fusions', ['plasma', 'zero', 'vheart', 'aegis', 'reaper', 'pyre', 'eternal', 'fate', 'oath', 'lichbook', 'dragon', 'twinblade', 'suneater', 'bastion', 'immortal', 'wager', 'thousand', 'dracolich']],
   ['Abyss boons', ['edge', 'ward', 'veil', 'gravecandle', 'tithe', 'vigor', 'mend', 'dusk']],
   ['Night Shift relics (the rest share the icons above)', ['bell', 'scythe', 'wisps', 'spikes', 'lance', 'totem', 'hound', 'spectre', 'bulwark', 'knives', 'legion', 'nova', 'arrowrain', 'orb', 'slam', 'toll', 'boots', 'moss', 'lens', 'cloak']],

@@ -63,6 +63,12 @@ export type RelicId =
   | 'miasma'
   // Added with the wall-walking rules (run log version 29)
   | 'shroud'
+  // Added with relic paths (run log version 30): three for each path
+  | 'coil' | 'rod' | 'maul'
+  | 'kindling' | 'trail' | 'phoenix'
+  | 'nova' | 'still' | 'winter'
+  | 'thirst' | 'spite' | 'rose'
+  | 'sigil' | 'hex' | 'banner'
   // Fused at the Soul Forge, never offered
   | FusedId;
 
@@ -95,6 +101,21 @@ export interface RelicDef {
   shroud?: true;
   /** Only ever offered from this floor down. */
   from?: number;
+  /** Only ever offered on relic paths (run log version 30), so older runs replay unchanged. */
+  paths?: true;
+  /** A path's deep relic: only offered to a run already on its path. */
+  capstone?: true;
+}
+
+/** A path's deep relic is offered from this floor. */
+export const CAPSTONE_FLOOR = 25;
+/** The Thunder Maul strikes on every this-many-th attack. */
+export const MAUL_EVERY = 5;
+/** How many thralls can follow you with the Legion Banner. */
+export const BANNER_THRALLS = 6;
+/** The Barrow Sigil raises every this-many-th kill. */
+export function sigilEvery(n: number): number {
+  return Math.max(4, 10 - 2 * n);
 }
 
 export const RELICS: RelicDef[] = [
@@ -160,7 +181,57 @@ export const RELICS: RelicDef[] = [
   // With the wall-walking rules: a deep-floor curse for when the walls close in (BoneCrow420's idea).
   { id: 'shroud', name: 'Wraith Shroud', emoji: '🫥', rarity: 'cursed', maxStack: 1, shroud: true, from: 60, desc: () => `Walk through walls, but every turn you end inside one costs ${SHROUD_TOLL}% of your max HP (never below 1).` },
   { id: 'miasma', name: 'Miasma', emoji: '☁️', rarity: 'rare', maxStack: 4, late: true, desc: (n) => `Each hit you land also deals ${Math.min(4, n) * 5}% of its damage to every other foe on the floor.` },
+  // With relic paths: three for each path, the last one deep and only for those already on it.
+  { id: 'coil', name: 'Static Coil', emoji: '🔋', rarity: 'common', maxStack: 3, paths: true, desc: (n) => `Your lightning deals +${n} damage.` },
+  { id: 'rod', name: 'Lightning Rod', emoji: '🗼', rarity: 'rare', maxStack: 2, paths: true, desc: (n) => `When a foe lands a hit on you, lightning strikes it for ${n * 3} and chains like the Storm Rune's.` },
+  { id: 'maul', name: 'Thunder Maul', emoji: '🔨', rarity: 'rare', maxStack: 1, paths: true, capstone: true, from: CAPSTONE_FLOOR, desc: () => `Every ${MAUL_EVERY}th attack calls down thunder: your target and every foe within 2 steps take your attack as lightning.` },
+  { id: 'kindling', name: 'Kindling', emoji: '🪵', rarity: 'common', maxStack: 3, paths: true, desc: (n) => `Your hits on burning foes deal +${n * 2} damage.` },
+  { id: 'trail', name: 'Ember Trail', emoji: '👣', rarity: 'common', maxStack: 3, paths: true, desc: (n) => `When you step away from a foe, it catches fire: ${n * 2} damage a turn for 3 turns.` },
+  { id: 'phoenix', name: 'Phoenix Feather', emoji: '🪶', rarity: 'rare', maxStack: 1, paths: true, capstone: true, from: CAPSTONE_FLOOR, desc: () => `Rise from a killing blow at half your max HP, and every foe on the floor catches fire. It grows back on each boss floor.` },
+  { id: 'nova', name: "Winter's Breath", emoji: '🌨️', rarity: 'common', maxStack: 2, paths: true, desc: (n) => `When a foe dies, the foes around it freeze for ${n} turn${n > 1 ? 's' : ''}.` },
+  { id: 'still', name: 'Stillness Rune', emoji: '☃️', rarity: 'rare', maxStack: 2, paths: true, desc: (n) => `When you wait, every foe next to you freezes for ${n + 1} turns.` },
+  { id: 'winter', name: 'Heart of Winter', emoji: '💠', rarity: 'rare', maxStack: 1, paths: true, capstone: true, from: CAPSTONE_FLOOR, desc: () => `Frozen foes shatter when they die: every foe within 2 steps takes a third of the fallen foe's max HP and freezes for a turn.` },
+  { id: 'thirst', name: 'Crimson Thirst', emoji: '🦇', rarity: 'common', maxStack: 3, paths: true, desc: (n) => `Your hits heal ${n} while you're at half health or less.` },
+  { id: 'spite', name: 'Spite', emoji: '💢', rarity: 'common', maxStack: 3, paths: true, desc: (n) => `Each hit that lands on you adds ${n === 1 ? 'its damage' : `${n}x its damage`} to your next attack (up to your max HP).` },
+  { id: 'rose', name: 'Crimson Rose', emoji: '🥀', rarity: 'rare', maxStack: 1, paths: true, capstone: true, from: CAPSTONE_FLOOR, desc: () => `Healing past your max HP becomes a blood shield, up to a quarter of your max HP, that takes hits before your HP does.` },
+  { id: 'sigil', name: 'Barrow Sigil', emoji: '🪦', rarity: 'common', maxStack: 3, paths: true, desc: (n) => `Every ${sigilEvery(n)}th kill rises as your thrall, and thralls rise with +${n} attack.` },
+  { id: 'hex', name: 'Hex Doll', emoji: '🪆', rarity: 'rare', maxStack: 3, paths: true, desc: (n) => `Your first hit on each foe hexes it: it takes ${n + 1} damage at the end of every turn until it dies.` },
+  { id: 'banner', name: 'Legion Banner', emoji: '🏴', rarity: 'rare', maxStack: 1, paths: true, capstone: true, from: CAPSTONE_FLOOR, desc: () => `Up to ${BANNER_THRALLS} thralls follow you instead of 3, and they rise with double attack.` },
 ];
+
+// ---------- relic paths ----------
+// Five paths. The first relic you choose from a path puts you on it; once you're on two, the
+// other three close for the rest of the run (offers, chests, gifts, the tome and melts all skip
+// them), so a deep run ends up with its own build instead of every relic in the crypt.
+
+export type School = 'storm' | 'flame' | 'frost' | 'blood' | 'grave';
+
+export interface SchoolDef {
+  id: School;
+  name: string;
+  emoji: string;
+}
+
+export const SCHOOLS: SchoolDef[] = [
+  { id: 'storm', name: 'Storm', emoji: '⚡' },
+  { id: 'flame', name: 'Flame', emoji: '🔥' },
+  { id: 'frost', name: 'Frost', emoji: '❄️' },
+  { id: 'blood', name: 'Blood', emoji: '🩸' },
+  { id: 'grave', name: 'Grave', emoji: '🦴' },
+];
+export const SCHOOL_BY_ID = Object.fromEntries(SCHOOLS.map((s) => [s.id, s])) as Record<School, SchoolDef>;
+
+/** How many paths a run can follow. */
+export const MAX_SCHOOLS = 2;
+
+/** Which path each relic belongs to. The rest (and every fused relic) belong to none and are open to all. */
+export const SCHOOL_OF: Partial<Record<RelicId, School>> = {
+  storm: 'storm', conductor: 'storm', thunder: 'storm', coil: 'storm', rod: 'storm', maul: 'storm',
+  ember: 'flame', wildfire: 'flame', hellfire: 'flame', bloom: 'flame', kindling: 'flame', trail: 'flame', phoenix: 'flame',
+  frost: 'frost', shatter: 'frost', hourglass: 'frost', nova: 'frost', still: 'frost', winter: 'frost',
+  fang: 'blood', pact: 'blood', idol: 'blood', sanguine: 'blood', moon: 'blood', harvest: 'blood', thirst: 'blood', spite: 'blood', rose: 'blood',
+  necro: 'grave', mask: 'grave', wisp: 'grave', doom: 'grave', miasma: 'grave', sigil: 'grave', hex: 'grave', banner: 'grave',
+};
 
 /** What the Wraith Shroud takes for each turn ended inside a wall, as a share of max HP. */
 export const SHROUD_TOLL = 10;
@@ -174,6 +245,7 @@ export function magnetRange(n: number): number {
 export const UNCAPPED_RELICS: ReadonlySet<RelicId> = new Set<RelicId>([
   'fang', 'heart', 'whetstone', 'thorns', 'ember', 'storm', 'bloom', 'mark', 'lantern', 'whirl', 'candle', 'hellfire', 'shatter', 'conductor',
   'flask', 'harvest', 'mask', 'rosary', 'idol', 'chalice', 'wisp', 'doom', 'headsman', 'thunder', 'leech', 'sanguine', 'pact',
+  'coil', 'kindling', 'trail', 'thirst', 'spite', 'sigil', 'hex',
 ]);
 
 /** Relics that start locked in Endless and are bought in the Ossuary. */

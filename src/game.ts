@@ -5,7 +5,7 @@
 import { ELITE_MODS, HERO_BY_ID, type EliteMod, type FeatureKind, type HeroId } from './content';
 import {
   ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, LEGACY_RELICS, RELICS, RELIC_BY_ID, RARITY_WEIGHT, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type FusedId, type FusionDef, type RelicDef, type RelicId, withFusions,
-  magnetRange, SHROUD_TOLL,
+  magnetRange, SHROUD_TOLL, SCHOOL_OF, MAX_SCHOOLS, MAUL_EVERY, BANNER_THRALLS, sigilEvery, type School,
 } from './relics';
 import { hashSeed, mulberry32, randInt, weightedPick, type Rng } from './rng';
 import { ZONES, zoneAt, type ZoneAt, type ZoneId } from './zones';
@@ -39,6 +39,8 @@ export interface Enemy {
   burnDmg: number;
   frozen: number;
   marked: boolean;
+  /** Hex Doll: damage it takes at the end of every turn (0 for none). */
+  hex: number;
   aim: Pos | null;
   /** Turns left before a slow enemy can act again. */
   rest: number;
@@ -294,6 +296,8 @@ export interface RunConfig {
   grant?: boolean;
   /** The Wraith Shroud is in the pool (log version 29 and later): see SHROUD_LOG_VERSION. */
   shroud?: boolean;
+  /** Relic paths, and the path relics (log version 30 and later; Daily and Endless): see PATHS_LOG_VERSION. */
+  paths?: boolean;
 }
 
 // ---------- Heat ----------
@@ -568,6 +572,14 @@ const GRANT_LOG_VERSION = 28;
  * Logged like 28.
  */
 const SHROUD_LOG_VERSION = 29;
+/**
+ * Relic paths (Daily and Endless, never the Horde or the story): the relics that build on each
+ * other are split into five paths (SCHOOL_OF). The first relic you choose from a path puts you on
+ * it; once you're on MAX_SCHOOLS of them the rest close for the run, and chests, gifts and the
+ * Black Tome only ever hand out relics from no path or yours. Adds fifteen path relics (three
+ * a path, the last one deep and only for its own path). Always comes with version 29.
+ */
+export const PATHS_LOG_VERSION = 30;
 export const LATE_FROM = 60;
 export const LATE_HUNT_DMG = 4;
 /** Late rules: past LATE_FROM foe health compounds, in thousandths a floor (Endless; the Daily's Hunt). */
@@ -717,6 +729,14 @@ export class Game {
   private telegraphed = false;
   /** The floor the Phylactery last brought the hero back on. */
   private revivedOn = 0;
+  /** Relic paths: the paths this run follows, in the order it took them. */
+  schools: School[] = [];
+  /** Phoenix Feather: spent until the next boss floor. */
+  private phoenixUsed = false;
+  /** Crimson Rose: HP of blood shield that soaks hits before your HP. */
+  bloodShield = 0;
+  /** Spite: damage your next attack adds. */
+  spiteCharge = 0;
   stats: RunStats = {
     elites: 0, bosses: {}, spikeKills: 0, maxKillsInTurn: 0, maxHit: 0, cleanFloors: 0, maxAllies: 0, bossAtOneHp: false,
     arrowKills: 0, missileKills: 0, revived: false, turnsTo5: 0, turnsTo15: 0, kinds: {}, fusions: 0, shadowSteps: 0, dodges: 0, raised: 0, lowHpKills: 0, vaults: 0,
@@ -766,7 +786,7 @@ export class Game {
     this.seed = seed;
     this.dailyNo = dailyNo;
     // Relics that came with the retune (the Sanguine Blade) only exist under its rules, so older runs keep their offers.
-    const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late) && (!RELIC_BY_ID[id]?.shroud || config.shroud));
+    const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late) && (!RELIC_BY_ID[id]?.shroud || config.shroud) && (!RELIC_BY_ID[id]?.paths || config.paths));
     this.config = pool.length === config.pool.length ? config : { ...config, pool };
     this.combat = mulberry32(hashSeed(seed, 'combat'));
     const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0);
@@ -907,6 +927,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.paths) return `#${PATHS_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.shroud) return `#${SHROUD_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.grant) return `#${GRANT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.melt) return `#${MELT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1005,6 +1026,7 @@ export class Game {
     if (floor === 15 && !this.stats.turnsTo15) this.stats.turnsTo15 = this.turns;
 
     if (this.r('vheart') && this.isBossFloor()) this.phylacteryUsed = false;
+    if (this.isBossFloor()) this.phoenixUsed = false;
     if (this.hero === 'knight' && floor > 1) this.heal(this.secondWind());
     const candle = this.r('candle');
     // Retuned: the candle heals after the Hellfire Pact's sting (below), so it makes it good.
@@ -1336,6 +1358,7 @@ export class Game {
       burnDmg: 0,
       frozen: 0,
       marked: false,
+      hex: 0,
       aim: null,
       rest: kind === 'brute' || kind === 'boss' || kind === 'abbot' || kind === 'guest' ? 1 : 0,
       turns: 0,
@@ -1372,6 +1395,11 @@ export class Game {
     this.events.push({ t: 'raise', x: spot.x, y: spot.y });
   }
 
+  /** How many thralls can follow you: three, or more under the Legion Banner. */
+  thrallCap(): number {
+    return this.r('banner') ? BANNER_THRALLS : MAX_THRALLS;
+  }
+
   private raiseThrall(x: number, y: number) {
     const t = this.makeEnemy('thrall', x, y);
     t.ally = true;
@@ -1382,6 +1410,8 @@ export class Game {
       t.dmg = Math.max(t.dmg, Math.floor((this.atk * THRALL_SHARE) / 100));
       t.maxHp = t.hp = Math.max(t.hp, Math.floor(this.player.maxHp / 10));
     }
+    t.dmg += this.r('sigil');
+    if (this.r('banner')) t.dmg *= 2;
     this.events.push({ t: 'raise', x, y });
     this.stats.maxAllies = Math.max(this.stats.maxAllies, this.allies.length);
     this.stats.raised++;
@@ -1487,6 +1517,14 @@ export class Game {
     if (this.phase !== 'play') return false;
     this.killsThisTurn = 0;
     if (dx === 0 && dy === 0) {
+      // Stillness Rune: stand still, and the cold takes everything beside you.
+      const still = this.r('still');
+      if (still) {
+        for (const d of DIRS) {
+          const foe = this.enemyAt(this.player.x + d.x, this.player.y + d.y);
+          if (foe) this.frostbite(foe, still + 1);
+        }
+      }
       this.castMissile();
       if (this.isOver()) return true;
       this.endTurn();
@@ -1522,6 +1560,8 @@ export class Game {
       if (!this.canPassWall()) return false;
     }
 
+    // Ember Trail: the foes you step away from catch fire.
+    const near = this.r('trail') ? this.alive.filter((f) => this.adjacentToPlayer(f)) : [];
     // Step past a thrall by swapping places with it.
     const thrall = this.unitAt(tx, ty);
     if (thrall?.ally) {
@@ -1530,6 +1570,11 @@ export class Game {
     }
     this.player.x = tx;
     this.player.y = ty;
+    for (const f of near) {
+      if (f.dead || this.adjacentToPlayer(f)) continue;
+      f.burn = 3;
+      f.burnDmg = Math.max(f.burnDmg, 2 * this.r('trail'));
+    }
     this.playerEnters(tx, ty);
     if (this.isOver()) return true;
     this.magnetPull(tx, ty);
@@ -1722,12 +1767,18 @@ export class Game {
       this.events.push({ t: 'shatter', x: e.x, y: e.y });
     }
     if (this.r('headsman') && e.hp * 2 <= e.maxHp) dmg += 2 * this.r('headsman');
+    if (this.r('kindling') && e.burn > 0) dmg += 2 * this.r('kindling');
     if (this.r('pact') && this.pactAwake()) dmg *= this.r('pact') + 1;
     let crit = false;
     if (this.r('dice') && this.combat() < 0.15 * this.r('dice')) {
       dmg *= 3;
       crit = true;
       this.events.push({ t: 'dice', x: e.x, y: e.y });
+    }
+    // Spite: what was done to you comes back on this blow.
+    if (this.spiteCharge > 0) {
+      dmg += this.spiteCharge;
+      this.spiteCharge = 0;
     }
     this.stats.maxHit = Math.max(this.stats.maxHit, dmg);
     this.damageEnemy(e, dmg, ranged ? 'pierce' : 'melee', crit);
@@ -1744,6 +1795,7 @@ export class Game {
         e.burnDmg = Math.max(e.burnDmg, this.r('ember'));
       }
       if (this.r('frost')) this.frostbite(e, this.r('frost'));
+      if (this.r('hex') && !e.hex) e.hex = this.r('hex') + 1;
     }
     for (let k = 1; k <= this.r('pike'); k++) {
       const behind = this.enemyAt(e.x + dir.x * k, e.y + dir.y * k);
@@ -1758,6 +1810,16 @@ export class Game {
     }
     // Miasma: a share of the blow seeps into every other foe on the floor.
     this.miasma(e, dmg);
+    // Thunder Maul: every few attacks, thunder falls on the target and everything around it.
+    if (this.r('maul') && this.attacks % MAUL_EVERY === 0) {
+      const near = this.alive.filter((f) => Math.max(Math.abs(f.x - e.x), Math.abs(f.y - e.y)) <= 2);
+      for (const f of near) {
+        if (f.dead) continue;
+        this.events.push({ t: 'bolt', from: { x: f.x, y: f.y - 3 }, to: { x: f.x, y: f.y } });
+        this.damageEnemy(f, this.atk + this.r('coil'), 'bolt');
+      }
+    }
+    if (this.r('thirst') && this.player.hp * 2 <= this.player.maxHp) this.heal(this.r('thirst'));
     // The Sanguine Blade drinks from you: 2 HP an attack, never below 1.
     const blood = this.r('sanguine') ? Math.min(2, this.player.hp - 1) : 0;
     if (blood > 0) {
@@ -1781,7 +1843,24 @@ export class Game {
   private inPool(r: RelicDef): boolean {
     const hordeLevel = this.config.arsenal ? 16 : this.config.armory ? 15 : this.config.magnet ? 14 : 0;
     const offered = r.horde ? hordeLevel >= r.horde : this.config.pool.includes(r.id);
-    return offered && this.own(r.id) < this.relicCap(r) && !(this.config.waves && r.id === 'key') && this.floor >= (r.from ?? 0) && !(r.shroud && this.mode === 'horde');
+    return offered && this.own(r.id) < this.relicCap(r) && !(this.config.waves && r.id === 'key') && this.floor >= (r.from ?? 0) && !(r.shroud && this.mode === 'horde') && this.pathOpen(r);
+  }
+
+  /**
+   * Relic paths: whether this relic's path is open to the run. A relic on no path always is; one
+   * on yours always is; any other only while you're on fewer than MAX_SCHOOLS paths (and a
+   * path's deep relic only once you're on it).
+   */
+  pathOpen(r: RelicDef): boolean {
+    const school = this.config.paths ? SCHOOL_OF[r.id] : undefined;
+    if (!school || this.schools.includes(school)) return true;
+    return !r.capstone && this.schools.length < MAX_SCHOOLS;
+  }
+
+  /** Relic paths: whether taking this relic would put the run on a new path. */
+  startsPath(r: RelicDef): boolean {
+    const school = this.config.paths ? SCHOOL_OF[r.id] : undefined;
+    return Boolean(school && !this.schools.includes(school));
   }
 
   /** How many copies of a relic this run can hold: no limit on the ones that grow with each copy under Endless stacking. */
@@ -1795,13 +1874,14 @@ export class Game {
    * since uncapped relics crowd the offers and the rarer ones may never all turn up.
    */
   private pastLimits(): boolean {
-    const pool = RELICS.filter((r) => this.config.pool.includes(r.id));
+    const pool = RELICS.filter((r) => this.config.pool.includes(r.id) && this.pathOpen(r));
     return pool.reduce((n, r) => n + this.own(r.id), 0) >= pool.reduce((n, r) => n + r.maxStack, 0);
   }
 
   private randomRelic(rng: Rng, filter: (r: RelicDef) => boolean): RelicDef | null {
     // Retuned: Heretic's Codex is only ever taken by choice, never handed over by a chest or a gift.
-    const pool = RELICS.filter((r) => this.inPool(r) && filter(r) && !(this.config.retune && r.id === 'heretic'));
+    // Relic paths: what you're handed comes from no path or yours; only your own choices start a path.
+    const pool = RELICS.filter((r) => this.inPool(r) && filter(r) && !(this.config.retune && r.id === 'heretic') && !this.startsPath(r));
     return pool.length ? weightedPick(rng, pool, (r) => RARITY_WEIGHT[r.rarity]) : null;
   }
 
@@ -1928,7 +2008,7 @@ export class Game {
 
   /** Every relic is found (or held to its limit): the deep crypt's gifts are boons instead (log version 10 and later). */
   outOfRelics(): boolean {
-    return Boolean(this.config.deep) && !RELICS.some((r) => this.config.pool.includes(r.id) && this.own(r.id) < this.relicCap(r));
+    return Boolean(this.config.deep) && !RELICS.some((r) => this.config.pool.includes(r.id) && this.own(r.id) < this.relicCap(r) && this.pathOpen(r));
   }
 
   /** Boons that can still be taken in this run (the deep ones only from log version 10, Grave Dusk only with Death). */
@@ -2110,6 +2190,8 @@ export class Game {
     this.relics[id] = (this.config.grant ? this.own(id) : this.r(id)) + 1;
     this.relicLog.push(id);
     this.events.push({ t: 'relic', id });
+    const school = this.config.paths ? SCHOOL_OF[id] : undefined;
+    if (school && !this.schools.includes(school) && this.schools.length < MAX_SCHOOLS) this.schools.push(school);
     if (id === 'heart') {
       this.changeMaxHp(3);
       this.heal(3);
@@ -2137,6 +2219,27 @@ export class Game {
     if (over > 0) this.heal(over);
   }
 
+  /** The most blood shield the Crimson Rose holds: a quarter of max HP. */
+  bloodShieldCap(): number {
+    return Math.floor(this.player.maxHp / 4);
+  }
+
+  /**
+   * Lightning that starts on one foe and chains on like the Storm Rune's: one more foe for each
+   * Iron Conductor. Static Coils make every bolt hit harder.
+   */
+  private chainLightning(first: Enemy, dmg: number) {
+    const targets = this.alive.filter((f) => f !== first);
+    let from: Pos = { x: this.player.x, y: this.player.y };
+    let t: Enemy | undefined = first;
+    for (let i = 0; i <= this.r('conductor') && t; i++) {
+      this.events.push({ t: 'bolt', from, to: { x: t.x, y: t.y } });
+      from = { x: t.x, y: t.y };
+      this.damageEnemy(t, dmg + this.r('coil'), 'bolt');
+      t = targets.length ? targets.splice(Math.floor(this.combat() * targets.length), 1)[0] : undefined;
+    }
+  }
+
   private heal(amount: number) {
     // Heat 5: all healing halved (rounded up, so a heal of 1 still heals).
     if (this.heatAt(5)) amount = Math.ceil(amount / 2);
@@ -2144,6 +2247,8 @@ export class Game {
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + amount);
     const healed = this.player.hp - before;
     if (healed > 0) this.events.push({ t: 'heal', amount: healed });
+    // Crimson Rose: what spills over the top thickens into a blood shield.
+    if (this.r('rose') && amount > healed) this.bloodShield = Math.min(this.bloodShieldCap(), this.bloodShield + amount - healed);
   }
 
   // ---------- damage ----------
@@ -2224,7 +2329,9 @@ export class Game {
 
     // Raise the dead before anything else claims the tile.
     const raiseChance = (this.hero === 'necro' ? 0.3 : 0) + 0.15 * this.r('necro');
-    if (raiseChance && !isBoss(e) && this.allies.length < MAX_THRALLS && this.combat() < raiseChance) {
+    // Barrow Sigil: every few kills rise for sure (and roll no dice, so nothing else shifts).
+    const sure = this.r('sigil') > 0 && this.kills % sigilEvery(this.r('sigil')) === 0;
+    if (!isBoss(e) && this.allies.length < this.thrallCap() && (sure || (raiseChance && this.combat() < raiseChance))) {
       this.raiseThrall(e.x, e.y);
     }
 
@@ -2260,6 +2367,23 @@ export class Game {
         }
       }
     }
+    // Winter's Breath: the cold of a death settles on whatever stood around it.
+    if (this.r('nova')) {
+      for (const d of DIRS8) {
+        const n = this.enemyAt(e.x + d.x, e.y + d.y);
+        if (n) this.frostbite(n, this.r('nova'));
+      }
+    }
+    // Heart of Winter: a frozen foe shatters, and the shards cut and freeze what's near.
+    if (this.r('winter') && e.frozen > 0) {
+      this.events.push({ t: 'shatter', x: e.x, y: e.y });
+      const shard = Math.max(1, Math.ceil(e.maxHp / 3));
+      for (const f of this.alive.filter((o) => Math.max(Math.abs(o.x - e.x), Math.abs(o.y - e.y)) <= 2)) {
+        if (f.dead) continue;
+        this.damageEnemy(f, shard, 'burst');
+        if (!f.dead) this.frostbite(f, 1);
+      }
+    }
     if (this.r('bloom')) {
       this.events.push({ t: 'burst', x: e.x, y: e.y });
       for (const d of DIRS8) {
@@ -2276,7 +2400,7 @@ export class Game {
         const t = targets.splice(idx, 1)[0];
         this.events.push({ t: 'bolt', from, to: { x: t.x, y: t.y } });
         from = { x: t.x, y: t.y };
-        this.damageEnemy(t, this.r('storm') + 1, 'bolt');
+        this.damageEnemy(t, this.r('storm') + 1 + this.r('coil'), 'bolt');
         if (this.r('plasma') && !t.dead) {
           t.burn = 3;
           t.burnDmg = Math.max(t.burnDmg, this.r('ember'));
@@ -2306,6 +2430,16 @@ export class Game {
       return;
     }
     amount = this.landed(amount);
+    // Crimson Rose: the blood shield takes what it can first.
+    if (this.bloodShield > 0) {
+      const soak = Math.min(this.bloodShield, amount);
+      this.bloodShield -= soak;
+      amount -= soak;
+      if (amount <= 0) {
+        this.events.push({ t: 'block', src: from });
+        return;
+      }
+    }
     const hpBefore = this.player.hp;
     this.player.hp -= amount;
     this.hurtThisFloor = true;
@@ -2316,6 +2450,9 @@ export class Game {
     this.events.push({ t: 'hurt', amount, src: from, id: src?.id, elite: src?.elite, before: hpBefore });
     if (src?.elite === 'vampiric') src.hp = Math.min(src.maxHp, src.hp + 1);
     if (src && this.r('thorns')) this.damageEnemy(src, this.r('thorns'), 'thorns');
+    if (this.r('spite')) this.spiteCharge = Math.min(this.player.maxHp, this.spiteCharge + amount * this.r('spite'));
+    // Lightning Rod: the blow draws the storm down on whoever struck it.
+    if (src && !src.dead && !src.ally && this.r('rod')) this.chainLightning(src, 3 * this.r('rod'));
     if (this.player.hp <= 0) {
       if (this.r('phylactery') && !this.phylacteryUsed) {
         this.phylacteryUsed = true;
@@ -2323,6 +2460,21 @@ export class Game {
         this.revivedOn = this.floor;
         this.player.hp = this.r('vheart') ? this.player.maxHp : 1;
         this.events.push({ t: 'revive' });
+        return;
+      }
+      // Phoenix Feather: up from the ashes, and the floor goes up in flames.
+      if (this.r('phoenix') && !this.phoenixUsed) {
+        this.phoenixUsed = true;
+        this.stats.revived = true;
+        this.revivedOn = this.floor;
+        this.player.hp = Math.max(1, Math.ceil(this.player.maxHp / 2));
+        this.events.push({ t: 'revive' });
+        const fire = Math.max(5, Math.ceil(this.player.maxHp / 10));
+        for (const f of this.alive) {
+          f.burn = 3;
+          f.burnDmg = Math.max(f.burnDmg, fire);
+          this.events.push({ t: 'burst', x: f.x, y: f.y });
+        }
         return;
       }
       if (this.candlesUsed < this.boons.candle) {
@@ -2470,6 +2622,8 @@ export class Game {
         if (foe) this.damageEnemy(foe, mask, 'mask');
       }
     }
+    // Hex Doll: every hexed foe withers a little more.
+    for (const f of this.alive) if (f.hex > 0) this.damageEnemy(f, f.hex, 'mask');
     // Thralls act first.
     for (const a of this.allies) {
       if (a.dead) continue;
@@ -2903,7 +3057,7 @@ export class Game {
         const targets = this.alive;
         const t = targets[Math.floor(this.combat() * targets.length)];
         this.events.push({ t: 'bolt', from: { x: t.x, y: t.y - 3 }, to: { x: t.x, y: t.y } });
-        this.damageEnemy(t, 3, 'bolt');
+        this.damageEnemy(t, 3 + this.r('coil'), 'bolt');
       }
     }
     // With lingering, the ring only mends while there's still a fight (no pacing a cleared floor to heal).
@@ -3458,9 +3612,10 @@ export class Game {
     const melt = Number(m[1]) >= MELT_LOG_VERSION;
     const grant = Number(m[1]) >= GRANT_LOG_VERSION;
     const shroud = Number(m[1]) >= SHROUD_LOG_VERSION;
+    const paths = Number(m[1]) >= PATHS_LOG_VERSION && mode !== 'horde';
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;
