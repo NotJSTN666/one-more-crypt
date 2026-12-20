@@ -571,6 +571,23 @@ button.wait.missile,
   .wait-btn {
     display: none;
   }
+  /* Arrow size: Hidden. No arrows; the board is moved by swiping or tapping, and a slim Wait (CAST
+     for the Mage) and the Ranger's bow stand under it instead. */
+  html.pad-hidden #dpad {
+    display: none;
+  }
+  html.pad-hidden .wait-btn:not([hidden]) {
+    display: block;
+    margin-top: auto;
+    min-width: 50%;
+    padding: 10px 14px;
+  }
+  html.pad-hidden .wait-btn:not([hidden]) + .wait-btn:not([hidden]) {
+    margin-top: 6px;
+  }
+  html.pad-hidden .wait-btn kbd {
+    display: none;
+  }
 }
 
 /* ---------- overlays ---------- */

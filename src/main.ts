@@ -98,11 +98,15 @@ if (MIDWINTER) {
   document.body.classList.add('midwinter');
 }
 
-/** On-screen arrow sizes (k scales the arrows) and sides, for touch screens. */
+/** On-screen arrow sizes (k scales the arrows) and sides, for touch screens. Small and Hidden came
+ *  later, so they go after Huge (the saved setting is an index). Hidden takes the arrows away for
+ *  players who swipe or tap the board, leaving a slim Wait button; the isle's arrows stay Normal. */
 const PAD_SIZES = [
-  { name: 'Normal', k: 1 },
-  { name: 'Large', k: 1.25 },
-  { name: 'Huge', k: 1.5 },
+  { name: 'Normal', k: 1, hide: false },
+  { name: 'Large', k: 1.25, hide: false },
+  { name: 'Huge', k: 1.5, hide: false },
+  { name: 'Small', k: 0.8, hide: false },
+  { name: 'Hidden', k: 1, hide: true },
 ] as const;
 const PAD_SIDES = [
   { name: 'Center', justify: 'center' },
@@ -122,6 +126,7 @@ function applyDisplay() {
   const root = document.documentElement.style;
   root.setProperty('--pad-k', String(padSize().k));
   root.setProperty('--pad-justify', padSide().justify);
+  document.documentElement.classList.toggle('pad-hidden', padSize().hide);
   // WAIT stands beside the arrows on the side facing the middle of the screen
   document.documentElement.classList.toggle('pad-right', padSide().justify === 'end');
 }
@@ -176,8 +181,10 @@ function fitBoard() {
   const touch = matchMedia('(pointer: coarse)').matches;
   // On a computer the board sits between the side columns and takes the full height.
   const desk = matchMedia(DESKTOP).matches;
-  // (bigger on-screen arrows take more of the height: three rows of 48px, grown by the Arrow size setting)
-  const reserved = desk ? 48 : (touch ? 330 + Math.round(3 * 48 * (padSize().k - 1)) : 190) + (tutorial ? 40 : 0);
+  // (bigger on-screen arrows take more of the height: three rows of 48px, grown by the Arrow size setting;
+  // with the arrows hidden, only a slim Wait button is left under the board)
+  const pad = padSize().hide ? 210 : 330 + Math.round(3 * 48 * (padSize().k - 1));
+  const reserved = desk ? 48 : (touch ? pad : 190) + (tutorial ? 40 : 0);
   const room = desk ? $('stage').clientWidth - 8 : width;
   const size = Math.max(200, Math.min(room, window.innerHeight - reserved));
   renderer.resize(size);
@@ -1430,7 +1437,7 @@ function showSettings(back: () => void, openThemes = false) {
     ${row('set-contrast', '🔲', 'High contrast', save.highContrast, 'Light walls with bright edges, a plain floor, outlined foes, no fog')}
     <button class="btn setting-row ${save.brightness ? 'on' : ''}" id="set-bright"><span>☀️ Brightness</span><b>${brightLevel(save.brightness).name}</b><small>Lifts the dark on the board, if the crypt is hard to see. Tap to change</small></button>
 ${touchScreen() ? `
-    <button class="btn setting-row ${save.padSize ? 'on' : ''}" id="set-pad-size"><span>🎮 Arrow size</span><b>${padSize().name}</b><small>Bigger on-screen arrows, so they're easier to hit. Tap to change</small></button>
+    <button class="btn setting-row ${save.padSize ? 'on' : ''}" id="set-pad-size"><span>🎮 Arrow size</span><b>${padSize().name}</b><small>How big the on-screen arrows are, or Hidden to move by swiping or tapping the board. Tap to change</small></button>
     <button class="btn setting-row ${save.padSide ? 'on' : ''}" id="set-pad-side"><span>↔️ Arrow position</span><b>${padSide().name}</b><small>Which side of the screen the arrows sit on. Tap to change</small></button>` : ''}
     ${row('set-calm', '🌀', 'Calm motion', calmChosen(), 'Skip the Soul Forge\'s fusion and soften movement')}
     ${row('set-dmg', '🔢', 'Damage numbers', dmgNumbers(), 'Show the damage over each hit in the Night Shift')}

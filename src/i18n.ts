@@ -141,6 +141,14 @@ function look(core: string): string | null {
       if (front != null) out = front + m[2];
     }
   }
+  if (out == null) {
+    // a closing ! or . the table's row doesn't have ("INFERNO!", a pitch ended with a full stop)
+    const m = /^(.*[A-Za-zÀ-ÿ])([.!]+)$/s.exec(core);
+    if (m) {
+      const front = look(m[1]);
+      if (front != null) out = front.replace(/[.!]+$/, '') + m[2];
+    }
+  }
   if (out == null && core.includes(' · ')) {
     const parts = core.split(' · ');
     const done = parts.map((p) => look(p.trim()));
