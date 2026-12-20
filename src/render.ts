@@ -31,12 +31,23 @@ const SHAKE_MAX = 7;
 /** The most floating words and numbers, and sparks, on the board at once. */
 const MAX_FLOATERS = 14;
 const MAX_PARTICLES = 450;
+const MAX_FLARES = 14;
+const MAX_BOLTS = 16;
+/** Each kind of blow lights the dark in its own colour (r,g,b). */
+const HIT_LIGHT: Record<string, string> = {
+  melee: '255,235,200', burn: '255,140,50', bolt: '160,225,255', burst: '255,90,70', hellfire: '255,100,40',
+  claw: '255,80,90', orbit: '210,170,255', miasma: '160,220,110', mask: '150,200,100', ally: '130,230,140',
+};
 const BOARD_W = W * TILE;
 const BOARD_H = H * TILE;
 const PAD = (TILE - SPRITE_SIZE) / 2;
 
 interface Floater { x: number; y: number; text: string; color: string; t: number; life: number }
-interface Particle { x: number; y: number; vx: number; vy: number; color: string; t: number; life: number; size: number; grav?: number }
+interface Particle { x: number; y: number; vx: number; vy: number; color: string; t: number; life: number; size: number; grav?: number; floor?: number }
+/** A flash of light: a blow, a kill or a spell lights up the dark round it for a moment. */
+interface Flare { x: number; y: number; r: number; rgb: string; t: number; life: number }
+/** Forked lightning, in board pixels. It re-forks every few frames, so it crackles. */
+interface Bolt { x1: number; y1: number; x2: number; y2: number; t: number; life: number; pts: number[]; fork: number[]; next: number; k: number }
 interface Candle { x: number; y: number; phase: number }
 interface Mote { x: number; y: number; vx: number; vy: number; t: number; life: number }
 interface Line { from: Pos; to: Pos; t: number; life: number; color: string }
@@ -168,6 +179,16 @@ export class Renderer {
     return Math.max(0, ...this.flying.map((f) => (1 - f.t) * FLIGHT_S * 1000));
   }
   private lines: Line[] = [];
+  private flares: Flare[] = [];
+  private bolts: Bolt[] = [];
+  /** A quick zoom toward a big moment (a crit, a boss falling), and where it centres. Off with Calm motion or shake off. */
+  private punch = { k: 0, x: 0, y: 0 };
+  /** Seconds of slow motion left after a boss falls. */
+  private slowmo = 0;
+  /** Columns of gold light rising from the stairs as they open. */
+  private beams: { x: number; y: number; t: number }[] = [];
+  /** The edges of the board glow in the combo's colour as a chain climbs. */
+  private comboGlow = { t: 1, color: '#f2c14e' };
   /** The Bell-Ringer's tolls: rings spreading out from the hero. */
   private rings: { x: number; y: number; t: number }[] = [];
   private corpses: Corpse[] = [];
@@ -310,6 +331,9 @@ export class Renderer {
           this.impacts = [];
           this.lines = [];
           this.floaters = [];
+          this.flares = [];
+          this.bolts = [];
+          this.beams = [];
           {
             const boss = g.enemies.find((e) => isBoss(e));
             const title = boss ? ENEMY_INFO[boss.kind].name.replace(/^The /, '').toUpperCase() : `FLOOR ${ev.floor}`;
@@ -397,7 +421,14 @@ export class Renderer {
             this.shake = Math.max(this.shake, busy ? 3 : 4);
             this.hitStop = Math.max(this.hitStop, 0.08);
             this.critFlash = Math.max(this.critFlash, busy ? 0.3 : 0.5);
-          }
+            this.flare(ev.x, ev.y, 46, '255,215,120', 0.35);
+            if (!busy) this.punchAt(ev.x, ev.y, 0.05);
+            // a star of gold streaks thrown out from the blow
+            if (this.motion()) for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * Math.PI * 2 + Math.random() * 0.3;
+              this.particles.push({ x: ev.x * TILE + TILE / 2, y: ev.y * TILE + TILE / 2, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, color: i % 2 ? '#ffe9a8' : '#f2c14e', t: 0, life: 0.22, size: 2, grav: 0 });
+            }
+          } else if (!busy && HIT_LIGHT[ev.kind]) this.flare(ev.x, ev.y, 20, HIT_LIGHT[ev.kind], 0.2);
           this.burstParticles(ev.x, ev.y, ev.kind === 'burn' ? '#ff8a2a' : '#d23a46', 4);
           break;
         }
@@ -418,6 +449,8 @@ export class Renderer {
               if (busy) chainNote = f;
               else this.say(f);
               if (this.chain >= 4 && !busy) this.critFlash = Math.max(this.critFlash, 0.25);
+              if (this.chain >= 3) this.comboGlow = { t: 0, color: hue };
+              if (this.chain >= 5 && !busy) this.punchAt(g.player.x, g.player.y, 0.03);
             }
           }
           // Every kill lands with a blink of stillness; a boss gets a long one.
@@ -437,6 +470,19 @@ export class Renderer {
           }
           if (ev.elite) this.burstParticles(ev.x, ev.y, ELITES[ev.elite].color, 14, 1.5);
           this.shake = Math.max(this.shake, isBoss(ev) ? 6 : 1.5);
+          // The kill lights the room for a blink and the foe breaks into chunks of itself.
+          if (!ev.ally && !this.quiet) {
+            if (isBoss(ev)) {
+              this.flare(d.x, d.y, 150, '255,235,190', 1.1);
+              this.debris(ev.kind, d, 34);
+              this.punchAt(d.x, d.y, 0.14);
+              if (this.motion()) this.slowmo = 0.8;
+              for (const r of [18, 30, 44]) this.impacts.push({ x: ev.x, y: ev.y, t: -r / 120, life: 0.55, color: r === 30 ? '#ffffff' : '#f2c14e', r });
+            } else if (!busy || kills <= 3) {
+              this.flare(d.x, d.y, ev.elite ? 40 : 28, '255,225,180', 0.3);
+              this.debris(ev.kind, d, (ev.elite ? 14 : 8) * this.fx);
+            }
+          }
           break;
         }
         case 'eblock':
@@ -467,10 +513,12 @@ export class Renderer {
           // Bigger hits shake harder, up to a limit, so a huge late hit never blinds the board.
           this.shake = Math.max(this.shake, Math.min(SHAKE_MAX, 2 + ev.amount * 0.5));
           this.say(this.floater(g.player.x, g.player.y, `-${ev.amount}`, '#ff4d5a', 0.9));
+          this.flare(g.player.x, g.player.y, 26, '255,60,70', 0.25);
           break;
         case 'heal':
           this.healFlash = 0.6;
           this.say(this.floater(g.player.x, g.player.y, `+${ev.amount}`, '#7ee081', 0.9));
+          this.flare(g.player.x, g.player.y, 30, '120,230,130', 0.45);
           break;
         case 'maxhp':
           this.say(this.floater(g.player.x, g.player.y - 0.4, `+${ev.amount} MAX`, '#7ee081', 1.1));
@@ -493,6 +541,12 @@ export class Renderer {
           }
           this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: 0.25, color: '#9fe8ff', r: 12 });
           this.say(this.floater(ev.x, ev.y, 'SHATTER', '#9fe8ff', 0.9));
+          this.flare(ev.x, ev.y, 38, '170,230,255', 0.4);
+          // Heart of Winter: the shards fly out two tiles, in a ring of frost
+          if (g.r('winter')) {
+            this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: 0.45, color: '#e8fbff', r: TILE * 2 });
+            this.burstParticles(ev.x, ev.y, '#cfefff', 16, 2.2);
+          }
           break;
         case 'echo': {
           // the blow rings again: a second, violet slash across the first
@@ -519,9 +573,22 @@ export class Renderer {
         case 'revive':
           this.say(this.floater(g.player.x, g.player.y, 'DEATH DENIED', '#f2c14e', 1.4));
           this.burstParticles(g.player.x, g.player.y, '#f2c14e', 20);
+          this.punchAt(g.player.x, g.player.y, 0.1);
+          for (const r of [14, 26]) this.impacts.push({ x: g.player.x, y: g.player.y, t: -r / 150, life: 0.5, color: '#fff2c0', r });
+          if (g.r('phoenix') && g.player.hp === Math.max(1, Math.ceil(g.player.maxHp / 2))) {
+            // Phoenix Feather: up in a pillar of fire, wings of flame thrown wide
+            this.flare(g.player.x, g.player.y, 130, '255,140,50', 1.1);
+            const cx = g.player.x * TILE + TILE / 2, cy = g.player.y * TILE + TILE / 2;
+            for (let i = 0; i < 36; i++) {
+              const side = i % 2 ? 1 : -1;
+              const a = -Math.PI / 2 + side * (0.4 + Math.random() * 1.1);
+              const v = 50 + Math.random() * 60;
+              this.particles.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: ['#ffd36a', '#ff8a2a', '#ff5a2a', '#fff2c0'][i % 4], t: 0, life: 0.7 + Math.random() * 0.4, size: Math.random() < 0.5 ? 2 : 1, grav: -0.3 });
+            }
+          } else this.flare(g.player.x, g.player.y, 90, '255,225,150', 0.8);
           break;
         case 'bolt':
-          this.lines.push({ from: ev.from, to: ev.to, t: 0, life: 0.25, color: '#9fe8ff' });
+          this.bolt(ev.from, ev.to);
           break;
         case 'dart':
           this.darts.push({ x0: ev.from.x, y0: ev.from.y, x1: ev.to.x, y1: ev.to.y, t: 0, hit: ev.hit });
@@ -535,9 +602,11 @@ export class Renderer {
           this.lines.push({ from: ev.from, to: ev.to, t: 0, life: 0.3, color: '#c9a6ff' });
           this.burstParticles(ev.to.x, ev.to.y, '#b07cff', 12, 1.3);
           this.burstParticles(ev.from.x, ev.from.y, '#e3d0ff', 6, 0.8);
+          this.flare(ev.to.x, ev.to.y, 30, '190,140,255', 0.3);
           break;
         case 'burst':
           this.burstParticles(ev.x, ev.y, '#d23a46', 16, 1.8);
+          if (!busy) this.flare(ev.x, ev.y, 30, '255,90,60', 0.3);
           break;
         case 'summon':
           this.burstParticles(ev.x, ev.y, '#7f9a52', 12);
@@ -545,6 +614,8 @@ export class Renderer {
         case 'stairs':
           this.burstParticles(g.stairs.x, g.stairs.y, '#f2c14e', 18);
           this.say(this.floater(g.stairs.x, g.stairs.y, 'DESCEND', '#f2c14e', 1.2));
+          if (!this.quiet) this.beams.push({ x: g.stairs.x, y: g.stairs.y, t: 0 });
+          this.flare(g.stairs.x, g.stairs.y, 44, '255,215,120', 0.9);
           break;
         case 'potion':
           if (pulled) break;
@@ -827,6 +898,22 @@ export class Renderer {
       ctx.strokeRect(Math.round(x) - 1.5, Math.round(y) - 1.5, SPRITE_SIZE + 3, SPRITE_SIZE + 3);
       emit(0.25, x + Math.random() * 12, y + 10, -14, Math.random() < 0.5 ? '#d23a46' : '#701826');
     }
+    // Crimson Rose: the blood shield is a red film round the hero, brighter the more it holds.
+    if (g.bloodShield > 0) {
+      const k = Math.min(1, g.bloodShield / Math.max(1, g.bloodShieldCap()));
+      const wob = this.motion() ? Math.sin(this.time * 3) * 0.7 : 0;
+      const film = ctx.createRadialGradient(cx, cy + 1, 5, cx, cy + 1, 11 + wob);
+      film.addColorStop(0, 'rgba(230, 60, 80, 0)');
+      film.addColorStop(0.8, `rgba(230, 60, 80, ${0.08 + 0.14 * k})`);
+      film.addColorStop(1, 'rgba(230, 60, 80, 0)');
+      ctx.fillStyle = film;
+      ctx.fillRect(cx - 13, cy - 12, 26, 26);
+      ctx.strokeStyle = `rgba(255, 110, 125, ${0.22 + 0.33 * k})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 1, 10 + wob, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     // Plague Mask: a sickly green haze hangs round the hero, reaching into the tiles beside.
     if (r('mask')) {
       const haze = ctx.createRadialGradient(cx, cy + 2, 3, cx, cy + 2, TILE * 0.95);
@@ -1053,6 +1140,183 @@ export class Renderer {
     }
   }
 
+  /** Effects that move the camera or fling things about: off on the quiet boards and with Calm motion. */
+  private motion(): boolean {
+    return !this.quiet && !this.calm;
+  }
+  /** Calm motion, read once a frame. */
+  private calm = false;
+
+  /** Light up the dark round a tile for a moment (r in board pixels, rgb as "r,g,b"). */
+  private flare(tx: number, ty: number, r: number, rgb: string, life = 0.3) {
+    if (this.quiet) return;
+    if (this.flares.length >= MAX_FLARES) this.flares.shift();
+    this.flares.push({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2, r, rgb, t: 0, life });
+  }
+
+  /** A quick zoom toward a tile. */
+  private punchAt(tx: number, ty: number, k: number) {
+    if (!this.motion() || !this.shakeOn) return;
+    if (k < this.punch.k) return;
+    this.punch = { k, x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 };
+  }
+
+  /** A slain foe breaks into chunks of its own colours that fall, bounce once and settle. */
+  private debris(kind: EnemyKind, d: Pos, n: number) {
+    if (!this.motion()) return;
+    const px = spritePixels(kind);
+    if (!px.length) return;
+    const cx = d.x * TILE + TILE / 2;
+    const cy = d.y * TILE + TILE / 2;
+    for (let i = 0; i < Math.round(n); i++) {
+      const c = px[Math.floor(Math.random() * px.length)];
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const v = 30 + Math.random() * 45;
+      this.particles.push({
+        x: cx + c.x - SPRITE_SIZE / 2, y: cy + c.y - SPRITE_SIZE / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 10,
+        color: c.c, t: 0, life: 0.8 + Math.random() * 0.5, size: 2, grav: 2.2, floor: cy + 4 + Math.random() * 5,
+      });
+    }
+  }
+
+  /** A bolt of lightning between two tiles (from can be off the board, for bolts out of the sky). */
+  private bolt(from: Pos, to: Pos) {
+    if (this.quiet) {
+      this.lines.push({ from, to, t: 0, life: 0.25, color: '#9fe8ff' });
+      return;
+    }
+    if (this.bolts.length >= MAX_BOLTS) this.bolts.shift();
+    const b: Bolt = { x1: from.x * TILE + TILE / 2, y1: from.y * TILE + TILE / 2, x2: to.x * TILE + TILE / 2, y2: to.y * TILE + TILE / 2, t: 0, life: 0.32, pts: [], fork: [], next: 0, k: this.fx };
+    this.forkBolt(b);
+    this.bolts.push(b);
+    this.flare(to.x, to.y, 34, '160,220,255', 0.35);
+    // white-hot sparks where it strikes
+    const sx = b.x2, sy = b.y2;
+    for (let i = 0; i < Math.ceil(7 * this.fx); i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 40 + Math.random() * 50;
+      this.particles.push({ x: sx, y: sy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 15, color: i % 3 ? '#bff2ff' : '#ffffff', t: 0, life: 0.25 + Math.random() * 0.2, size: Math.random() < 0.4 ? 2 : 1 });
+    }
+    if (from.y < to.y - 1 && from.x === to.x) this.impacts.push({ x: to.x, y: to.y, t: 0, life: 0.3, color: '#bff2ff', r: 14 });
+  }
+
+  /** A fresh jagged path for a bolt, and one short branch off it. */
+  private forkBolt(b: Bolt) {
+    const dx = b.x2 - b.x1, dy = b.y2 - b.y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const segs = Math.max(3, Math.min(9, Math.round(len / 9)));
+    const amp = Math.min(9, len * 0.2);
+    b.pts = [b.x1, b.y1];
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      const off = (Math.random() - 0.5) * 2 * amp * Math.sin(t * Math.PI);
+      b.pts.push(b.x1 + dx * t + nx * off, b.y1 + dy * t + ny * off);
+    }
+    b.pts.push(b.x2, b.y2);
+    const at = 1 + Math.floor(Math.random() * Math.max(1, segs - 2));
+    let bx = b.pts[at * 2], by = b.pts[at * 2 + 1];
+    const ang = Math.atan2(dy, dx) + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.5);
+    b.fork = [bx, by];
+    for (let i = 0; i < 3; i++) {
+      bx += Math.cos(ang + (Math.random() - 0.5) * 0.8) * len * 0.1;
+      by += Math.sin(ang + (Math.random() - 0.5) * 0.8) * len * 0.1;
+      b.fork.push(bx, by);
+    }
+  }
+
+  private drawBolts(dt: number) {
+    if (!this.bolts.length) return;
+    const ctx = this.ctx;
+    const crackle = this.motion();
+    this.bolts = this.bolts.filter((b) => (b.t += dt) < b.life);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const b of this.bolts) {
+      if (crackle && b.t >= b.next) {
+        this.forkBolt(b);
+        b.next = b.t + 0.05;
+      }
+      const p = b.t / b.life;
+      // full strength for the first blink, then it flickers out
+      const a = p < 0.2 ? 1 : (1 - p) * (crackle ? 0.65 + 0.35 * Math.random() : 1);
+      const path = (pts: number[]) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+        ctx.stroke();
+      };
+      // (on a busy turn, a chain of many bolts, each glows less, so the board stays readable)
+      for (const [w, color, k] of [[5, '90,170,255', 0.22 * b.k], [2.2, '159,232,255', 0.45 + 0.4 * b.k], [1, '255,255,255', 1]] as const) {
+        ctx.lineWidth = w;
+        ctx.strokeStyle = `rgba(${color},${a * k})`;
+        path(b.pts);
+        if (w < 5 && b.k >= 1) {
+          ctx.lineWidth = Math.max(1, w * 0.6);
+          path(b.fork);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  /** The gold column of light over the stairs as they open. */
+  private drawBeams(dt: number) {
+    if (!this.beams.length) return;
+    const ctx = this.ctx;
+    const LIFE = 1.3;
+    this.beams = this.beams.filter((b) => (b.t += dt) < LIFE);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of this.beams) {
+      const p = b.t / LIFE;
+      const rise = Math.min(1, b.t / 0.25);
+      const a = (p < 0.15 ? p / 0.15 : 1 - (p - 0.15) / 0.85) * 0.55;
+      const cx = b.x * TILE + TILE / 2;
+      const top = b.y * TILE + TILE - rise * TILE * 4;
+      const w = TILE * (0.9 - p * 0.4);
+      const g2 = ctx.createLinearGradient(0, b.y * TILE + TILE, 0, top);
+      g2.addColorStop(0, `rgba(255,220,130,${a})`);
+      g2.addColorStop(1, 'rgba(255,220,130,0)');
+      ctx.fillStyle = g2;
+      ctx.fillRect(cx - w / 2, top, w, b.y * TILE + TILE - top);
+      ctx.fillStyle = `rgba(255,250,220,${a * 0.9})`;
+      ctx.fillRect(cx - 1, top, 2, b.y * TILE + TILE - top);
+      if (this.motion() && Math.random() < dt * 30) {
+        this.particles.push({ x: cx + (Math.random() - 0.5) * w, y: b.y * TILE + TILE - 2, vx: 0, vy: -30 - Math.random() * 30, color: Math.random() < 0.5 ? '#ffe9a8' : '#f2c14e', t: 0, life: 0.6, size: 1, grav: -0.2 });
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Board-edge glows: the combo's colour as a chain climbs, and a heartbeat when health runs low. */
+  private drawEdgeGlows(g: Game, dt: number) {
+    if (this.quiet) return;
+    const ctx = this.ctx;
+    const edge = (rgb: string, a: number, reach: number) => {
+      const v = ctx.createRadialGradient(BOARD_W / 2, BOARD_H / 2, BOARD_W * reach, BOARD_W / 2, BOARD_H / 2, BOARD_W * 0.75);
+      v.addColorStop(0, `rgba(${rgb},0)`);
+      v.addColorStop(1, `rgba(${rgb},${a})`);
+      ctx.fillStyle = v;
+      ctx.fillRect(-10, -10, BOARD_W + 20, BOARD_H + 20);
+    };
+    this.comboGlow.t += dt;
+    if (this.comboGlow.t < 0.6) {
+      const c = this.comboGlow.color;
+      const rgb = `${parseInt(c.slice(1, 3), 16)},${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)}`;
+      edge(rgb, 0.4 * (1 - this.comboGlow.t / 0.6), 0.42);
+    }
+    const p = g.player;
+    if (g.phase === 'play' && p.hp > 0 && p.hp * 4 <= p.maxHp) {
+      // a double beat, about seventy a minute; held still with Calm motion
+      const t = this.time % 0.85;
+      const beat = this.motion() ? Math.max(Math.exp(-((t / 0.06) ** 2)), 0.7 * Math.exp(-(((t - 0.2) / 0.06) ** 2))) : 0.4;
+      edge('200,20,40', 0.16 + 0.24 * beat, 0.46 - beat * 0.04);
+    }
+  }
+
   // ---------- frame ----------
 
   frame(realDt: number) {
@@ -1060,8 +1324,10 @@ export class Renderer {
     if (!g) return;
     // The first frame can report a slightly negative time; never run the clock backwards.
     realDt = Math.max(0, realDt);
-    // Hit-stop: the world holds still for a beat on big hits.
-    const dt = this.hitStop > 0 ? 0 : realDt;
+    this.calm = calmMotion();
+    // Hit-stop: the world holds still for a beat on big hits; after a boss falls, it runs slow for a moment.
+    const dt = this.hitStop > 0 ? 0 : this.slowmo > 0 ? realDt * 0.3 : realDt;
+    if (this.hitStop <= 0) this.slowmo = Math.max(0, this.slowmo - realDt);
     this.hitStop = Math.max(0, this.hitStop - realDt);
     this.time += dt;
     const bgKey = `${g.seed}:${g.lookFloor}:${g.terrain}:${this.bgEpoch}:${this.contrast}:${theme().id}`;
@@ -1082,6 +1348,15 @@ export class Renderer {
     if (this.shake > 0 && !this.quiet && this.shakeOn) {
       ctx.translate(Math.round((Math.random() - 0.5) * this.shake), Math.round((Math.random() - 0.5) * this.shake));
     }
+    // The camera punches in toward a big moment and eases back (it peaks while the world holds still).
+    this.punch.k *= Math.exp(-realDt * (this.hitStop > 0 ? 2 : 9));
+    if (this.punch.k > 0.002) {
+      const { k, x, y } = this.punch;
+      ctx.translate(x, y);
+      ctx.scale(1 + k, 1 + k);
+      ctx.translate(-x, -y);
+    } else this.punch.k = 0;
+    this.flares = this.flares.filter((f) => (f.t += dt) < f.life);
 
     if (this.bg) ctx.drawImage(this.bg, 0, 0);
     this.drawCandles();
@@ -1157,18 +1432,21 @@ export class Renderer {
     if (g.reaper) seen.add(REAPER_ID);
     for (const id of [...this.disp.keys()]) if (!seen.has(id)) this.disp.delete(id);
 
-    this.drawLines(dt);
-    this.drawImpacts(dt);
-    this.drawSlashes(dt);
-    this.drawRings(dt);
     this.drawDice(dt);
     this.drawOrbit(g, dt);
     this.drawDarts(dt);
     this.drawFlying(dt);
-    this.drawParticles(dt);
     this.drawMotes(dt);
     this.drawFog();
     this.drawLighting(g);
+    // Blows, bolts and sparks give off their own light, so they're drawn over the dark, not under it.
+    this.drawBeams(dt);
+    this.drawLines(dt);
+    this.drawBolts(dt);
+    this.drawImpacts(dt);
+    this.drawSlashes(dt);
+    this.drawRings(dt);
+    this.drawParticles(dt);
     // The plague mist goes over the dark, so you can see it anywhere on the board.
     this.drawMist(g);
     this.drawDanger(g);
@@ -1195,6 +1473,7 @@ export class Renderer {
       ctx.fillStyle = `rgba(200, 20, 40, ${this.hurtFlash * 0.06})`;
       ctx.fillRect(-10, -10, BOARD_W + 20, BOARD_H + 20);
     }
+    this.drawEdgeGlows(g, dt);
     this.critFlash = Math.max(0, this.critFlash - dt * 5);
     if (this.critFlash > 0 && !this.quiet) {
       ctx.fillStyle = `rgba(255, 245, 220, ${this.critFlash * 0.25})`;
@@ -2171,6 +2450,20 @@ export class Renderer {
       ctx.strokeRect(x - 0.5, y - 0.5, SPRITE_SIZE + 1, SPRITE_SIZE + 1);
     }
     if (e.burn > 0) this.drawAblaze(x, y, e.id, e.burn);
+    // Hex Doll: a violet pin-cross over a cursed foe, and a curl of hex rising off it.
+    if (e.hex > 0 && !e.dead) {
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(this.time * 5 + e.id);
+      ctx.fillStyle = '#c38cff';
+      const hx = x + SPRITE_SIZE - 3;
+      const hy = y - 3;
+      ctx.fillRect(hx, hy, 1, 1);
+      ctx.fillRect(hx + 2, hy, 1, 1);
+      ctx.fillRect(hx + 1, hy + 1, 1, 1);
+      ctx.fillRect(hx, hy + 2, 1, 1);
+      ctx.fillRect(hx + 2, hy + 2, 1, 1);
+      ctx.globalAlpha = 1;
+      if (this.motion() && Math.random() < 0.06) this.particles.push({ x: x + 3 + Math.random() * 6, y: y + 4, vx: 0, vy: -9, color: '#9b6bd6', t: 0, life: 0.5, size: 1, grav: 0 });
+    }
     if (e.asleep) {
       // Sleeping: a slow drift of z's.
       ctx.fillStyle = '#9aa3b5';
@@ -2617,6 +2910,12 @@ export class Renderer {
       p.y += p.vy * dt;
       p.vy += 90 * (p.grav ?? 1) * dt;
       p.vx *= 0.96;
+      // chunks that land bounce once, low, and lie where they fall
+      if (p.floor !== undefined && p.y > p.floor) {
+        p.y = p.floor;
+        p.vy = p.vy > 25 ? -p.vy * 0.3 : 0;
+        p.vx *= 0.5;
+      }
       ctx.globalAlpha = 1 - p.t / p.life;
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
@@ -2689,6 +2988,8 @@ export class Renderer {
     const ctx = this.ctx;
     for (const im of this.impacts) {
       im.t += dt;
+      // (a ring can wait a moment before it starts, for rings that follow one another out)
+      if (im.t < 0) continue;
       const p = Math.min(1, im.t / im.life);
       ctx.save();
       ctx.globalAlpha = (1 - p) * 0.8;
@@ -2955,6 +3256,11 @@ export class Renderer {
       if (p <= 0) continue;
       const rgb = ln.color === '#c9a6ff' ? '190,140,255' : ln.color === '#9fe8ff' ? '160,230,255' : '255,240,210';
       lights.push([ln.to.x * TILE + TILE / 2, ln.to.y * TILE + TILE / 2, 30 * p, 0.8 * p, rgb, 0.2 * p]);
+    }
+    // Flashes of light from blows, kills and spells.
+    for (const f of this.flares) {
+      const a = (1 - f.t / f.life) ** 1.5;
+      lights.push([f.x, f.y, f.r * (0.7 + 0.3 * a), 0.95 * a, f.rgb, 0.28 * a]);
     }
     // Cut each pool of light out of the dark.
     lc.globalCompositeOperation = 'destination-out';
