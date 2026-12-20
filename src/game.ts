@@ -819,7 +819,13 @@ export class Game {
     if (story) {
       // Mentors send you off with a few relics, so later chapters can start deeper.
       for (let i = 0; i < story.gifts; i++) {
-        const gift = this.randomRelic(mulberry32(hashSeed(seed, 'gift', i)), (r) => r.rarity === 'common' || r.rarity === 'rare');
+        const giftable = (r: RelicDef) => r.rarity === 'common' || r.rarity === 'rare';
+        let gift = this.randomRelic(mulberry32(hashSeed(seed, 'gift', i)), giftable);
+        // The Sanguine Blade bleeds you 2 HP a swing, and a story chapter deals the same gifts on
+        // every try, so Vespers handed it out every time and players couldn't put it down
+        // (Blodskaal, Dec 20 2026). A mentor wouldn't give it: draw again. (Only the story deals
+        // gifts, and story runs aren't saved or replayed, so this changes no kept run.)
+        if (gift?.id === 'sanguine') gift = this.randomRelic(mulberry32(hashSeed(seed, 'gift', i, 'again')), (r) => giftable(r) && r.id !== 'sanguine');
         if (gift) this.addRelic(gift.id);
       }
       this.enterFloor(story.start);

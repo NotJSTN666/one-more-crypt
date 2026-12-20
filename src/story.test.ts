@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Game, fullPool } from './game';
 import { ACT2_OPENS, QUESTS, QUEST_BY_N, conversation, houndStats, npcMarker, npcPresent, questStatus, type StoryState } from './story';
+import { hashSeed } from './rng';
 
 const dungeon = (n: number, pet = false) => {
   const d = QUEST_BY_N[n].dungeon;
@@ -215,3 +216,30 @@ describe('Act II', () => {
 });
 
 const state = (s: Partial<StoryState>): StoryState => ({ done: [], active: [], cleared: [], ...s });
+
+describe("the mentors' gifts", () => {
+  // Each chapter deals the same gifts on every try (the seed is the quest's), as the game sets it up.
+  const gifts = (n: number, hero: 'knight' | 'mage' = 'knight') => {
+    const d = QUEST_BY_N[n].dungeon;
+    const g = new Game('story', hashSeed('story-act1', n), 0, {
+      hero, pool: fullPool(), forge: true, mercy: true, volley: true, fair: true, lean: true, missile: true, retune: true,
+      story: { start: d.floors[0], end: d.floors[1], gifts: d.gifts, look: d.look, mist: d.mist, monks: d.monks, holdout: d.holdout, sleepers: d.sleepers, boss: d.boss },
+    });
+    return g.relicLog;
+  };
+
+  it('never hands out the Sanguine Blade, which bleeds you every swing (Vespers did, every try)', () => {
+    for (const q of QUESTS) {
+      if (!q.dungeon?.gifts) continue;
+      for (const hero of ['knight', 'mage'] as const) expect(gifts(q.n, hero), `${q.n} ${hero}`).not.toContain('sanguine');
+    }
+    expect(gifts(22).slice(0, 2)).toEqual(['scale', 'dice']);
+  });
+
+  it('leaves every other chapter its gifts', () => {
+    expect(gifts(4)).toEqual(['pike', 'flask', 'chalice']);
+    expect(gifts(21)).toEqual(['whetstone', 'pike', 'phylactery']);
+    expect(gifts(25)).toEqual(['mark', 'caltrops', 'frost', 'mask']);
+    expect(gifts(44)).toEqual(['mask', 'flask', 'rosary', 'key']);
+  });
+});
