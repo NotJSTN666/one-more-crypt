@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Game, fullPool, PATHS_LOG_VERSION, type RunConfig } from './game';
-import { PATHS_DAILY, runConfig } from './meta';
+import { PATHS_DAILY, pathsLive, runConfig } from './meta';
 import { CAPSTONE_FLOOR, RELICS, RELIC_BY_ID, SCHOOL_OF, sigilEvery, type RelicDef, type RelicId } from './relics';
+
+// Relic paths open with Daily #68's midnight (Dec 20 2026, Central): these runs are played after it.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-21T18:00:00Z'));
+});
+afterAll(() => vi.useRealTimers());
 
 type Foe = { x: number; y: number; hp: number; maxHp: number; dmg: number; burn: number; burnDmg: number; frozen: number; hex: number; dead: boolean; ally: boolean; rest: number };
 type Inner = {
@@ -55,6 +62,17 @@ function foe(g: Game, x: number, y: number, hp = 50, dmg = 0): Foe {
 }
 
 describe('relic paths (log version 30)', () => {
+  it('open at midnight Central as Daily #68 starts, for Endless too', () => {
+    vi.setSystemTime(new Date('2026-12-20T05:59:00Z')); // 11:59 pm, Dec 19, Central
+    expect(pathsLive()).toBe(false);
+    expect(runConfig('endless', 0).paths).toBeUndefined();
+    expect(new Game('endless', 7, 0, runConfig('endless', 0)).header().startsWith('#29|')).toBe(true);
+    vi.setSystemTime(new Date('2026-12-20T06:00:00Z')); // midnight
+    expect(pathsLive()).toBe(true);
+    expect(runConfig('endless', 0).paths).toBe(true);
+    vi.setSystemTime(new Date('2026-12-21T18:00:00Z'));
+  });
+
   it('log as version 30 in Endless and the Daily from its number, never the Horde', () => {
     const g = new Game('endless', 7, 0, runConfig('endless', 0));
     expect(g.header().startsWith(`#${PATHS_LOG_VERSION}|`)).toBe(true);

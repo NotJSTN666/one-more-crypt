@@ -23,6 +23,21 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-20',
+    title: 'Relic paths',
+    notes: [
+      "🛤️ Relics now belong to five paths: ⚡ Storm, 🔥 Flame, ❄️ Frost, 🩸 Blood and 🦴 Grave. The first relic you take from a path puts you on it, and you can follow two a run. Once you're on two, the other three close: their relics stop turning up in offers, chests and gifts for the rest of the run. Relics with no path stay open to everyone. Each relic card shows its path, and the relic screen shows the paths you're on. Thanks to Epsonality, who pointed out on TikTok that every deep run ended in chain lightning.",
+      "⚡ There are fifteen new relics, three for each path. Storm: Static Coil makes your lightning hit harder, Lightning Rod strikes back with lightning at whatever hits you, and with Thunder Maul every 5th attack comes down as lightning on your target and every foe within 2 steps.",
+      "🔥 Flame: Kindling hits burning foes harder, Ember Trail sets fire to any foe you step away from, and Phoenix Feather brings you back from a killing blow at half HP and sets every foe on the floor alight.",
+      "❄️ Frost: Winter's Breath freezes the foes around each one that dies, Stillness Rune freezes every foe next to you when you wait, and Heart of Winter makes frozen foes shatter into the foes around them.",
+      "🩸 Blood: Crimson Thirst heals you with each hit while you're at half health or less, Spite adds the damage you take to your next attack, and Crimson Rose turns healing past your max HP into a blood shield.",
+      "🦴 Grave: Barrow Sigil raises some of your kills as thralls, Hex Doll curses each foe the first time you hit it, so it takes damage every turn until it dies, and Legion Banner lets 6 thralls follow you instead of 3, with double attack.",
+      "🔨 The last relic of each path (Thunder Maul, Phoenix Feather, Heart of Winter, Crimson Rose and Legion Banner) only turns up from floor 25, and only once you're on its path.",
+      "📅 Paths are in the Daily from today's crypt (#68) and in Endless. The Horde and the story play as before.",
+    ],
+    go: ['daily', 'endless'],
+  },
+  {
     date: '2026-12-18',
     title: 'WAIT moves out of the middle',
     notes: [

@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Game, LATE_FROM, compound, fullPool, type RunConfig } from './game';
 import { LATE_DAILY, runConfig } from './meta';
+
+// Relic paths open with Daily #68's midnight (Dec 20 2026, Central): these runs are played after it.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-21T18:00:00Z'));
+});
+afterAll(() => vi.useRealTimers());
 
 type Inner = {
   enterFloor(f: number): void;

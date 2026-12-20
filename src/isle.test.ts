@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Game } from './game';
 import { ISLE_DOCK, ISLE_H, ISLE_ITEMS, ISLE_MAP, ISLE_W, LAND, ROOM_ENTRY, cleanIsle, emptyIsle, fits, isleSolid, islePerks, itemAt, owned, roomSolid } from './isle';
 import { buyLand, finishRunMeta, meta, nameIsle, pickUpIsleItem, placeIsleItem, runConfig, useIsleLook } from './meta';
 import { LOOKS, tidyIsleName } from './isle-looks';
+
+// Relic paths open with Daily #68's midnight (Dec 20 2026, Central): these runs are played after it.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-21T18:00:00Z'));
+});
+afterAll(() => vi.useRealTimers());
 
 /** Tiles reachable on foot from the jetty. */
 function reach(isle = emptyIsle()) {

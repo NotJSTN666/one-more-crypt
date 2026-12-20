@@ -11,7 +11,7 @@ import { ISLE_ITEM, LAND, cleanIsle, emptyIsle, fits, homeKey, homeOf, islePerks
 import { centralDate, dailyNumber } from './daily';
 import { TRIAL_FEATS, TRIAL_SOULS, advanceTrial, type TrialEvent, type TrialState } from './trials';
 import { ACT1_QUESTS } from './story';
-import { FUSIONS, RELICS, UNLOCKABLE_RELICS, type FusedId, type RelicId } from './relics';
+import { FUSIONS, RELICS, UNLOCKABLE_RELICS, type FusedId, type RelicDef, type RelicId } from './relics';
 import {
   AURAS, AURA_BY_ID, DUNCE_AT, SHAME, BESTIARY_KINDS, BESTIARY_TITLES, DECOR_BY_ID, beastPlural, HEADS, HEAD_BY_ID, HERO_CLOAKS, HERO_COSTUMES, LOOKS, LOOK_BY_ID, SEASONS, SOUL_RANKS, TIER_SOULS, TITLES, TITLE_BY_ID, TITLE_TIER, WELCOME, MIDWINTER_GIFTS, STORY_ALL, RAID_REWARDS,
   betterRun, bestiaryTiers, isMarket, levelFor, levelReward, shopPrice, marketPiece, marketPieces, masteryRank, MASTERY_SOULS, soulSurge, rankIndex, seasonOf, seasonOpen, type AuraDef, type BestRuns, type SeasonId, type HeadDef, type LookDef, type Outfit, type RunGoal, type Unlock, type WelcomeReward,
@@ -687,8 +687,21 @@ export const MELT_DAILY = 61;
 export const GRANT_DAILY = 64;
 /** The Wraith Shroud joins the Daily's pool from this Daily (#65, December 17 2026). */
 export const SHROUD_DAILY = 65;
-/** Relic paths (two paths a run, and the fifteen path relics) join the Daily from this Daily (#69, December 21 2026). */
-export const PATHS_DAILY = 69;
+/**
+ * Relic paths (two paths a run, and the fifteen path relics) open with this Daily (#68, December 20
+ * 2026), in the Daily and Endless alike, at midnight Central, without a new deploy.
+ */
+export const PATHS_DAILY = 68;
+
+/** Whether relic paths are open yet (from Daily PATHS_DAILY's midnight). */
+export function pathsLive(now = Date.now()): boolean {
+  return dailyNumber(now) >= PATHS_DAILY;
+}
+
+/** The relics the Grimoire counts: the path relics only once paths are open. */
+export function codexRelics(): RelicDef[] {
+  return pathsLive() ? RELICS : RELICS.filter((r) => !r.paths);
+}
 
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Daily #1 ran with the launch relic set; new relics join from Daily #2.
@@ -733,8 +746,8 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   if (MELT_LIVE) config.melt = true;
   if (config.melt) config.grant = true;
   if (config.grant) config.shroud = true;
-  // Relic paths: Endless (and races) from today, never the Horde.
-  if (mode === 'endless' && config.shroud) config.paths = true;
+  // Relic paths: Endless (and races) from Daily PATHS_DAILY's midnight, never the Horde.
+  if (mode === 'endless' && config.shroud && pathsLive()) config.paths = true;
   return config;
 }
 
@@ -846,12 +859,13 @@ export function noteRelic(game: Game, id: RelicId): Unlocks {
       }
     }
   }
-  const discovered = RELICS.filter((r) => meta.codex[r.id]).length;
+  const counted = codexRelics();
+  const discovered = counted.filter((r) => meta.codex[r.id]).length;
   const ids = [
     out.combos.length ? 'combo' : '',
     Object.keys(meta.combos).length >= COMBOS.length ? 'combos-all' : '',
     discovered >= 15 ? 'collector' : '',
-    discovered >= RELICS.length ? 'completionist' : '',
+    discovered >= counted.length ? 'completionist' : '',
   ];
   for (const a of ids) {
     const got = a && grant(a);

@@ -5,12 +5,12 @@ import { relicIcon } from './relic-icons';
 import { sfx } from './audio';
 import { ACHIEVEMENTS, COMBOS, HEROES, HERO_BY_ID, type AchievementDef, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
-import { PYRE_GOAL, PYRE_SHARE, RELIC_COSTS, type UnlockNote, buyHero, buyItem, buyPet, claimPyreHound, giftables, notePyre, pyreEvent, pyreGiven, spendSouls, lookUnlocked, openSeasons, outfitFor, buyRelic, heroUnlocked, meta, relicDiscovered, saveMeta, setHeat } from './meta';
+import { PYRE_GOAL, PYRE_SHARE, RELIC_COSTS, type UnlockNote, buyHero, buyItem, buyPet, claimPyreHound, giftables, notePyre, pyreEvent, pyreGiven, spendSouls, lookUnlocked, openSeasons, outfitFor, buyRelic, codexRelics, heroUnlocked, meta, pathsLive, relicDiscovered, saveMeta, setHeat } from './meta';
 import { HEATS, HEAT_MAX, HEAT_NEXT_FLOOR, HEAT_SOULS } from './game';
 import { AURAS, DECOR, DUNCE_AT, HEADS, LEGENDARY, LOOKS, MASTERY_SOULS, SEASONS, SHAME, isMarket, masteryRank, marketPiece, seasonOf, shopPrice, type AuraDef } from './progression';
 import { dailyNumber } from './daily';
 import { auraClass, drawAura } from './aura';
-import { ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, RELICS, RELIC_BY_ID, SCHOOL_BY_ID, SCHOOL_OF, UNLOCKABLE_RELICS, type RelicId } from './relics';
+import { ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, RELIC_BY_ID, SCHOOL_BY_ID, SCHOOL_OF, UNLOCKABLE_RELICS, type RelicId } from './relics';
 import { $, esc, on, overlay, screen, showOverlay, toast } from './ui';
 import { showWardrobe } from './wardrobe';
 import { SHOP_COMPANIONS } from './companions';
@@ -453,11 +453,12 @@ export function setHallOpener(open: (back: () => void) => void) {
 type GrimoireTab = 'relics' | 'combos' | 'fusions' | 'achievements' | 'shame';
 
 export function showGrimoire(back: () => void, tab: GrimoireTab = 'relics') {
-  const found = RELICS.filter((r) => relicDiscovered(r.id)).length;
+  const codex = codexRelics();
+  const found = codex.filter((r) => relicDiscovered(r.id)).length;
   const combosFound = COMBOS.filter((c) => meta.combos[c.id]).length;
   const feats = ACHIEVEMENTS.filter((a) => meta.achievements[a.id]).length;
   const tabs: [GrimoireTab, string][] = [
-    ['relics', `Relics ${found}/${RELICS.length}`],
+    ['relics', `Relics ${found}/${codex.length}`],
     ['combos', `Combos ${combosFound}/${COMBOS.length}`],
     ['fusions', `Fusions ${FUSIONS.filter((f) => meta.fusions[f.id]).length}/${FUSIONS.length}`],
     ['achievements', `Achievements ${feats}/${ACHIEVEMENTS.length}`],
@@ -465,8 +466,8 @@ export function showGrimoire(back: () => void, tab: GrimoireTab = 'relics') {
   ];
   let body = '';
   if (tab === 'relics') {
-    body = `<p class="fine">Relics on a path: ${pathKey()}. The first relic you take from a path puts you on it. You can follow two, and the rest close for the run (Daily and Endless).</p>
-      <div class="codex">${RELICS.map((r) => {
+    body = `${pathsLive() ? `<p class="fine">Relics on a path: ${pathKey()}. The first relic you take from a path puts you on it. You can follow two, and the rest close for the run (Daily and Endless).</p>` : ''}
+      <div class="codex">${codex.map((r) => {
       const seen = relicDiscovered(r.id);
       const school = SCHOOL_OF[r.id];
       return `<div class="codex-item ${seen ? '' : 'unknown'}">
