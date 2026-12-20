@@ -38,6 +38,15 @@ export const NEWS: NewsDay[] = [
     go: ['daily', 'endless'],
   },
   {
+    date: '2026-12-19',
+    title: "Finish yesterday's Daily",
+    notes: [
+      "📅 If a Daily run is still going at midnight, it's no longer thrown away the next time you open the game. The title screen offers Finish yesterday's Daily, and once that run is over, today's crypt opens as usual.",
+      "🐕 Your Crypt Hound and other allies leave sleeping foes alone. On sneaking floors like the Carol Barrow they used to bite the nearest sleeper and wake everything around it. Now they wait until something is awake.",
+    ],
+    go: ['daily', 'story'],
+  },
+  {
     date: '2026-12-18',
     title: 'WAIT moves out of the middle',
     notes: [
