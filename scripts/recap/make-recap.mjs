@@ -9,6 +9,8 @@
 // recap-no-music.mp4, which keeps no sound at all). Needs the dev server on port 5199, and numpy and scipy for
 // the music. SAMPLE=40,300 writes only those frames. WIDE=1 makes the 16:9 cut for X and Discord
 // (recap-wide.mp4, recap-wide-no-music.mp4, and recap-wide-discord.mp4: 720p, under Discord's 10 MB).
+// STYLE=look=midwinter,hook=2,cut=wipe,frame=round,camera=pull,sky=bottom picks any of the day's
+// choices by hand; whatever it leaves out stays the day's own.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -26,7 +28,11 @@ const b = await chromium.launch(BROWSER);
 const p = await b.newPage({ viewport: WIDE ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 } });
 p.on('pageerror', (e) => console.error('page error:', e.message));
 await p.addInitScript((d) => { window.DATA = d; }, data);
-await p.goto(`http://localhost:5199/scripts/recap/recap.html${WIDE ? '?wide' : ''}`);
+// STYLE=look=midwinter,hook=2,... picks the look and the day's other choices by hand (see recap.html)
+const q = new URLSearchParams();
+if (WIDE) q.set('wide', '');
+if (process.env.STYLE) q.set('style', process.env.STYLE);
+await p.goto(`http://localhost:5199/scripts/recap/recap.html${q.size ? `?${q}` : ''}`);
 await p.waitForFunction(() => window.recapReady === true, null, { timeout: 120000 });
 const total = await p.evaluate(() => window.TOTAL);
 writeFileSync(`${dir}/score.json`, JSON.stringify(await p.evaluate(() => window.SCORE)));

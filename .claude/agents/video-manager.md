@@ -80,7 +80,7 @@ priority and status. Leave status as `idea`.
 - **Every video:** ONEMORECRYPT.COM is on screen in every frame, at y 1440 of 1920, clear of
   TikTok's top bar and bottom caption area. Everything is centred on x 540 of 1080. 10 to 15
   seconds, the hook in the first second, a new beat every 1 to 2 seconds. The nightly recap is
-  exactly 10 seconds.
+  about 15 seconds, slow enough to read every name.
 - **Facts:** show the game honestly: no features it doesn't have, no fake numbers, no fake
   players or reviews. Mock-ups must use made-up names, clearly not real accounts.
 - **Original work only:** no other games' names, characters, art or music, and no recreating
