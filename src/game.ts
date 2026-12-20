@@ -740,6 +740,10 @@ export class Game {
     return this.r('phoenix') > 0 && !this.phoenixUsed;
   }
   /** The next blow brings the Thunder Maul down (for its look). */
+  /** Attacks made toward the next Thunder Maul strike (0 when the maul isn't held). */
+  get maulCharge(): number {
+    return this.r('maul') ? this.attacks % MAUL_EVERY : 0;
+  }
   get maulReady(): boolean {
     return this.r('maul') > 0 && (this.attacks + 1) % MAUL_EVERY === 0;
   }
@@ -2485,7 +2489,7 @@ export class Game {
     if (this.r('spite')) this.spiteCharge = Math.min(this.player.maxHp, this.spiteCharge + amount * this.r('spite'));
     // Lightning Rod: the blow draws the storm down on whoever struck it.
     if (src && !src.dead && !src.ally && this.r('rod')) {
-      this.events.push({ t: 'pathfx', id: 'rod', x: this.player.x, y: this.player.y });
+      this.events.push({ t: 'pathfx', id: 'rod', x: src.x, y: src.y, from: { x: this.player.x, y: this.player.y } });
       this.chainLightning(src, 3 * this.r('rod'));
     }
     if (this.player.hp <= 0) {
