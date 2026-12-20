@@ -1077,7 +1077,7 @@ function playSounds(events: GameEvent[]) {
   }
   if (has('vault')) sfx.relic();
   if (has('spark')) sfx.relic();
-  if (!events.some((e) => e.t !== 'floor')) sfx.step();
+  if (!events.some((e) => e.t !== 'floor' && e.t !== 'pathfx')) sfx.step();
 }
 
 const KEYS: Record<string, [number, number]> = {

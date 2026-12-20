@@ -185,6 +185,8 @@ export class Renderer {
   private punch = { k: 0, x: 0, y: 0 };
   /** Seconds of slow motion left after a boss falls. */
   private slowmo = 0;
+  /** Glowing marks left on the floor: Ember Trail's burning footprints, the Barrow Sigil's rune. */
+  private marks: { kind: 'ember' | 'rune'; x: number; y: number; t: number; life: number }[] = [];
   /** Columns of gold light rising from the stairs as they open. */
   private beams: { x: number; y: number; t: number }[] = [];
   /** The edges of the board glow in the combo's colour as a chain climbs. */
@@ -334,6 +336,7 @@ export class Renderer {
           this.flares = [];
           this.bolts = [];
           this.beams = [];
+          this.marks = [];
           {
             const boss = g.enemies.find((e) => isBoss(e));
             const title = boss ? ENEMY_INFO[boss.kind].name.replace(/^The /, '').toUpperCase() : `FLOOR ${ev.floor}`;
@@ -398,7 +401,16 @@ export class Renderer {
           if (ev.kind === 'thorns') this.thornsAt(g.player, ev);
           // Miasma: a wisp of green rises off every foe it reaches
           if (ev.kind === 'miasma') this.burstParticles(ev.x, ev.y, Math.random() < 0.5 ? '#9fd36a' : '#b48aff', 3, 0.6);
-          if (ev.kind === 'mask') {
+          const hexTick = ev.kind === 'mask' && (g.enemies.find((e) => e.id === ev.id)?.hex ?? 0) > 0 && (!g.r('mask') || Math.max(Math.abs(ev.x - g.player.x), Math.abs(ev.y - g.player.y)) > 1);
+          if (hexTick) {
+            // Hex Doll: the curse bites: violet pins stab in and a wisp of hex rises
+            const hx = ev.x * TILE + TILE / 2, hy = ev.y * TILE + TILE / 2;
+            for (let i = 0; i < 4; i++) {
+              const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+              this.particles.push({ x: hx + Math.cos(a) * 9, y: hy + Math.sin(a) * 9, vx: -Math.cos(a) * 45, vy: -Math.sin(a) * 45, color: i % 2 ? '#c38cff' : '#f0dcff', t: 0, life: 0.2, size: 1, grav: 0 });
+            }
+            if (!busy) this.flare(ev.x, ev.y, 16, '190,120,255', 0.25);
+          } else if (ev.kind === 'mask') {
             // a puff of plague rolls off the hero onto the foe
             const dx = ev.x - g.player.x;
             const dy = ev.y - g.player.y;
@@ -415,7 +427,7 @@ export class Renderer {
           if (sum) sums.delete(ev.id);
           if (!busy || sum) {
             const n = sum ?? { amount: ev.amount, crit: Boolean(ev.crit) };
-            this.say(this.floater(ev.x, ev.y, `${n.amount}${n.crit ? '!' : ''}`, n.crit ? '#f2c14e' : colors[ev.kind], 0.8));
+            this.say(this.floater(ev.x, ev.y, `${n.amount}${n.crit ? '!' : ''}`, n.crit ? '#f2c14e' : hexTick ? '#c38cff' : colors[ev.kind], 0.8));
           }
           if (ev.crit) {
             this.shake = Math.max(this.shake, busy ? 3 : 4);
@@ -429,6 +441,12 @@ export class Renderer {
               this.particles.push({ x: ev.x * TILE + TILE / 2, y: ev.y * TILE + TILE / 2, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, color: i % 2 ? '#ffe9a8' : '#f2c14e', t: 0, life: 0.22, size: 2, grav: 0 });
             }
           } else if (!busy && HIT_LIGHT[ev.kind]) this.flare(ev.x, ev.y, 20, HIT_LIGHT[ev.kind], 0.2);
+          // Legion Banner: the thralls strike under the banner, in red and gold
+          if (ev.kind === 'ally' && g.r('banner') && !busy) {
+            this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: 0.25, color: '#ff5a5a', r: 10 });
+            this.burstParticles(ev.x, ev.y, '#f2c14e', 5, 1.2);
+            this.flare(ev.x, ev.y, 22, '255,110,80', 0.25);
+          }
           this.burstParticles(ev.x, ev.y, ev.kind === 'burn' ? '#ff8a2a' : '#d23a46', 4);
           break;
         }
@@ -491,6 +509,8 @@ export class Renderer {
           break;
         case 'raise':
           this.burstParticles(ev.x, ev.y, '#7ee081', 16, 1.2);
+          this.flare(ev.x, ev.y, 28, '130,230,140', 0.4);
+          if (g.r('banner')) this.impacts.push({ x: ev.x, y: ev.y, t: -0.05, life: 0.4, color: '#d23a46', r: 14 });
           this.say(this.floater(ev.x, ev.y, 'RISE', '#7ee081', 1));
           break;
         case 'teleport':
@@ -542,11 +562,7 @@ export class Renderer {
           this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: 0.25, color: '#9fe8ff', r: 12 });
           this.say(this.floater(ev.x, ev.y, 'SHATTER', '#9fe8ff', 0.9));
           this.flare(ev.x, ev.y, 38, '170,230,255', 0.4);
-          // Heart of Winter: the shards fly out two tiles, in a ring of frost
-          if (g.r('winter')) {
-            this.impacts.push({ x: ev.x, y: ev.y, t: 0, life: 0.45, color: '#e8fbff', r: TILE * 2 });
-            this.burstParticles(ev.x, ev.y, '#cfefff', 16, 2.2);
-          }
+
           break;
         case 'echo': {
           // the blow rings again: a second, violet slash across the first
@@ -575,17 +591,7 @@ export class Renderer {
           this.burstParticles(g.player.x, g.player.y, '#f2c14e', 20);
           this.punchAt(g.player.x, g.player.y, 0.1);
           for (const r of [14, 26]) this.impacts.push({ x: g.player.x, y: g.player.y, t: -r / 150, life: 0.5, color: '#fff2c0', r });
-          if (g.r('phoenix') && g.player.hp === Math.max(1, Math.ceil(g.player.maxHp / 2))) {
-            // Phoenix Feather: up in a pillar of fire, wings of flame thrown wide
-            this.flare(g.player.x, g.player.y, 130, '255,140,50', 1.1);
-            const cx = g.player.x * TILE + TILE / 2, cy = g.player.y * TILE + TILE / 2;
-            for (let i = 0; i < 36; i++) {
-              const side = i % 2 ? 1 : -1;
-              const a = -Math.PI / 2 + side * (0.4 + Math.random() * 1.1);
-              const v = 50 + Math.random() * 60;
-              this.particles.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: ['#ffd36a', '#ff8a2a', '#ff5a2a', '#fff2c0'][i % 4], t: 0, life: 0.7 + Math.random() * 0.4, size: Math.random() < 0.5 ? 2 : 1, grav: -0.3 });
-            }
-          } else this.flare(g.player.x, g.player.y, 90, '255,225,150', 0.8);
+          if (!events.some((e) => e.t === 'pathfx' && e.id === 'phoenix')) this.flare(g.player.x, g.player.y, 90, '255,225,150', 0.8);
           break;
         case 'bolt':
           this.bolt(ev.from, ev.to);
@@ -729,6 +735,9 @@ export class Renderer {
         }
         case 'relic':
           claimed.push(ev.id);
+          break;
+        case 'pathfx':
+          this.pathFx(ev, busy);
           break;
       }
     }
@@ -914,6 +923,34 @@ export class Renderer {
       ctx.arc(cx, cy + 1, 10 + wob, 0, Math.PI * 2);
       ctx.stroke();
     }
+    // Static Coil: small arcs of static jump about the hero, more with each coil.
+    if (r('coil') && this.motion() && Math.random() < 0.035 * r('coil')) {
+      const a = Math.random() * Math.PI * 2;
+      const sx = (cx + Math.cos(a) * 7 - TILE / 2) / TILE, sy = (cy + Math.sin(a) * 7 - TILE / 2) / TILE;
+      const ex = (cx + Math.cos(a + 0.9) * 8 - TILE / 2) / TILE, ey = (cy + Math.sin(a + 0.9) * 8 - TILE / 2) / TILE;
+      this.lines.push({ from: { x: sx, y: sy }, to: { x: ex, y: ey }, t: 0, life: 0.08, color: '#9fe8ff' });
+    }
+    // Thunder Maul: the blow that brings the thunder down crackles before it lands.
+    if (g.maulReady && g.phase === 'play') {
+      const pulse = this.motion() ? 0.5 + 0.5 * Math.sin(this.time * 10) : 0.7;
+      ctx.strokeStyle = `rgba(160, 225, 255, ${0.35 + 0.35 * pulse})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(cx, y + SPRITE_SIZE, 7, 2.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      emit(0.18, tipX + (Math.random() - 0.5) * 4, tipY + Math.random() * 3, -14, Math.random() < 0.5 ? '#bff2ff' : '#ffffff');
+    }
+    // Spite: what you've taken smoulders on you in red, hotter the more is stored.
+    if (g.spiteCharge > 0) {
+      const k = Math.min(1, g.spiteCharge / Math.max(1, g.player.maxHp / 2));
+      const flick = this.motion() ? 0.75 + 0.25 * Math.sin(this.time * 13) : 0.85;
+      ctx.strokeStyle = `rgba(255, 45, 65, ${(0.25 + 0.5 * k) * flick})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(x) - 1.5, Math.round(y) - 1.5, SPRITE_SIZE + 3, SPRITE_SIZE + 3);
+      emit(0.1 + 0.3 * k, x + Math.random() * 12, y + 2 + Math.random() * 10, -12, Math.random() < 0.6 ? '#d23a46' : '#2a0610');
+    }
+    // Phoenix Feather: while it hasn't burned, a few embers drift up off the hero.
+    if (g.phoenixReady) emit(0.08, x + 2 + Math.random() * 8, y + Math.random() * 6, -10, Math.random() < 0.5 ? '#ffd36a' : '#ff8a2a');
     // Plague Mask: a sickly green haze hangs round the hero, reaching into the tiles beside.
     if (r('mask')) {
       const haze = ctx.createRadialGradient(cx, cy + 2, 3, cx, cy + 2, TILE * 0.95);
@@ -1262,6 +1299,192 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** Each path relic's own moment when it goes off (see the 'pathfx' event). */
+  private pathFx(ev: Extract<GameEvent, { t: 'pathfx' }>, busy: boolean) {
+    const g = this.game;
+    if (!g || this.quiet) return;
+    const { x, y } = ev;
+    const cx = x * TILE + TILE / 2;
+    const cy = y * TILE + TILE / 2;
+    const ring = (r: number, color: string, life = 0.35, delay = 0) => this.impacts.push({ x, y, t: -delay, life, color, r });
+    const spray = (n: number, colors: string[], speed: number, opts: Partial<Particle> = {}) => {
+      for (let i = 0; i < Math.ceil(n * this.fx); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = speed * (0.5 + Math.random() * 0.7);
+        this.particles.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: colors[i % colors.length], t: 0, life: 0.4 + Math.random() * 0.3, size: Math.random() < 0.5 ? 2 : 1, ...opts });
+      }
+    };
+    switch (ev.id) {
+      case 'rod':
+        // Lightning Rod: the storm comes down into the hero first, then out at the foe
+        this.bolt({ x, y: y - 3 }, { x, y });
+        this.flare(x, y, 40, '160,220,255', 0.4);
+        break;
+      case 'maul':
+        // Thunder Maul: the hammer comes down, the floor jumps and a ring of thunder rolls out two tiles
+        this.flare(x, y, 72, '170,220,255', 0.5);
+        ring(TILE * 2.4, '#bff2ff', 0.45);
+        ring(TILE * 1.4, '#ffffff', 0.35, 0.05);
+        this.shake = Math.max(this.shake, 5);
+        if (!busy) this.punchAt(x, y, 0.05);
+        if (this.motion()) for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          this.particles.push({ x: cx, y: cy + 5, vx: Math.cos(a) * 70, vy: Math.sin(a) * 30 - 6, color: i % 3 ? '#9a8f7a' : '#bff2ff', t: 0, life: 0.45, size: 2, grav: 0.6 });
+        }
+        break;
+      case 'kindling':
+        // Kindling: the fire on the foe roars up under the blow
+        if (this.motion()) for (let i = 0; i < Math.ceil(10 * this.fx); i++) this.particles.push({ x: cx - 5 + Math.random() * 10, y: cy + 4, vx: (Math.random() - 0.5) * 16, vy: -45 - Math.random() * 40, color: ['#fff2c0', '#ffd36a', '#ff8a2a', '#ff5a2a'][i % 4], t: 0, life: 0.45, size: Math.random() < 0.5 ? 2 : 1, grav: -0.2 });
+        if (!busy) this.flare(x, y, 30, '255,140,50', 0.35);
+        break;
+      case 'trail': {
+        // Ember Trail: burning footprints where you stood, and a lick of flame out to the foe you left
+        const from = ev.from ?? { x, y };
+        if (!this.marks.some((m) => m.kind === 'ember' && m.x === from.x && m.y === from.y)) this.marks.push({ kind: 'ember', x: from.x, y: from.y, t: 0, life: 1.6 });
+        const fx0 = from.x * TILE + TILE / 2, fy0 = from.y * TILE + TILE / 2;
+        for (let i = 0; i < 7; i++) {
+          const k = i / 7;
+          this.particles.push({ x: fx0 + (cx - fx0) * k, y: fy0 + (cy - fy0) * k, vx: (cx - fx0) * 1.5, vy: (cy - fy0) * 1.5 - 12, color: i % 2 ? '#ff8a2a' : '#ffd36a', t: -k * 0.08, life: 0.35, size: 1, grav: -0.3 });
+        }
+        this.flare(x, y, 24, '255,130,40', 0.35);
+        break;
+      }
+      case 'phoenix':
+        // Phoenix Feather: up in a pillar of fire, wings of flame thrown wide
+        this.flare(x, y, 130, '255,140,50', 1.1);
+        ring(TILE * 3, '#ff8a2a', 0.6);
+        for (let i = 0; i < 40; i++) {
+          const side = i % 2 ? 1 : -1;
+          const a = -Math.PI / 2 + side * (0.4 + Math.random() * 1.1);
+          const v = 50 + Math.random() * 60;
+          this.particles.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: ['#ffd36a', '#ff8a2a', '#ff5a2a', '#fff2c0'][i % 4], t: 0, life: 0.7 + Math.random() * 0.4, size: Math.random() < 0.5 ? 2 : 1, grav: -0.3 });
+        }
+        this.beams.push({ x, y, t: 0 });
+        break;
+      case 'nova':
+        // Winter's Breath: the cold of the death puffs out to every tile round it
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          this.particles.push({ x: cx, y: cy, vx: Math.cos(a) * 75, vy: Math.sin(a) * 75, color: i % 2 ? '#cfefff' : '#ffffff', t: 0, life: 0.28, size: 2, grav: 0 });
+        }
+        ring(TILE * 1.3, '#cfefff', 0.35);
+        if (!busy) this.flare(x, y, 32, '170,230,255', 0.4);
+        break;
+      case 'still':
+        // Stillness Rune: a ring of frost spreads from your feet to the tiles beside you
+        ring(TILE, '#9fe8ff', 0.5);
+        ring(TILE * 0.6, '#ffffff', 0.4, 0.08);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          for (let i = 0; i < 3; i++) this.particles.push({ x: cx, y: cy, vx: dx * (50 + i * 15) + (Math.random() - 0.5) * 10, vy: dy * (50 + i * 15) + (Math.random() - 0.5) * 10, color: i ? '#cfefff' : '#ffffff', t: -i * 0.03, life: 0.3, size: 2, grav: 0 });
+        }
+        this.flare(x, y, 34, '160,220,255', 0.5);
+        break;
+      case 'winter':
+        // Heart of Winter: the shards fly out two tiles, in a ring of frost
+        ring(TILE * 2.2, '#e8fbff', 0.45);
+        spray(16, ['#cfefff', '#ffffff', '#9fe8ff'], 110, { grav: 0.3 });
+        this.flare(x, y, 60, '170,230,255', 0.5);
+        break;
+      case 'thirst': {
+        // Crimson Thirst: blood drawn from the foe you struck, back into you
+        const hx = g.player.x * TILE + TILE / 2, hy = g.player.y * TILE + TILE / 2;
+        this.lines.push({ from: { x, y }, to: { x: g.player.x, y: g.player.y }, t: 0, life: 0.3, color: '#d23a46' });
+        for (let i = 0; i < 8; i++) {
+          const k = i / 8;
+          this.particles.push({ x: cx + (hx - cx) * k, y: cy + (hy - cy) * k, vx: (hx - cx) * 2.4, vy: (hy - cy) * 2.4 - 4, color: i % 2 ? '#ff7a85' : '#d23a46', t: -k * 0.1, life: 0.3, size: 2, grav: 0 });
+        }
+        this.flare(g.player.x, g.player.y, 22, '230,50,70', 0.3);
+        break;
+      }
+      case 'spite': {
+        // Spite: everything you took comes back in one red blow
+        const big = Math.min(1, (ev.n ?? 0) / Math.max(1, g.player.maxHp / 2));
+        this.flare(x, y, 40 + big * 40, '255,40,60', 0.45);
+        ring(14 + big * 14, '#ff3b4a', 0.35);
+        ring(8 + big * 8, '#ffd0d5', 0.25, 0.04);
+        this.shake = Math.max(this.shake, 3 + big * 3);
+        this.hitStop = Math.max(this.hitStop, 0.06);
+        if (!busy) this.punchAt(x, y, 0.04 + big * 0.04);
+        const ang = Math.atan2(y - g.player.y, x - g.player.x);
+        if (this.motion()) for (let i = 0; i < 14; i++) {
+          const a = ang + (Math.random() - 0.5) * 1.2;
+          const v = 60 + Math.random() * 80;
+          this.particles.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: i % 3 ? '#d23a46' : '#2a0610', t: 0, life: 0.45, size: 2, grav: 0.5 });
+        }
+        break;
+      }
+      case 'rose':
+        if ((ev.n ?? 0) > 0) {
+          // Crimson Rose: spilled-over healing gathers as petals and thickens the shield
+          if (this.motion()) for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2;
+            this.particles.push({ x: cx + Math.cos(a) * 16, y: cy + Math.sin(a) * 16, vx: -Math.cos(a) * 34 - Math.sin(a) * 20, vy: -Math.sin(a) * 34 + Math.cos(a) * 20, color: i % 2 ? '#ff6b7d' : '#b3242f', t: -i * 0.02, life: 0.45, size: 2, grav: 0 });
+          }
+          this.flare(x, y, 24, '230,60,80', 0.4);
+        } else {
+          // the shield takes the blow: red shards break off it
+          spray(12, ['#ff6b7d', '#ffd0d5', '#b3242f'], 90, { grav: 0.6 });
+          ring(12, '#ff6b7d', 0.3);
+          this.flare(x, y, 30, '255,70,90', 0.3);
+        }
+        break;
+      case 'sigil':
+        // Barrow Sigil: a rune burns on the floor and the dead are made to rise
+        this.marks.push({ kind: 'rune', x, y, t: 0, life: 1.2 });
+        this.flare(x, y, 36, '130,230,140', 0.6);
+        break;
+      case 'hex':
+        // Hex Doll: the curse goes on: pins drive in from four sides
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          this.particles.push({ x: cx + Math.cos(a) * 12, y: cy + Math.sin(a) * 12, vx: -Math.cos(a) * 60, vy: -Math.sin(a) * 60, color: '#e0c4ff', t: 0, life: 0.18, size: 1, grav: 0 });
+        }
+        ring(9, '#c38cff', 0.3, 0.12);
+        if (!busy) this.flare(x, y, 20, '190,120,255', 0.35);
+        break;
+    }
+  }
+
+  /** Marks that glow on the floor for a moment: burning footprints, the Barrow Sigil's rune. */
+  private drawMarks(dt: number) {
+    if (!this.marks.length) return;
+    const ctx = this.ctx;
+    this.marks = this.marks.filter((m) => (m.t += dt) < m.life);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of this.marks) {
+      const p = m.t / m.life;
+      const cx = m.x * TILE + TILE / 2;
+      const cy = m.y * TILE + TILE / 2;
+      if (m.kind === 'ember') {
+        // two small burning prints
+        const a = (1 - p) * (0.75 + (this.motion() ? 0.25 * Math.sin(this.time * 20 + m.x) : 0));
+        for (const [ox, oy] of [[-3, -1], [2, 3]]) {
+          ctx.fillStyle = `rgba(255,120,40,${a * 0.5})`;
+          ctx.fillRect(cx + ox - 1, cy + oy - 1, 4, 5);
+          ctx.fillStyle = `rgba(255,220,130,${a})`;
+          ctx.fillRect(cx + ox, cy + oy, 2, 3);
+        }
+        if (this.motion() && Math.random() < 0.15) this.particles.push({ x: cx - 3 + Math.random() * 6, y: cy + 2, vx: 0, vy: -16, color: '#ff8a2a', t: 0, life: 0.4, size: 1, grav: -0.2 });
+      } else {
+        // a green ring with four marks, turning slowly as it fades
+        const a = p < 0.15 ? p / 0.15 : 1 - (p - 0.15) / 0.85;
+        const spin = this.motion() ? m.t * 1.5 : 0;
+        ctx.strokeStyle = `rgba(126,224,129,${a * 0.9})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 3, 9, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(200,255,200,${a})`;
+        for (let i = 0; i < 4; i++) {
+          const ang = spin + (i / 4) * Math.PI * 2;
+          ctx.fillRect(Math.round(cx + Math.cos(ang) * 9) - 1, Math.round(cy + 3 + Math.sin(ang) * 5) - 1, 2, 2);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   /** The gold column of light over the stairs as they open. */
   private drawBeams(dt: number) {
     if (!this.beams.length) return;
@@ -1440,6 +1663,7 @@ export class Renderer {
     this.drawFog();
     this.drawLighting(g);
     // Blows, bolts and sparks give off their own light, so they're drawn over the dark, not under it.
+    this.drawMarks(dt);
     this.drawBeams(dt);
     this.drawLines(dt);
     this.drawBolts(dt);
@@ -2437,6 +2661,19 @@ export class Renderer {
         ctx.fillStyle = '#9fe8ff';
         ctx.fillRect(x - 2, y - 2, 3, 3);
       }
+    }
+    // Legion Banner: each thrall carries a little red pennant on a pole.
+    if (e.ally && g.r('banner')) {
+      const wave = this.motion() ? Math.round(Math.sin(this.time * 6 + e.id)) : 0;
+      const px = Math.round(x + SPRITE_SIZE - 2);
+      const py = Math.round(y - 4);
+      ctx.fillStyle = '#5a4a3a';
+      ctx.fillRect(px, py, 1, 7);
+      ctx.fillStyle = '#b3242f';
+      ctx.fillRect(px + 1, py, 3, 2);
+      ctx.fillRect(px + 1, py + 2, 2 + (wave > 0 ? 1 : 0), 1);
+      ctx.fillStyle = '#f2c14e';
+      ctx.fillRect(px, py - 1, 1, 1);
     }
     if (e.ally && Math.random() < 0.08) {
       this.particles.push({ x: x + 4 + Math.random() * 4, y: y + 3, vx: 0, vy: -10, color: '#7ee081', t: 0, life: 0.4, size: 1 });

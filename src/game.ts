@@ -158,6 +158,8 @@ export type GameEvent =
   /** A relic melted down at the Soul Forge. */
   | { t: 'melt'; id: RelicId }
   | { t: 'relic'; id: RelicId }
+  /** A path relic went off here (for its look only: it changes nothing, and replays ignore it). */
+  | { t: 'pathfx'; id: RelicId; x: number; y: number; from?: Pos; n?: number }
   /** A bone pile smashed, or a cracked wall struck (`open` once it gives way). */
   | { t: 'crumble'; x: number; y: number; what: 'bones' | 'crack'; open?: boolean }
   /** The hidden vault behind a cracked wall, emptied. */
@@ -733,6 +735,14 @@ export class Game {
   schools: School[] = [];
   /** Phoenix Feather: spent until the next boss floor. */
   private phoenixUsed = false;
+  /** The Phoenix Feather is held and hasn't burned yet this stretch (for its look). */
+  get phoenixReady(): boolean {
+    return this.r('phoenix') > 0 && !this.phoenixUsed;
+  }
+  /** The next blow brings the Thunder Maul down (for its look). */
+  get maulReady(): boolean {
+    return this.r('maul') > 0 && (this.attacks + 1) % MAUL_EVERY === 0;
+  }
   /** Crimson Rose: HP of blood shield that soaks hits before your HP. */
   bloodShield = 0;
   /** Spite: damage your next attack adds. */
@@ -1524,6 +1534,7 @@ export class Game {
           const foe = this.enemyAt(this.player.x + d.x, this.player.y + d.y);
           if (foe) this.frostbite(foe, still + 1);
         }
+        this.events.push({ t: 'pathfx', id: 'still', x: this.player.x, y: this.player.y });
       }
       this.castMissile();
       if (this.isOver()) return true;
@@ -1562,6 +1573,7 @@ export class Game {
 
     // Ember Trail: the foes you step away from catch fire.
     const near = this.r('trail') ? this.alive.filter((f) => this.adjacentToPlayer(f)) : [];
+    const left = { x: this.player.x, y: this.player.y };
     // Step past a thrall by swapping places with it.
     const thrall = this.unitAt(tx, ty);
     if (thrall?.ally) {
@@ -1574,6 +1586,7 @@ export class Game {
       if (f.dead || this.adjacentToPlayer(f)) continue;
       f.burn = 3;
       f.burnDmg = Math.max(f.burnDmg, 2 * this.r('trail'));
+      this.events.push({ t: 'pathfx', id: 'trail', x: f.x, y: f.y, from: left });
     }
     this.playerEnters(tx, ty);
     if (this.isOver()) return true;
@@ -1767,7 +1780,10 @@ export class Game {
       this.events.push({ t: 'shatter', x: e.x, y: e.y });
     }
     if (this.r('headsman') && e.hp * 2 <= e.maxHp) dmg += 2 * this.r('headsman');
-    if (this.r('kindling') && e.burn > 0) dmg += 2 * this.r('kindling');
+    if (this.r('kindling') && e.burn > 0) {
+      dmg += 2 * this.r('kindling');
+      this.events.push({ t: 'pathfx', id: 'kindling', x: e.x, y: e.y });
+    }
     if (this.r('pact') && this.pactAwake()) dmg *= this.r('pact') + 1;
     let crit = false;
     if (this.r('dice') && this.combat() < 0.15 * this.r('dice')) {
@@ -1778,6 +1794,7 @@ export class Game {
     // Spite: what was done to you comes back on this blow.
     if (this.spiteCharge > 0) {
       dmg += this.spiteCharge;
+      this.events.push({ t: 'pathfx', id: 'spite', x: e.x, y: e.y, n: this.spiteCharge });
       this.spiteCharge = 0;
     }
     this.stats.maxHit = Math.max(this.stats.maxHit, dmg);
@@ -1795,7 +1812,10 @@ export class Game {
         e.burnDmg = Math.max(e.burnDmg, this.r('ember'));
       }
       if (this.r('frost')) this.frostbite(e, this.r('frost'));
-      if (this.r('hex') && !e.hex) e.hex = this.r('hex') + 1;
+      if (this.r('hex') && !e.hex) {
+        e.hex = this.r('hex') + 1;
+        this.events.push({ t: 'pathfx', id: 'hex', x: e.x, y: e.y });
+      }
     }
     for (let k = 1; k <= this.r('pike'); k++) {
       const behind = this.enemyAt(e.x + dir.x * k, e.y + dir.y * k);
@@ -1812,6 +1832,7 @@ export class Game {
     this.miasma(e, dmg);
     // Thunder Maul: every few attacks, thunder falls on the target and everything around it.
     if (this.r('maul') && this.attacks % MAUL_EVERY === 0) {
+      this.events.push({ t: 'pathfx', id: 'maul', x: e.x, y: e.y });
       const near = this.alive.filter((f) => Math.max(Math.abs(f.x - e.x), Math.abs(f.y - e.y)) <= 2);
       for (const f of near) {
         if (f.dead) continue;
@@ -1819,7 +1840,10 @@ export class Game {
         this.damageEnemy(f, this.atk + this.r('coil'), 'bolt');
       }
     }
-    if (this.r('thirst') && this.player.hp * 2 <= this.player.maxHp) this.heal(this.r('thirst'));
+    if (this.r('thirst') && this.player.hp * 2 <= this.player.maxHp) {
+      this.events.push({ t: 'pathfx', id: 'thirst', x: e.x, y: e.y });
+      this.heal(this.r('thirst'));
+    }
     // The Sanguine Blade drinks from you: 2 HP an attack, never below 1.
     const blood = this.r('sanguine') ? Math.min(2, this.player.hp - 1) : 0;
     if (blood > 0) {
@@ -2248,7 +2272,11 @@ export class Game {
     const healed = this.player.hp - before;
     if (healed > 0) this.events.push({ t: 'heal', amount: healed });
     // Crimson Rose: what spills over the top thickens into a blood shield.
-    if (this.r('rose') && amount > healed) this.bloodShield = Math.min(this.bloodShieldCap(), this.bloodShield + amount - healed);
+    if (this.r('rose') && amount > healed) {
+      const was = this.bloodShield;
+      this.bloodShield = Math.min(this.bloodShieldCap(), this.bloodShield + amount - healed);
+      if (this.bloodShield > was) this.events.push({ t: 'pathfx', id: 'rose', x: this.player.x, y: this.player.y, n: this.bloodShield - was });
+    }
   }
 
   // ---------- damage ----------
@@ -2332,6 +2360,7 @@ export class Game {
     // Barrow Sigil: every few kills rise for sure (and roll no dice, so nothing else shifts).
     const sure = this.r('sigil') > 0 && this.kills % sigilEvery(this.r('sigil')) === 0;
     if (!isBoss(e) && this.allies.length < this.thrallCap() && (sure || (raiseChance && this.combat() < raiseChance))) {
+      if (sure) this.events.push({ t: 'pathfx', id: 'sigil', x: e.x, y: e.y });
       this.raiseThrall(e.x, e.y);
     }
 
@@ -2369,6 +2398,7 @@ export class Game {
     }
     // Winter's Breath: the cold of a death settles on whatever stood around it.
     if (this.r('nova')) {
+      this.events.push({ t: 'pathfx', id: 'nova', x: e.x, y: e.y });
       for (const d of DIRS8) {
         const n = this.enemyAt(e.x + d.x, e.y + d.y);
         if (n) this.frostbite(n, this.r('nova'));
@@ -2377,6 +2407,7 @@ export class Game {
     // Heart of Winter: a frozen foe shatters, and the shards cut and freeze what's near.
     if (this.r('winter') && e.frozen > 0) {
       this.events.push({ t: 'shatter', x: e.x, y: e.y });
+      this.events.push({ t: 'pathfx', id: 'winter', x: e.x, y: e.y });
       const shard = Math.max(1, Math.ceil(e.maxHp / 3));
       for (const f of this.alive.filter((o) => Math.max(Math.abs(o.x - e.x), Math.abs(o.y - e.y)) <= 2)) {
         if (f.dead) continue;
@@ -2435,6 +2466,7 @@ export class Game {
       const soak = Math.min(this.bloodShield, amount);
       this.bloodShield -= soak;
       amount -= soak;
+      this.events.push({ t: 'pathfx', id: 'rose', x: this.player.x, y: this.player.y, n: -soak });
       if (amount <= 0) {
         this.events.push({ t: 'block', src: from });
         return;
@@ -2452,7 +2484,10 @@ export class Game {
     if (src && this.r('thorns')) this.damageEnemy(src, this.r('thorns'), 'thorns');
     if (this.r('spite')) this.spiteCharge = Math.min(this.player.maxHp, this.spiteCharge + amount * this.r('spite'));
     // Lightning Rod: the blow draws the storm down on whoever struck it.
-    if (src && !src.dead && !src.ally && this.r('rod')) this.chainLightning(src, 3 * this.r('rod'));
+    if (src && !src.dead && !src.ally && this.r('rod')) {
+      this.events.push({ t: 'pathfx', id: 'rod', x: this.player.x, y: this.player.y });
+      this.chainLightning(src, 3 * this.r('rod'));
+    }
     if (this.player.hp <= 0) {
       if (this.r('phylactery') && !this.phylacteryUsed) {
         this.phylacteryUsed = true;
@@ -2469,6 +2504,7 @@ export class Game {
         this.revivedOn = this.floor;
         this.player.hp = Math.max(1, Math.ceil(this.player.maxHp / 2));
         this.events.push({ t: 'revive' });
+        this.events.push({ t: 'pathfx', id: 'phoenix', x: this.player.x, y: this.player.y });
         const fire = Math.max(5, Math.ceil(this.player.maxHp / 10));
         for (const f of this.alive) {
           f.burn = 3;
