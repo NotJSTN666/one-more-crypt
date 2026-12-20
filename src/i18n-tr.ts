@@ -785,6 +785,8 @@ const T: Record<string, string> = {
   "Bump one twice to find a secret vault: a rare relic and a heal.": "Gizli bir oda bulmak için birine iki kez çarp: nadir bir kalıntı ve iyileşme.",
   "Hurt anything that steps on them, foes included.": "Üstüne basan herkese zarar verir, düşmanlar dahil.",
   "Abyss boons": "Uçurum lütufları",
+  "Ascended relics": "Yükselmiş kalıntılar",
+  "Fused relics": "Kaynaşmış kalıntılar",
   "Once every relic is yours, offers hold boons instead: attack, shields, lives and more.": "Tüm kalıntılar senin olunca teklifler lütuf sunar: saldırı, kalkan, can ve daha fazlası.",
   "Every {0} floors the crypt becomes somewhere new:": "Her {0} katta mahzen yeni bir yere dönüşür:",
   "Foes wading through water lose every other turn. The Drowned heal in it.": "Suda yürüyen düşmanlar her iki turdan birini kaybeder. Boğulmuşlar suda iyileşir.",

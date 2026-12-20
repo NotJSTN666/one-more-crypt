@@ -300,6 +300,8 @@ export interface RunConfig {
   shroud?: boolean;
   /** Relic paths, and the path relics (log version 30 and later; Daily and Endless): see PATHS_LOG_VERSION. */
   paths?: boolean;
+  /** Bone Dice stops turning up once hits are sure to triple (log version 31 and later; Daily and Endless): see DICECAP_LOG_VERSION. */
+  dicecap?: boolean;
 }
 
 // ---------- Heat ----------
@@ -582,6 +584,14 @@ const SHROUD_LOG_VERSION = 29;
  * a path, the last one deep and only for its own path). Always comes with version 29.
  */
 export const PATHS_LOG_VERSION = 30;
+/**
+ * Bone Dice (15% a copy, fused relics' copies included) stops turning up in offers, chests, gifts
+ * and the Black Tome once hits are sure to deal triple damage, since another copy would add
+ * nothing (BoneCrow420's idea, Dec 20 2026). Daily and Endless; always comes with version 30.
+ */
+export const DICECAP_LOG_VERSION = 31;
+/** Each Bone Dice adds this much to the chance of a triple hit. */
+export const DICE_CHANCE = 0.15;
 export const LATE_FROM = 60;
 export const LATE_HUNT_DMG = 4;
 /** Late rules: past LATE_FROM foe health compounds, in thousandths a floor (Endless; the Daily's Hunt). */
@@ -827,6 +837,11 @@ export class Game {
     return (this.relics[id] ?? 0) + (this.boost[id] ?? 0);
   }
 
+  /** Whether Bone Dice (its copies, and fused relics') already make every hit triple. */
+  diceSure(): boolean {
+    return DICE_CHANCE * this.r('dice') >= 1 - 1e-9;
+  }
+
   /** How many copies of a relic the player actually holds. */
   own(id: RelicId): number {
     return this.relics[id] ?? 0;
@@ -941,6 +956,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.dicecap) return `#${DICECAP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.paths) return `#${PATHS_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.shroud) return `#${SHROUD_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.grant) return `#${GRANT_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1790,7 +1806,7 @@ export class Game {
     }
     if (this.r('pact') && this.pactAwake()) dmg *= this.r('pact') + 1;
     let crit = false;
-    if (this.r('dice') && this.combat() < 0.15 * this.r('dice')) {
+    if (this.r('dice') && this.combat() < DICE_CHANCE * this.r('dice')) {
       dmg *= 3;
       crit = true;
       this.events.push({ t: 'dice', x: e.x, y: e.y });
@@ -1871,7 +1887,7 @@ export class Game {
   private inPool(r: RelicDef): boolean {
     const hordeLevel = this.config.arsenal ? 16 : this.config.armory ? 15 : this.config.magnet ? 14 : 0;
     const offered = r.horde ? hordeLevel >= r.horde : this.config.pool.includes(r.id);
-    return offered && this.own(r.id) < this.relicCap(r) && !(this.config.waves && r.id === 'key') && this.floor >= (r.from ?? 0) && !(r.shroud && this.mode === 'horde') && this.pathOpen(r);
+    return offered && this.own(r.id) < this.relicCap(r) && !(this.config.dicecap && r.id === 'dice' && this.diceSure()) && !(this.config.waves && r.id === 'key') && this.floor >= (r.from ?? 0) && !(r.shroud && this.mode === 'horde') && this.pathOpen(r);
   }
 
   /**
@@ -3653,9 +3669,10 @@ export class Game {
     const grant = Number(m[1]) >= GRANT_LOG_VERSION;
     const shroud = Number(m[1]) >= SHROUD_LOG_VERSION;
     const paths = Number(m[1]) >= PATHS_LOG_VERSION && mode !== 'horde';
+    const dicecap = Number(m[1]) >= DICECAP_LOG_VERSION && mode !== 'horde';
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}), ...(dicecap ? { dicecap } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

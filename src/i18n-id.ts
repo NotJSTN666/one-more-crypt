@@ -785,6 +785,8 @@ const T: Record<string, string> = {
   "Bump one twice to find a secret vault: a rare relic and a heal.": "Tabrak dua kali untuk menemukan ruang rahasia: relik langka dan pemulihan.",
   "Hurt anything that steps on them, foes included.": "Melukai apa pun yang menginjaknya, termasuk musuh.",
   "Abyss boons": "Anugerah jurang",
+  "Ascended relics": "Relik naik tingkat",
+  "Fused relics": "Relik leburan",
   "Once every relic is yours, offers hold boons instead: attack, shields, lives and more.": "Setelah semua relik jadi milikmu, tawaran berisi anugerah: serangan, perisai, nyawa, dan lainnya.",
   "Every {0} floors the crypt becomes somewhere new:": "Setiap {0} lantai kripta berubah jadi tempat baru:",
   "Foes wading through water lose every other turn. The Drowned heal in it.": "Musuh yang mengarungi air kehilangan setiap giliran kedua. Mayat Tenggelam pulih di dalamnya.",

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Game, fullPool, PATHS_LOG_VERSION, type RunConfig } from './game';
-import { PATHS_DAILY, pathsLive, runConfig } from './meta';
+import { DICECAP_LOG_VERSION, Game, fullPool, PATHS_LOG_VERSION, type RunConfig } from './game';
+import { DICECAP_DAILY, PATHS_DAILY, pathsLive, runConfig } from './meta';
 import { CAPSTONE_FLOOR, RELICS, RELIC_BY_ID, SCHOOL_OF, sigilEvery, type RelicDef, type RelicId } from './relics';
 
 // Relic paths open with Daily #68's midnight (Dec 20 2026, Central): these runs are played after it.
@@ -74,9 +74,11 @@ describe('relic paths (log version 30)', () => {
   });
 
   it('log as version 30 in Endless and the Daily from its number, never the Horde', () => {
-    const g = new Game('endless', 7, 0, runConfig('endless', 0));
+    const g = new Game('endless', 7, 0, { ...runConfig('endless', 0), dicecap: undefined });
     expect(g.header().startsWith(`#${PATHS_LOG_VERSION}|`)).toBe(true);
     expect(Game.parseLog(g.header() + 'W', 'endless').config.paths).toBe(true);
+    expect(Game.parseLog(g.header() + 'W', 'endless').config.dicecap).toBeUndefined();
+    expect(new Game('daily', 7, PATHS_DAILY, runConfig('daily', PATHS_DAILY)).header().startsWith(`#${PATHS_LOG_VERSION}|`)).toBe(true);
     expect(runConfig('daily', PATHS_DAILY - 1).paths).toBeUndefined();
     expect(runConfig('daily', PATHS_DAILY).paths).toBe(true);
     expect(runConfig('horde', 0).paths).toBeUndefined();
@@ -302,5 +304,55 @@ describe('older runs', () => {
     const again = Game.replay('endless', 9, 0, old.header() + old.log);
     expect(again.schools).toEqual([]);
     expect(again.player.hp).toBe(old.player.hp);
+  });
+});
+
+describe('Bone Dice once hits are sure to triple (log version 31)', () => {
+  /** A run holding `own` copies of Bone Dice and `granted` more from fused relics. */
+  function dice(own: number, granted: number, config: RunConfig): Game {
+    const g = new Game('endless', 11, 0, config);
+    const raw = g as unknown as { relics: Record<string, number>; boost: Record<string, number> };
+    raw.relics.dice = own;
+    raw.boost.dice = granted;
+    return g;
+  }
+  const capped: RunConfig = { ...pathed, dicecap: true };
+
+  it('stops turning up at 100% (offers, chests and gifts), and not before', () => {
+    expect(inner(dice(3, 3, capped)).inPool(RELIC_BY_ID.dice)).toBe(true); // 90%
+    const sure = dice(3, 4, capped); // 105%
+    expect(sure.diceSure()).toBe(true);
+    expect(inner(sure).inPool(RELIC_BY_ID.dice)).toBe(false);
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 300; k++) expect(inner(sure).randomRelic(rng, () => true)?.id).not.toBe('dice');
+    for (let f = 2; f <= 60; f++) {
+      inner(sure).enterFloor(f);
+      expect(inner(sure).makeOffer().relics.some((r) => r.id === 'dice')).toBe(false);
+    }
+  });
+
+  it('leaves older runs as they were', () => {
+    expect(inner(dice(3, 4, pathed)).inPool(RELIC_BY_ID.dice)).toBe(true);
+  });
+
+  it('logs as version 31 in Endless now and the Daily from its number, never the Horde', () => {
+    const g = new Game('endless', 7, 0, runConfig('endless', 0));
+    expect(g.config.dicecap).toBe(true);
+    expect(g.header().startsWith(`#${DICECAP_LOG_VERSION}|`)).toBe(true);
+    expect(Game.parseLog(g.header() + 'W', 'endless').config.dicecap).toBe(true);
+    expect(Game.parseLog(g.header() + 'W', 'endless').config.paths).toBe(true);
+    expect(runConfig('daily', DICECAP_DAILY - 1).dicecap).toBeUndefined();
+    expect(runConfig('daily', DICECAP_DAILY).dicecap).toBe(true);
+    expect(runConfig('horde', 0).dicecap).toBeUndefined();
+  });
+
+  it('a run with it replays the same', () => {
+    const real = new Game('endless', 5, 0, runConfig('endless', 0));
+    for (const ch of 'UUUUUUUULLUURRDDW') real.applyInput(ch);
+    const again = Game.replay('endless', 5, 0, real.header() + real.log);
+    expect(again.config.dicecap).toBe(true);
+    expect(again.player.hp).toBe(real.player.hp);
+    expect([again.player.x, again.player.y]).toEqual([real.player.x, real.player.y]);
   });
 });

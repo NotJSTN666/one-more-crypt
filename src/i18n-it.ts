@@ -785,6 +785,8 @@ const T: Record<string, string> = {
   "Bump one twice to find a secret vault: a rare relic and a heal.": "Urtane uno due volte per trovare una camera segreta: una reliquia rara e una cura.",
   "Hurt anything that steps on them, foes included.": "Feriscono chiunque ci passi sopra, nemici compresi.",
   "Abyss boons": "Doni dell'abisso",
+  "Ascended relics": "Reliquie ascese",
+  "Fused relics": "Reliquie fuse",
   "Once every relic is yours, offers hold boons instead: attack, shields, lives and more.": "Quando hai tutte le reliquie, le offerte propongono doni: attacco, scudi, vite e altro.",
   "Every {0} floors the crypt becomes somewhere new:": "Ogni {0} piani la cripta diventa un altro luogo:",
   "Foes wading through water lose every other turn. The Drowned heal in it.": "I nemici che guadano l'acqua perdono un turno su due. Gli Annegati ci si curano.",

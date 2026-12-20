@@ -5344,11 +5344,18 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
     stat('Heal per kill', healKill ? `+${healKill}` : '–'),
   ].join('');
   const hero = HERO_BY_ID[g.hero];
-  const owned = [...new Set(g.relicLog)].map((id) => {
-    const def = RELIC_BY_ID[id];
-    const n = g.r(id);
-    return `<li><span class="build-emoji">${relicIcon(id, def.emoji)}</span><span><b>${esc(def.name)}${n > 1 ? ` ×${n}` : ''}</b><small>${esc(relicText(def.desc(n)))}</small></span></li>`;
+  // Your relics, ascended first, then fused, then the rest, each A to Z, so one is easy to find.
+  const held = [...new Set(g.relicLog)].map((id) => RELIC_BY_ID[id]).sort((a, b) => a.name.localeCompare(b.name));
+  const relicList = (defs: RelicDef[]) => defs.map((def) => {
+    const n = g.r(def.id);
+    return `<li><span class="build-emoji">${relicIcon(def.id, def.emoji)}</span><span><b>${esc(def.name)}${n > 1 ? ` ×${n}` : ''}</b><small>${esc(relicText(def.desc(n)))}</small></span></li>`;
   }).join('');
+  const groups: [string, RelicDef[]][] = [
+    ['Ascended relics', held.filter((d) => d.rarity === 'ascended')],
+    ['Fused relics', held.filter((d) => d.rarity === 'fused')],
+    ['Relics', held.filter((d) => d.rarity !== 'ascended' && d.rarity !== 'fused')],
+  ];
+  const owned = groups.filter(([, defs]) => defs.length).map(([title, defs]) => `<h3 class="shop-head">${title}</h3><ul class="build-list">${relicList(defs)}</ul>`).join('');
   const boons = (Object.keys(g.boons) as (keyof typeof g.boons)[]).filter((id) => g.boons[id] > 0).map((id) => {
     const b = BOON_BY_ID[id];
     return `<li><span class="build-emoji">${boonIcon(id, b.emoji)}</span><span><b>${esc(b.name)}${g.boons[id] > 1 ? ` ×${g.boons[id]}` : ''}</b><small>${esc(b.desc)}</small></span></li>`;
@@ -5367,7 +5374,7 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
       ? `<div class="build-stats">${stats}</div>
     <p class="fine build-perk"><b>${esc(hero.name)}</b>: ${esc(hero.perkDesc)}</p>
     ${pathsLine()}
-    ${owned ? `<h3 class="shop-head">Relics</h3><ul class="build-list">${owned}</ul>` : '<p class="fine">No relics yet.</p>'}
+    ${owned || '<p class="fine">No relics yet.</p>'}
     ${boons ? `<h3 class="shop-head">Abyss boons</h3><ul class="build-list">${boons}</ul>` : ''}`
       : `<div class="build-log">${log}</div>`}
     <button class="btn primary" id="back">${back ? 'Back to the choice' : 'Back to the crypt'}</button>`);
