@@ -32,7 +32,7 @@ import { hashSeed } from './rng';
 import { knownDailySeed } from './daily-seed';
 import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
-  ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, npcMarker, npcPresent, petName, questStatus,
+  ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, storyLevel, storyLevelLive, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
 } from './story';
 import { worldMapHtml, EPITAPHS, hollowKey, setHollowSpot, showHollow, showIsleVisit, type HollowHooks, type HollowPlace } from './hollow';
@@ -3381,7 +3381,7 @@ function showChoice() {
       return { name: r.name, html: `<button class="${r.rarity}" data-i="${i}">
         <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
         <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${pathTag(r)}${have ? ` · OWNED ×${have}` : ''}</span>
-        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span>${pathNote(r)}</span>
+        <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span>${pathNote(r)}${offer.doubles?.[i] ? '<span class="pair-note">✨ This one comes as two: you get both.</span>' : ''}</span>
       </button>` };
     }),
     ...offer.boons.map((id, k) => {
@@ -6333,6 +6333,19 @@ function actCount(name: string, quests: Quest[]): string {
   return `${name}: main ${main.filter(has).length}/${main.length} · side ${side.filter(has).length}/${side.length}`;
 }
 
+/** What the story has made you so far (BoneCrow420's idea): shown in the quest log. */
+function strengthLine(): string {
+  if (!storyLevelLive()) return '';
+  const act = meta.story.done.includes(25) && act3Open() ? 3 : meta.story.done.includes(4) && act2Open() ? 2 : 1;
+  const lv = storyLevel(meta.story.done, act);
+  const parts = [
+    lv.atk ? `+${lv.atk} attack` : '',
+    lv.hp ? `+${lv.hp} max HP` : '',
+    lv.double ? 'Some relics come as two' : '',
+  ].filter(Boolean);
+  return parts.length ? `<p class="fine">💪 <b>Story strength:</b> ${parts.join(' · ')}</p>` : '';
+}
+
 /** The quest log: what you're on, where to go, and the journal of things you've found. */
 function showQuests(back: () => void = enterHollow) {
   const s = storyState();
@@ -6348,6 +6361,7 @@ function showQuests(back: () => void = enterHollow) {
   showOverlay('quests', `
     <h2>${esc(s.done.includes(25) && act3Open() ? ACT3_TITLE : s.done.includes(4) && act2Open() ? ACT2_TITLE : ACT_TITLE)}</h2>
     <p class="sub">${actCount('Act I', ACT1_QUESTS)}${s.done.includes(4) ? (act2Open() ? `<br>${actCount('Act II', ACT2_QUESTS)}` : '<br>Act II opens this Friday.') : ''}${s.done.includes(25) && act3Open() ? `<br>${actCount('Act III', ACT3_QUESTS)}` : ''}</p>
+    ${strengthLine()}
     ${houndJoined() ? `<p class="fine">🐕 ${esc(petName(meta.story.choices.hound))} fights beside you in the story · bond ${meta.story.bond}</p>` : ''}
     ${worldMapHtml(
       current.filter((q) => questStatus(q, s) === 'active').map((q) => doorOf(q.n)),
@@ -6574,6 +6588,7 @@ function startStory(q: Quest, ghost: GhostInfo | null) {
       monks: d.monks,
       holdout: d.holdout,
       sleepers: d.sleepers,
+      level: storyLevelLive() ? storyLevel(meta.story.done, q.act ?? 1) : undefined,
     },
     // The isle's buildings help in the story too.
     ...(islePerks(meta.isle).vigor ? { vigor: islePerks(meta.isle).vigor } : {}),

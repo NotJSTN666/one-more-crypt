@@ -2,9 +2,10 @@
 // Gravesend, meet the people who live there in their own homes, and take on quests that
 // send you down into dungeons. Story runs never touch the daily or the leaderboards.
 
-import type { EnemyKind } from './game';
+import type { EnemyKind, StoryLevel } from './game';
 import type { ZoneId } from './zones';
 import { onCanvasReset } from './sprites';
+import { dailyNumber } from './daily';
 
 export type Speaker = 'gravedigger' | 'aldric' | 'warden' | 'hound' | 'bess' | 'agnes' | 'pip' | 'ambrose' | 'abbot' | 'guest' | 'hero' | 'narrator';
 /** People you can talk to in the world. */
@@ -109,6 +110,35 @@ export function petName(choice: string | undefined): string {
 /** The hound grows with every story floor you clear together. */
 export function houndStats(bond: number): { hp: number; dmg: number } {
   return { hp: 4 + Math.min(6, Math.floor(bond / 5)), dmg: 1 + Math.min(2, Math.floor(bond / 12)) };
+}
+
+/** Story levelling (BoneCrow420's idea, Dec 20 2026): the hero grows with the main quests done.
+ *  The deeper acts' floors are much harder than Act I's, and nothing else of the hero's grew. */
+/** Story strength switches on with this Daily's midnight (#69, December 21 2026), without a new deploy. */
+export const STORY_LEVEL_DAILY = 69;
+export function storyLevelLive(now = Date.now()): boolean {
+  return dailyNumber(now) >= STORY_LEVEL_DAILY;
+}
+
+export const STORY_LEVEL = {
+  /** +1 attack for each act whose main quests are all done. */
+  atkPerAct: 1,
+  /** +1 max HP for every this many main quests done. */
+  questsPerHp: 2,
+  /** The chance a relic on offer comes as two copies, by the act of the quest being played. */
+  double: [0, 0, 0.2, 0.3] as const, // chance a common or rare relic on offer comes as two, by the act of the quest being played
+};
+
+/** What a hero who has done these quests brings into a chapter of this act. */
+export function storyLevel(done: readonly number[], act: number): StoryLevel {
+  const main = QUESTS.filter((q) => !q.side);
+  const acts = [1, 2, 3].filter((a) => main.filter((q) => (q.act ?? 1) === a).every((q) => done.includes(q.n))).length;
+  const mainDone = main.filter((q) => done.includes(q.n)).length;
+  return {
+    atk: acts * STORY_LEVEL.atkPerAct,
+    hp: Math.floor(mainDone / STORY_LEVEL.questsPerHp),
+    double: STORY_LEVEL.double[Math.min(act, 3)] ?? 0,
+  };
 }
 
 export const QUESTS: Quest[] = [

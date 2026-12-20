@@ -23,6 +23,17 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-21',
+    title: 'The story makes you stronger',
+    notes: [
+      "💪 Your story quests now carry over. Finish all of an act's main quests and you get +1 attack in every quest after it. Every 2 main quests you finish add 1 max HP, up to +6. Side quests don't count toward it. Thanks to BoneCrow420 for the idea.",
+      "✨ In Act II and Act III, a common or rare relic on offer sometimes comes as two. The card says so, and taking it gives you both.",
+      "📜 The quest log shows your story strength under the act counts.",
+      "📅 The Daily, Endless and the Horde play as before.",
+    ],
+    go: ['story'],
+  },
+  {
     date: '2026-12-20',
     title: 'Relic paths',
     notes: [

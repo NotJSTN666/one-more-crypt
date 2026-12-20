@@ -2900,7 +2900,8 @@ html.calm .fused-reveal, html.calm .fused-reveal > *, html.calm .fused-emoji, ht
   color: var(--muted);
 }
 
-.offer .path-note {
+.offer .path-note,
+.offer .pair-note {
   display: block;
   margin-top: 4px;
   font-size: 11px;

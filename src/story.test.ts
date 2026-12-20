@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Game, fullPool } from './game';
-import { ACT2_OPENS, QUESTS, QUEST_BY_N, conversation, houndStats, npcMarker, npcPresent, questStatus, type StoryState } from './story';
+import { Game, fullPool, type StoryLevel } from './game';
+import { RELIC_BY_ID } from './relics';
+import { ACT2_OPENS, QUESTS, QUEST_BY_N, conversation, houndStats, npcMarker, storyLevel, storyLevelLive, npcPresent, questStatus, type StoryState } from './story';
 import { hashSeed } from './rng';
 
 const dungeon = (n: number, pet = false) => {
@@ -241,5 +242,69 @@ describe("the mentors' gifts", () => {
     expect(gifts(21)).toEqual(['whetstone', 'pike', 'phylactery']);
     expect(gifts(25)).toEqual(['mark', 'caltrops', 'frost', 'mask']);
     expect(gifts(44)).toEqual(['mask', 'flask', 'rosary', 'key']);
+  });
+});
+
+describe('story strength (BoneCrow420: the story should make you stronger as you go)', () => {
+  const mains = (act: number) => QUESTS.filter((q) => !q.side && (q.act ?? 1) === act).map((q) => q.n);
+  const all = [...mains(1), ...mains(2), ...mains(3)];
+
+  it('switches on at midnight Central as December 21 2026 starts (Daily #69)', () => {
+    expect(storyLevelLive(Date.parse('2026-12-21T05:59:00Z'))).toBe(false);
+    expect(storyLevelLive(Date.parse('2026-12-21T06:01:00Z'))).toBe(true);
+  });
+
+  it('starts at nothing, and grows with the main quests done', () => {
+    expect(storyLevel([], 1)).toEqual({ atk: 0, hp: 0, double: 0 });
+    // side quests don't count
+    expect(storyLevel(QUESTS.filter((q) => q.side).map((q) => q.n), 1)).toEqual({ atk: 0, hp: 0, double: 0 });
+    expect(storyLevel(mains(1), 2)).toEqual({ atk: 1, hp: 2, double: 0.2 });
+    expect(storyLevel([...mains(1), ...mains(2)], 3)).toEqual({ atk: 2, hp: 4, double: 0.3 });
+    expect(storyLevel(all, 3)).toEqual({ atk: 3, hp: 6, double: 0.3 });
+  });
+
+  const game = (level?: StoryLevel, n = 21, seed = hashSeed('story-act1', n)) => {
+    const d = QUEST_BY_N[n].dungeon;
+    return new Game('story', seed, 0, {
+      hero: 'knight', pool: fullPool(), forge: true, mercy: true,
+      story: { start: d.floors[0], end: d.floors[1], gifts: d.gifts, boss: d.boss, level },
+    });
+  };
+
+  it('adds to attack and max HP', () => {
+    const a = game(), b = game({ atk: 2, hp: 4, double: 0 });
+    expect(b.atk).toBe(a.atk + 2);
+    expect(b.player.maxHp).toBe(a.player.maxHp + 4);
+    expect(b.player.hp).toBe(a.player.hp + 4);
+  });
+
+  const offerAfterFloor = (g: Game) => {
+    clearFloor(g);
+    return g.phase === 'choose' ? g.offer : null;
+  };
+
+  it('can offer a relic as two, without changing which relics are offered', () => {
+    let pairs = 0;
+    for (let n = 0; n < 30; n++) {
+      const plain = game(undefined, 21, hashSeed('pairs', n)), paired = game({ atk: 0, hp: 0, double: 1 }, 21, hashSeed('pairs', n));
+      const a = offerAfterFloor(plain), b = offerAfterFloor(paired);
+      if (!a || !b) continue;
+      expect(b.relics.map((r) => r.id)).toEqual(a.relics.map((r) => r.id));
+      expect(a.doubles).toBeUndefined();
+      b.relics.forEach((r, i) => {
+        if (!b.doubles![i]) return;
+        pairs++;
+        expect(['common', 'rare']).toContain(r.rarity);
+        expect(r.id).not.toBe('sanguine');
+      });
+      const i = b.doubles!.findIndex(Boolean);
+      if (i >= 0) {
+        const id = b.relics[i].id, before = paired.own(id);
+        paired.choose(i);
+        expect(paired.own(id)).toBe(before + 2);
+        expect(paired.own(id)).toBeLessThanOrEqual(paired.relicCap(RELIC_BY_ID[id]));
+      }
+    }
+    expect(pairs).toBeGreaterThan(0);
   });
 });

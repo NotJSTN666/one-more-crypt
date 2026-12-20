@@ -172,6 +172,8 @@ export type Phase = 'play' | 'choose' | 'event' | 'dead' | 'won';
 
 export interface Offer {
   relics: RelicDef[];
+  /** Story levelling: which relics on offer come as two copies (by index; missing means none). */
+  doubles?: boolean[];
   /** Abyss boons, after the relics (their choice index follows on from the relics'). */
   boons: BoonId[];
   restHeal: number;
@@ -359,6 +361,18 @@ export interface StoryConfig {
   holdout?: number;
   /** Act II: the foes are asleep and the stairs open from the start. Sneak through, or wake them. */
   sleepers?: boolean;
+  /** Story levelling: what the hero has grown into over the main quests done (see storyLevel in
+   *  story.ts). Extra attack and max HP, and the chance each relic on offer comes as two copies.
+   *  BoneCrow420's idea, Dec 20 2026. Story runs aren't saved or replayed, so it needs no version. */
+  level?: StoryLevel;
+}
+
+/** See StoryConfig.level. */
+export interface StoryLevel {
+  atk: number;
+  hp: number;
+  /** 0 to 1: the chance each relic on offer is a double. */
+  double: number;
 }
 
 /** Daily runs use every relic; Endless only the unlocked ones. */
@@ -813,7 +827,7 @@ export class Game {
     const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late) && (!RELIC_BY_ID[id]?.shroud || config.shroud) && (!RELIC_BY_ID[id]?.paths || config.paths));
     this.config = pool.length === config.pool.length ? config : { ...config, pool };
     this.combat = mulberry32(hashSeed(seed, 'combat'));
-    const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0);
+    const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0) + (config.story?.level?.hp ?? 0);
     this.player.hp = this.player.maxHp = hp;
     const story = config.story;
     if (story) {
@@ -858,7 +872,7 @@ export class Game {
   }
 
   get atk(): number {
-    let atk = 1 + this.r('whetstone') + 2 * this.r('crown') + 4 * this.r('glass') + this.harvestBonus + this.boons.edge;
+    let atk = 1 + (this.config.story?.level?.atk ?? 0) + this.r('whetstone') + 2 * this.r('crown') + 4 * this.r('glass') + this.harvestBonus + this.boons.edge;
     const missing = this.player.maxHp - this.player.hp;
     if (this.hero === 'barbarian') atk += this.rage(atk, missing);
     if (this.hero === 'mage') atk += 2;
@@ -1964,7 +1978,20 @@ export class Game {
       const open = this.openBoons();
       while (picks.length + boons.length < places && open.length) boons.push(open.splice(Math.floor(rng() * open.length), 1)[0]);
     }
-    return { relics: picks, boons, restHeal: this.r('grail') ? this.player.maxHp : REST_HEAL + 2 * this.r('chalice') };
+    const offer: Offer = { relics: picks, boons, restHeal: this.r('grail') ? this.player.maxHp : REST_HEAL + 2 * this.r('chalice') };
+    const double = this.config.story?.level?.double ?? 0;
+    if (double > 0) {
+      // Its own roll, so the relics on offer are the same either way.
+      const roll = mulberry32(hashSeed(this.seed, 'double', this.floor, this.offerRolls));
+      offer.doubles = picks.map((r) => roll() < double && this.canDouble(r));
+    }
+    return offer;
+  }
+
+  /** Story levelling: a relic that can come as two copies. Only plain good ones (no cursed relic,
+   *  nor the Sanguine Blade, which bleeds you), and only with room for both under its limit. */
+  canDouble(r: RelicDef): boolean {
+    return (r.rarity === 'common' || r.rarity === 'rare') && r.id !== 'sanguine' && this.own(r.id) + 2 <= this.relicCap(r);
   }
 
   /** Endless only: whether the relics on offer can be swapped for a fresh set. */
@@ -2028,8 +2055,10 @@ export class Game {
     } else {
       const relic = this.offer.relics[index];
       const boon = this.offer.boons[index - this.offer.relics.length];
-      if (relic) this.addRelic(relic.id);
-      else if (boon) this.takeBoon(boon);
+      if (relic) {
+        this.addRelic(relic.id);
+        if (this.offer.doubles?.[index]) this.addRelic(relic.id);
+      } else if (boon) this.takeBoon(boon);
       else return;
       this.log += String(index);
     }
