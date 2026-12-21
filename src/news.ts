@@ -29,7 +29,8 @@ export const NEWS: NewsDay[] = [
       "💪 Your story quests now carry over. Finish all of an act's main quests and you get +1 attack in every quest after it. Every 2 main quests you finish add 1 max HP, up to +6. Side quests don't count toward it. Thanks to BoneCrow420 for the idea.",
       "✨ In Act II and Act III, a common or rare relic on offer sometimes comes as two. The card says so, and taking it gives you both.",
       "📜 The quest log shows your story strength under the act counts.",
-      "📅 The Daily, Endless and the Horde play as before.",
+      "📅 Story strength is for the story only: the Daily, Endless and the Horde play as before.",
+      "🎲 From today's crypt (#69), the Daily also stops offering Bone Dice once every hit already deals triple damage.",
     ],
     fixes: [
       "🕯️ Night Shift: picking the Necromancer's Bone Legion on a level-up forged Spirit Legion instead of levelling it, and once Spirit Legion was forged, the forge could get stuck offering it over and over. Bone Legion now levels up like any other weapon. Thanks to BoneCrow420 for the report.",
@@ -48,8 +49,16 @@ export const NEWS: NewsDay[] = [
       "🦴 Grave: Barrow Sigil raises some of your kills as thralls, Hex Doll curses each foe the first time you hit it, so it takes damage every turn until it dies, and Legion Banner lets 6 thralls follow you instead of 3, with double attack.",
       "🔨 The last relic of each path (Thunder Maul, Phoenix Feather, Heart of Winter, Crimson Rose and Legion Banner) only turns up from floor 25, and only once you're on its path.",
       "📅 Paths are in the Daily from today's crypt (#68) and in Endless. The Horde and the story play as before.",
+      "🎮 Arrow size in Settings has two new choices: Small, and Hidden, which takes the on-screen arrows away if you'd rather swipe or tap the board to move. A slim Wait button stays under the board. Thanks to TangramEasy for the idea.",
+      "🎒 Your build now lists ascended relics first, then fused ones, then the rest, each from A to Z.",
+      "👕 On phones, the wardrobe keeps your hero in view while you scroll through the outfits.",
+      "🎲 In Endless, Bone Dice stops turning up once every hit already deals triple damage, since another copy would do nothing. Thanks to BoneCrow420 for these three.",
+      "🌍 The shrine blessings, the relic combos, the Bell-Ringer's skill and the hero descriptions are now in every language the game speaks.",
     ],
-    go: ['daily', 'endless'],
+    fixes: [
+      "📖 Story: Vespers no longer starts you with the Sanguine Blade, which cost 2 HP a swing on every try. It gives Caltrops instead. Thanks to Blodskaal for the report.",
+    ],
+    go: ['daily', 'endless', 'settings'],
   },
   {
     date: '2026-12-19',
