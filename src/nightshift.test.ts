@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanGraveState, newGraveState } from './graveshift';
-import { DAWN, MOTHER_AT, banish, chooseDawn, reroll, skipLevel, ASCEND_LEVEL, ELITE_LEVEL, FIRST_EVENT, NO_PACT, dashDamage, isAscend, isPact, DASH_COOLDOWN, FIELD, FIRST_BOSS, NIGHT_RELICS, POTION_HEAL, dash, dashCooldown, isBlessing, lateNight, MAX_LEVEL, chooseRelic, nightFeats, isFusion, levelChoices, newNight, nightSouls, step, wardMul, xpToLevel, ALLY_PICK, COMPANION_IDS, nightRank, companionOpen, MAX_NIGHT_RANK, ultimate } from './nightshift';
+import { NIGHT_FUSIONS, DAWN, MOTHER_AT, banish, chooseDawn, reroll, skipLevel, ASCEND_LEVEL, ELITE_LEVEL, FIRST_EVENT, NO_PACT, dashDamage, isAscend, isPact, DASH_COOLDOWN, FIELD, FIRST_BOSS, NIGHT_RELICS, POTION_HEAL, dash, dashCooldown, isBlessing, lateNight, MAX_LEVEL, chooseRelic, nightFeats, isFusion, levelChoices, newNight, nightSouls, step, wardMul, xpToLevel, ALLY_PICK, COMPANION_IDS, nightRank, companionOpen, MAX_NIGHT_RANK, ultimate } from './nightshift';
 
 /** A small fixed random source, so every run of a test is the same night. */
 function seeded(seed: number) {
@@ -675,5 +675,32 @@ describe('the twenty-minute night', () => {
   it('breaks dawn at 20 minutes', () => {
     expect(DAWN).toBe(1200);
     expect(MOTHER_AT).toBe(900);
+  });
+});
+
+describe('Bone Legion and Spirit Legion (BoneCrow420: a Necromancer run stuck at the forge)', () => {
+  it('no fusion shares an id with a relic or blessing', () => {
+    for (const f of NIGHT_FUSIONS) {
+      expect(NIGHT_RELICS.some((r) => r.id === f.id)).toBe(false);
+      expect(isBlessing(f.id)).toBe(false);
+    }
+  });
+
+  it("levels the Necromancer's Bone Legion instead of forging Spirit Legion again", () => {
+    const n = newNight(() => 0.5, true, { hero: 'necro' });
+    n.relics.wisps = MAX_LEVEL;
+    n.relics.fang = 1;
+    n.fused.spirits = true;
+    const before = n.relics.legion ?? 0;
+    expect(before).toBeLessThan(MAX_LEVEL);
+    n.pendingLevels = 1;
+    n.forgeOffers = 1;
+    const picks = levelChoices(n);
+    expect(picks).toContain('legion');
+    expect(isFusion('legion')).toBe(false);
+    chooseRelic(n, 'legion');
+    expect(n.relics.legion).toBe(before + 1);
+    expect(n.pendingLevels).toBe(0);
+    expect(n.forgeOffers).toBe(0);
   });
 });

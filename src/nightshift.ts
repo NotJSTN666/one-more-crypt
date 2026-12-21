@@ -206,7 +206,7 @@ export const NO_PACT = 'nopact';
 /** Ascension: a fused relic, ascended with a shard a boss leaves, hits far harder and faster. */
 export const ASCENDED: Record<FusionId, string> = {
   cleaver: 'Worldsplitter', halo: 'Crown of Bones', barrage: 'Bone Storm', hellwalk: 'Inferno Stride', tempest: 'Wrath of Heaven',
-  glacier: 'Endless Winter', requiem: 'Doom Choir', eclipse: 'Black Sun', legion: 'Host of Souls', ossuary: 'Charnel Field', judgement: 'Last Judgement',
+  glacier: 'Endless Winter', requiem: 'Doom Choir', eclipse: 'Black Sun', spirits: 'Host of Souls', ossuary: 'Charnel Field', judgement: 'Last Judgement',
   barrow: 'Barrow King', wildhunt: 'Hounds of the Grave', revenant: 'Deathless Guard',
   aegis: 'Unbroken Wall', nightblades: 'Thousand Cuts', deathmarch: 'Army of the Dead', sanctum: 'Dawn Incarnate', starfall: 'Sky of Arrows', singularity: 'Event Horizon', earthshatter: 'World Breaker', deathknell: 'Last Toll',
 };
@@ -301,7 +301,7 @@ export const NIGHT_RELICS: NightRelic[] = [
  * The Soul Forge: a weapon at its top level fuses with its partner charm (any level) into
  * something stronger. A fusion is offered as one of the level-up choices once it's ready.
  */
-export type FusionId = 'cleaver' | 'halo' | 'barrage' | 'hellwalk' | 'tempest' | 'glacier' | 'requiem' | 'eclipse' | 'legion' | 'ossuary' | 'judgement' | 'barrow' | 'wildhunt' | 'revenant' | 'aegis' | 'nightblades' | 'deathmarch' | 'sanctum' | 'starfall' | 'singularity' | 'earthshatter' | 'deathknell';
+export type FusionId = 'cleaver' | 'halo' | 'barrage' | 'hellwalk' | 'tempest' | 'glacier' | 'requiem' | 'eclipse' | 'spirits' | 'ossuary' | 'judgement' | 'barrow' | 'wildhunt' | 'revenant' | 'aegis' | 'nightblades' | 'deathmarch' | 'sanctum' | 'starfall' | 'singularity' | 'earthshatter' | 'deathknell';
 export interface NightFusion { id: FusionId; name: string; emoji: string; weapon: RelicKind; charm: RelicKind; text: string }
 export const NIGHT_FUSIONS: NightFusion[] = [
   { id: 'cleaver', name: 'Grave Cleaver', emoji: '🪓', weapon: 'spade', charm: 'lens', text: 'The spade swings all the way round, twice as hard.' },
@@ -312,7 +312,7 @@ export const NIGHT_FUSIONS: NightFusion[] = [
   { id: 'glacier', name: 'Glacier', emoji: '🧊', weapon: 'frost', charm: 'moss', text: 'A far wider ring of cold that bites much harder.' },
   { id: 'requiem', name: 'Requiem Bell', emoji: '🛎️', weapon: 'bell', charm: 'thorns', text: 'Tolls twice as often and hits three times as hard.' },
   { id: 'eclipse', name: 'Eclipse Scythe', emoji: '🌑', weapon: 'scythe', charm: 'whetstone', text: 'Six blades at once, cutting twice as deep.' },
-  { id: 'legion', name: 'Spirit Legion', emoji: '🕯️', weapon: 'wisps', charm: 'fang', text: 'Three times the wisps, and a wisp kill may heal you.' },
+  { id: 'spirits', name: 'Spirit Legion', emoji: '🕯️', weapon: 'wisps', charm: 'fang', text: 'Three times the wisps, and a wisp kill may heal you.' },
   { id: 'ossuary', name: 'Ossuary', emoji: '⚰️', weapon: 'spikes', charm: 'coin', text: 'Twice the spikes, wider and harder.' },
   { id: 'judgement', name: 'Judgement', emoji: '✨', weapon: 'lance', charm: 'hourglass', text: 'Four beams at once, one each way, and harder.' },
   { id: 'barrow', name: 'Barrow Host', emoji: '⚱️', weapon: 'totem', charm: 'moss', text: 'Twice the thralls, and they last twice as long.' },
@@ -1347,7 +1347,7 @@ export function step(n: Night, dt: number, dx: number, dy: number) {
   }
   // Wisps: slow little ghosts that turn toward the nearest foe.
   if (ready('wisps', Math.max(0.7, 1.6 - 0.15 * L('wisps')))) {
-    for (let k = 0; k < (1 + Math.floor(L('wisps') / 2)) * (n.fused.legion ? 3 : 1); k++) {
+    for (let k = 0; k < (1 + Math.floor(L('wisps') / 2)) * (n.fused.spirits ? 3 : 1); k++) {
       const a = n.rand() * Math.PI * 2;
       n.darts.push({ x: n.x, y: n.y, vx: Math.cos(a) * 5, vy: Math.sin(a) * 5, dmg: (5 + 2 * L('wisps')) * pw(n, 'wisps'), pierce: 0, life: 3, hit: [], kind: 'wisp' });
     }
@@ -1375,7 +1375,7 @@ export function step(n: Night, dt: number, dx: number, dy: number) {
       if (f.hp <= 0 || d.hit.includes(f.id) || Math.hypot(f.x - d.x, f.y - d.y) > f.r + (d.kind === 'scythe' ? 0.45 : d.kind === 'orb' ? 0.55 + 0.05 * lv(n, 'orb') : 0.15)) continue;
       d.hit.push(f.id);
       hurtFoe(n, f, d.dmg);
-      if (d.kind === 'wisp' && n.fused.legion && f.hp <= 0 && n.rand() < 0.1) n.hp = Math.min(n.maxHp, n.hp + 1);
+      if (d.kind === 'wisp' && n.fused.spirits && f.hp <= 0 && n.rand() < 0.1) n.hp = Math.min(n.maxHp, n.hp + 1);
       if (d.hit.length > d.pierce) {
         d.life = 0;
         break;

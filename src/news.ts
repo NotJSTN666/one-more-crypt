@@ -31,6 +31,9 @@ export const NEWS: NewsDay[] = [
       "📜 The quest log shows your story strength under the act counts.",
       "📅 The Daily, Endless and the Horde play as before.",
     ],
+    fixes: [
+      "🕯️ Night Shift: picking the Necromancer's Bone Legion on a level-up forged Spirit Legion instead of levelling it, and once Spirit Legion was forged, the forge could get stuck offering it over and over. Bone Legion now levels up like any other weapon. Thanks to BoneCrow420 for the report.",
+    ],
     go: ['story'],
   },
   {
