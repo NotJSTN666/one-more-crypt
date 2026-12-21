@@ -125,6 +125,12 @@ function look(core: string): string | null {
   let out: string | null = row(core, caps) ?? null;
   if (out == null) out = template(core, caps, 0) ?? template(core, caps, 2) ?? template(core, caps, 1);
   if (out != null && caps) out = upper(out);
+  // a " · " list: each part on its own (before the fallbacks below take the first part's number or icon as a prefix)
+  if (out == null && core.includes(' · ')) {
+    const parts = core.split(' · ');
+    const done = parts.map((p) => look(p.trim()));
+    if (done.some((d) => d != null)) out = parts.map((p, i) => done[i] ?? p).join(' · ');
+  }
   if (out == null) {
     // an icon, arrow or number in front: translate the words after it
     const m = /^([^A-Za-zÀ-ÿ]+)([A-Za-zÀ-ÿ].*)$/s.exec(core);
@@ -132,6 +138,15 @@ function look(core: string): string | null {
       const rest = look(m[2]);
       if (rest != null) out = m[1] + rest;
     }
+  }
+  // "New cloak: Bone White": a known label in front (a name counts too: "Shadowstep: Every 3rd step..."),
+  // then the rest; whole matches win here, before the fallbacks below can settle for half a line
+  const lm = out == null ? /^([^:·]{2,40}?:)\s+(.+)$/s.exec(core) : null;
+  const head = lm && (row(lm[1], caps) ?? row(lm[1].slice(0, -1), caps)?.concat(':'));
+  const label = lm && head ? [head, lm[2]] : null;
+  if (label) {
+    const rest = look(label[1]);
+    if (rest != null) out = `${label[0]} ${rest}`;
   }
   if (out == null) {
     // a trailing icon or mark
@@ -149,17 +164,8 @@ function look(core: string): string | null {
       if (front != null) out = front.replace(/[.!]+$/, '') + m[2];
     }
   }
-  if (out == null && core.includes(' · ')) {
-    const parts = core.split(' · ');
-    const done = parts.map((p) => look(p.trim()));
-    if (done.some((d) => d != null)) out = parts.map((p, i) => done[i] ?? p).join(' · ');
-  }
-  if (out == null) {
-    // "New cloak: Bone White": the label in front, and the rest if it's known
-    const m = /^([^:·]{2,40}?:)\s+(.+)$/s.exec(core);
-    const head = m && row(m[1], caps);
-    if (m && head) out = `${head} ${look(m[2]) ?? m[2]}`;
-  }
+  // (a label with untranslated text after it, as a last resort)
+  if (out == null && label) out = `${label[0]} ${label[1]}`;
   cache.set(core, out);
   return out;
 }

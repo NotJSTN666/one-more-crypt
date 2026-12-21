@@ -30,7 +30,10 @@ describe('translating to Spanish', () => {
   it('translates around icons, lists and labels', () => {
     expect(t('📳 Screen shake')).toBe('📳 Temblor de pantalla');
     expect(t('Daily #52 · slain by a Ghoul')).toBe('Diario n.º 52 · abatido por: Necrófago');
-    expect(t('New cloak: Bone White')).toBe('Capa nueva: Bone White');
+    expect(t('New cloak: Bone White')).toBe('Capa nueva: Blanco hueso');
+    expect(t('New cloak: Wobblecrest')).toBe('Capa nueva: Wobblecrest');
+    expect(t("7 HP · Shadowstep: Every 3rd step is free: foes don't act (Death still does). 15% dodge.")).toBe('7 PV · ' + t('Shadowstep') + ': ' + t("Every 3rd step is free: foes don't act (Death still does). 15% dodge."));
+    expect(t("Shadowstep: Every 3rd step is free: foes don't act (Death still does). 15% dodge.")).not.toContain('Every');
   });
   it('leaves what it does not know alone', () => {
     expect(t('Mortimer')).toBe('Mortimer');

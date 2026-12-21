@@ -4986,7 +4986,7 @@ function showRaid(back: () => void) {
     <canvas class="raid-art" id="raid-art" width="320" height="150" aria-label="${name}"></canvas>
     <p class="act2-kicker">${st?.felled ? 'Fallen' : "Today's world boss"}</p>
     <h2 class="act2-title">The Bell Tolls</h2>
-    <p class="sub"><b>${name}</b> rose at midnight and stays until the next. Everyone fights it, as often as they like, and every hit lands on one shared health bar. Bring it down together, and everyone who fought it today earns a reward.</p>
+    <p class="sub">${name} rose at midnight and stays until the next. Everyone fights it, as often as they like, and every hit lands on one shared health bar. Bring it down together, and everyone who fought it today earns a reward.</p>
     ${raidBarHtml(st)}
     <p class="fine raid-meta"><span data-raid-players>${raidPlayersText(st)}</span> · leaves in <span data-raid-clock>${raidClockText(p)}</span></p>
     ${st?.felled ? `<p class="act2-ready">☠️ ${name} has fallen! ${fought ? 'Your reward is yours.' : 'Fight it before midnight to share the reward.'}</p>` : ''}
@@ -5711,7 +5711,7 @@ function showInvite(back: () => void) {
   const text = `I've been playing One More Crypt: a free daily roguelike in your browser. One crypt, one try a day. Come down with me:`;
   showOverlay('invite', `
     <h2>👥 Bring a friend</h2>
-    <p class="sub">Send a friend your link. When they finish their first run, you <b>both</b> get <b>${INVITE_SOULS} Souls</b>, a <b>random companion</b> to follow your hero, and the Kindred Cloak. Every friend you bring pays again and counts toward more.</p>
+    <p class="sub">Send a friend your link. When they finish their first run, you both get ${INVITE_SOULS} Souls, a random companion to follow your hero, and the Kindred Cloak. Every friend you bring pays again and counts toward more.</p>
     <p class="invite-pets" aria-label="Companions you can find">${INVITE_PETS.map((p) => `<span class="${meta.pets.includes(p.id) ? 'got' : ''}" title="${esc(p.name)}">${p.emoji}</span>`).join('')}<small>${meta.pets.length}/${INVITE_PETS.length} companions found</small></p>
     <img class="hero-portrait aura-glow" style="--aura:#ffb35a" src="${heroPortrait(meta.hero, {}, [], 8, 'kindred', outfitFor(meta.hero).head)}" alt="Your hero in the Kindred Cloak" width="96" height="96" />
     <ul class="invite-ladder">

@@ -1163,7 +1163,7 @@ function prizeStripHtml(tab: Tab, period: EndlessPeriod, today: number): string 
   let prizes = '';
   if (tab === 'today') {
     when = `When Daily #${today} ends`;
-    prizes = `${places(PODIUM)}<span>⭐ Top 10%: ${TOP_TENTH.souls} Souls, the Gilded Delver title, and the <b>${esc(head(TOP_TENTH.head))}</b> after ${TOP_TENTH.heads}</span>`;
+    prizes = `${places(PODIUM)}<span>⭐ Top 10%: ${TOP_TENTH.souls} Souls and the Gilded Delver title. Get there ${TOP_TENTH.heads} times: <b>${esc(head(TOP_TENTH.head))}</b></span>`;
   } else if (tab === 'endless' && period === 'week') {
     when = "When the week ends (Sunday night, Central)";
     prizes = places(WEEKLY);

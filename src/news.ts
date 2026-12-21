@@ -43,6 +43,7 @@ export const NEWS: NewsDay[] = [
       "📖 The More menu on the title screen now lists the Grimoire, and its tile says your achievements are in there too. Thanks to Spartanblues for asking.",
       "🌩️ Thunderhead's card now says how it works: every 5th turn, each bolt strikes a random foe, so one foe can be hit more than once. Thanks to Mace for asking.",
       "🔥 Before you've opened Heat, the Endless hero screen now says what it is and how to open it: reach floor 150 in Endless. Each Heat level adds one more rule and pays 20% more Souls.",
+      "🌍 Much more of the game now shows in your language: the Wardrobe, the Ossuary, the Grimoire, unlock hints, achievements, titles, companions and Hall pieces. This covers Spanish, Portuguese, French, German, Italian, Polish, Turkish and Indonesian.",
     ],
     fixes: [
       "🕯️ Night Shift: picking the Necromancer's Bone Legion on a level-up forged Spirit Legion instead of levelling it, and once Spirit Legion was forged, the forge could get stuck offering it over and over. Bone Legion now levels up like any other weapon. Thanks to BoneCrow420 for the report.",

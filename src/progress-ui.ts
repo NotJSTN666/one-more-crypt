@@ -472,7 +472,7 @@ export function showGrimoire(back: () => void, tab: GrimoireTab = 'relics') {
   ];
   let body = '';
   if (tab === 'relics') {
-    body = `${pathsLive() ? `<p class="fine">Relics on a path: ${pathKey()}. The first relic you take from a path puts you on it. You can follow two, and the rest close for the run (Daily and Endless).</p>` : ''}
+    body = `${pathsLive() ? `<p class="fine">The first relic you take from a path puts you on it. You can follow two, and the rest close for the run (Daily and Endless).</p><p class="fine">Relics on a path: ${pathKey()}</p>` : ''}
       <div class="codex">${codex.map((r) => {
       const seen = relicDiscovered(r.id);
       const school = SCHOOL_OF[r.id];
@@ -606,5 +606,5 @@ function skullPortrait(hero: HeroId, look: string): string {
 
 /** The five paths with their marks, for the Grimoire's key. */
 function pathKey(): string {
-  return Object.values(SCHOOL_BY_ID).map((p) => `${p.emoji} ${p.name}`).join(', ');
+  return Object.values(SCHOOL_BY_ID).map((p) => `<span>${p.emoji} ${p.name}</span>`).join(', ');
 }
