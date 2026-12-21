@@ -304,6 +304,8 @@ export interface RunConfig {
   paths?: boolean;
   /** Bone Dice stops turning up once hits are sure to triple (log version 31 and later; Daily and Endless): see DICECAP_LOG_VERSION. */
   dicecap?: boolean;
+  /** Waiting on the stairs once they open takes them (log version 32 and later; Daily, Endless and the story): see DROP_LOG_VERSION. */
+  drop?: boolean;
 }
 
 // ---------- Heat ----------
@@ -604,6 +606,13 @@ export const PATHS_LOG_VERSION = 30;
  * nothing (BoneCrow420's idea, Dec 20 2026). Daily and Endless; always comes with version 30.
  */
 export const DICECAP_LOG_VERSION = 31;
+/**
+ * Standing on the stairs when they open, waiting takes them, so you no longer step off and back on
+ * (Spartanblues' idea, Dec 18 2026). Waiting anywhere else, or on stairs still shut, passes a turn
+ * as before. Daily and Endless; always comes with version 31. The story has it too (story runs
+ * aren't saved or replayed).
+ */
+export const DROP_LOG_VERSION = 32;
 /** Each Bone Dice adds this much to the chance of a triple hit. */
 export const DICE_CHANCE = 0.15;
 export const LATE_FROM = 60;
@@ -976,6 +985,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.drop && this.config.dicecap) return `#${DROP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.dicecap) return `#${DICECAP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.paths) return `#${PATHS_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.shroud) return `#${SHROUD_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1548,6 +1558,11 @@ export class Game {
     return ok;
   }
 
+  /** Whether waiting now takes the stairs: they're open and the hero stands on them (DROP_LOG_VERSION). */
+  onOpenStairs(): boolean {
+    return Boolean(this.config.drop) && this.phase === 'play' && this.stairsOpen && this.player.x === this.stairs.x && this.player.y === this.stairs.y;
+  }
+
   /** Whether the Wraith Shroud lets the player step into this wall. */
   private canPassWall(): boolean {
     return this.r('shroud') > 0;
@@ -1567,6 +1582,12 @@ export class Game {
     if (this.phase !== 'play') return false;
     this.killsThisTurn = 0;
     if (dx === 0 && dy === 0) {
+      // Standing on the stairs as they open: waiting takes them.
+      if (this.onOpenStairs()) {
+        this.turns++;
+        this.descend();
+        return true;
+      }
       // Stillness Rune: stand still, and the cold takes everything beside you.
       const still = this.r('still');
       if (still) {
@@ -3705,9 +3726,10 @@ export class Game {
     const shroud = Number(m[1]) >= SHROUD_LOG_VERSION;
     const paths = Number(m[1]) >= PATHS_LOG_VERSION && mode !== 'horde';
     const dicecap = Number(m[1]) >= DICECAP_LOG_VERSION && mode !== 'horde';
+    const drop = Number(m[1]) >= DROP_LOG_VERSION && mode !== 'horde';
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}), ...(dicecap ? { dicecap } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}), ...(dicecap ? { dicecap } : {}), ...(drop ? { drop } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

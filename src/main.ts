@@ -1661,14 +1661,16 @@ function updateBow() {
   $('bow-btn').innerHTML = `🏹 Bow: ${down ? 'lowered' : 'ready'} <kbd>B</kbd>`;
   $('bow-pad').innerHTML = `🏹<small>${down ? 'LOWERED' : 'READY'}</small>`;
   // The Mage: waiting casts a Magic Missile when one is ready.
-  const missile = Boolean(game?.missileReady);
+  // On the open stairs, waiting takes them instead.
+  const onStairs = Boolean(game?.onOpenStairs());
+  const missile = !onStairs && Boolean(game?.missileReady);
   const wait = $('wait-btn');
   wait.classList.toggle('missile', missile);
-  wait.innerHTML = missile ? '✨ Wait: cast Magic Missile <kbd>Space</kbd>' : '⏳ Wait a turn <kbd>Space</kbd>';
+  wait.innerHTML = onStairs ? `🪜 Wait: go down the stairs <kbd>Space</kbd>` : missile ? '✨ Wait: cast Magic Missile <kbd>Space</kbd>' : '⏳ Wait a turn <kbd>Space</kbd>';
   const pad = document.querySelector<HTMLElement>('#dpad button.wait, button[data-dir="0,0"].wait');
   if (pad) {
     pad.classList.toggle('missile', missile);
-    pad.textContent = missile ? '✨CAST' : 'WAIT';
+    pad.textContent = onStairs ? 'DOWN' : missile ? '✨CAST' : 'WAIT';
   }
 }
 
@@ -2019,6 +2021,7 @@ function updateTip() {
   else if (game.config.reaper && game.floor >= game.reaperFloor() - 5 && game.floor < game.reaperFloor()) tip.innerHTML = `You hear footsteps behind you… <b>Death walks from floor ${game.reaperFloor()}.</b>`;
   else if (game.holdout) tip.innerHTML = `<b>Vespers, wave ${game.holdout.wave} of ${game.holdout.of}.</b> Hold out: the stairs open after the last wave.`;
   else if (game.enemies.some((e) => e.asleep && !e.dead)) tip.innerHTML = 'The monks <b>sleep</b> and the stairs are open. Don\'t end a turn beside one.';
+  else if (game.onOpenStairs()) tip.innerHTML = `You're on the stairs. <b>${matchMedia('(pointer: coarse)').matches ? 'Tap DOWN' : 'Press Space'}</b> to go down.`;
   else if (game.stairsOpen) tip.innerHTML = game.alive.length ? 'The seal is broken. <b>Take the stairs</b> to descend.' : `The seal is broken. <b>${matchMedia('(pointer: coarse)').matches ? 'Tap the stairs' : 'Click the stairs or press Enter'}</b> to walk there.`;
   else if (game.warnings.length)
     tip.innerHTML = '<b>Glowing tiles</b> will be struck next turn. Get clear!';
@@ -2516,7 +2519,7 @@ function showTitle() {
     ${themeNudgeHtml()}
     ${titleDepthHtml(done)}
     <details class="title-drawer" id="title-drawer"${drawerOpen() ? ' open' : ''}>
-      <summary>${nudge ? '<span class="drawer-dot"></span>' : ''}${pxi('menu')} More<small>Challenges · your Hall · Ossuary · leaderboards</small></summary>
+      <summary>${nudge ? '<span class="drawer-dot"></span>' : ''}${pxi('menu')} More<small>Grimoire · Ossuary · your Hall · leaderboards · challenges</small></summary>
       <div class="drawer-body">
       ${extras}
       <h2 class="title-section">Adventure</h2>
@@ -2529,7 +2532,7 @@ function showTitle() {
         ${titleTile('hall', pxi('castle'), 'Crypt Hall', `<span style="color:${rankFor(meta.earned).color}"><span>Lv ${levelText(levelFor(meta.earned))}</span> · <span>${esc(rankFor(meta.earned).name)}</span></span>`)}
         ${titleTile('wardrobe', pxi('cloak'), 'Wardrobe', 'Dress your heroes')}
         ${titleTile('ossuary', pxi('ossuary'), 'Ossuary', `${pxi('skull')} ${ns(meta.souls)} Souls${meta.bought.includes(marketPiece(today).id) ? '' : ` · 🕯️ Today: ${esc(marketPiece(today).name)}`}`)}
-        ${titleTile('grimoire', pxi('book'), 'Grimoire', 'Relics & combos')}
+        ${titleTile('grimoire', pxi('book'), 'Grimoire', 'Relics, combos & achievements')}
         ${ONLINE ? titleTile('leaderboard', pxi('trophy'), 'Leaderboards', 'Daily & Endless') : ''}
         ${ONLINE ? titleTile('invite', pxi('friends'), 'Bring a friend', meta.invite.friends ? `${meta.invite.friends} brought` : `You both get ${INVITE_SOULS} Souls`) : ''}
         ${titleTile('feedback', pxi('chat'), 'Feedback', 'Bugs & ideas')}
@@ -6576,6 +6579,7 @@ function startStory(q: Quest, ghost: GhostInfo | null) {
     lean: true,
     missile: true,
     retune: true,
+    drop: true,
     story: {
       start: d.floors[0],
       end: d.floors[1],

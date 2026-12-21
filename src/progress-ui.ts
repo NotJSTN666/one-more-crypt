@@ -6,7 +6,7 @@ import { sfx } from './audio';
 import { ACHIEVEMENTS, COMBOS, HEROES, HERO_BY_ID, type AchievementDef, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
 import { PYRE_GOAL, PYRE_SHARE, RELIC_COSTS, type UnlockNote, buyHero, buyItem, buyPet, claimPyreHound, giftables, notePyre, pyreEvent, pyreGiven, spendSouls, lookUnlocked, openSeasons, outfitFor, buyRelic, codexRelics, heroUnlocked, meta, pathsLive, relicDiscovered, saveMeta, setHeat } from './meta';
-import { HEATS, HEAT_MAX, HEAT_NEXT_FLOOR, HEAT_SOULS } from './game';
+import { HEATS, HEAT_MAX, HEAT_NEXT_FLOOR, HEAT_SOULS, HEAT_UNLOCK_FLOOR } from './game';
 import { AURAS, DECOR, DUNCE_AT, HEADS, LEGENDARY, LOOKS, MASTERY_SOULS, SEASONS, SHAME, isMarket, masteryRank, marketPiece, seasonOf, shopPrice, type AuraDef } from './progression';
 import { dailyNumber } from './daily';
 import { auraClass, drawAura } from './aura';
@@ -49,7 +49,13 @@ const ENDLESS_SUB = "Endless Descent · relics you've unlocked join the pool";
 /** Endless Heat: a row of levels to pick from (once Heat 1 is open), and what the chosen one adds. */
 function heatPickerHtml(): string {
   const h = meta.heat;
-  if (h.open < 1) return '';
+  const pay = Math.round(HEAT_SOULS * 100);
+  // Before it opens: what Heat is and how to get it.
+  if (h.open < 1)
+    return `<div class="heat-pick">
+      <div class="heat-head">🔥 Heat <small>🔒 Reach floor ${HEAT_UNLOCK_FLOOR} in Endless to open it</small></div>
+      <p class="fine">Heat makes Endless harder: each level adds one more rule and pays ${pay}% more Souls, with its own leaderboard.</p>
+    </div>`;
   const chips = Array.from({ length: HEAT_MAX + 1 }, (_, i) => {
     const locked = i > h.open;
     return `<button type="button" class="heat-chip${i === h.on ? ' on' : ''}" data-heat="${i}" ${locked ? 'disabled' : ''} aria-pressed="${i === h.on}" aria-label="${i ? `Heat ${i}` : 'No Heat'}${locked ? ' (locked)' : ''}">${locked ? '🔒' : i ? `🔥${i}` : 'Off'}</button>`;
@@ -61,7 +67,7 @@ function heatPickerHtml(): string {
       <div class="heat-head">🔥 Heat <small>${h.on ? `+${Math.round(HEAT_SOULS * 100 * h.on)}% Souls · its own leaderboard` : 'Harder Endless runs for more Souls'}</small></div>
       <div class="heat-chips" role="group" aria-label="Heat">${chips}</div>
       ${h.on ? `<ul class="heat-rules">${rules}</ul>` : ''}
-      <p class="fine">${next}${best}</p>
+      <p class="fine">${h.on ? '' : `Each level adds one more rule and pays ${pay}% more Souls. `}${next}${best}</p>
     </div>`;
 }
 

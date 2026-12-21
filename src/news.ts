@@ -23,6 +23,14 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-22',
+    title: 'Wait on the stairs in the Daily',
+    notes: [
+      "🪜 From today's crypt (#70), the Daily works like Endless and the story: if you're standing on the stairs when they open, wait to go down.",
+    ],
+    go: ['daily'],
+  },
+  {
     date: '2026-12-21',
     title: 'The story makes you stronger',
     notes: [
@@ -31,11 +39,15 @@ export const NEWS: NewsDay[] = [
       "📜 The quest log shows your story strength under the act counts.",
       "📅 Story strength is for the story only: the Daily, Endless and the Horde play as before.",
       "🎲 From today's crypt (#69), the Daily also stops offering Bone Dice once every hit already deals triple damage.",
+      "🪜 If you're standing on the stairs when they open, wait (tap DOWN, or press Space) to go down. You no longer have to step off and back on. Waiting anywhere else still passes a turn. This is in Endless and the story now. Thanks to Spartanblues for the idea.",
+      "📖 The More menu on the title screen now lists the Grimoire, and its tile says your achievements are in there too. Thanks to Spartanblues for asking.",
+      "🌩️ Thunderhead's card now says how it works: every 5th turn, each bolt strikes a random foe, so one foe can be hit more than once. Thanks to Mace for asking.",
+      "🔥 Before you've opened Heat, the Endless hero screen now says what it is and how to open it: reach floor 150 in Endless. Each Heat level adds one more rule and pays 20% more Souls.",
     ],
     fixes: [
       "🕯️ Night Shift: picking the Necromancer's Bone Legion on a level-up forged Spirit Legion instead of levelling it, and once Spirit Legion was forged, the forge could get stuck offering it over and over. Bone Legion now levels up like any other weapon. Thanks to BoneCrow420 for the report.",
     ],
-    go: ['story'],
+    go: ['story', 'endless'],
   },
   {
     date: '2026-12-20',

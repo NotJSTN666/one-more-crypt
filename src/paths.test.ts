@@ -337,7 +337,7 @@ describe('Bone Dice once hits are sure to triple (log version 31)', () => {
   });
 
   it('logs as version 31 in Endless now and the Daily from its number, never the Horde', () => {
-    const g = new Game('endless', 7, 0, runConfig('endless', 0));
+    const g = new Game('endless', 7, 0, { ...runConfig('endless', 0), drop: undefined });
     expect(g.config.dicecap).toBe(true);
     expect(g.header().startsWith(`#${DICECAP_LOG_VERSION}|`)).toBe(true);
     expect(Game.parseLog(g.header() + 'W', 'endless').config.dicecap).toBe(true);

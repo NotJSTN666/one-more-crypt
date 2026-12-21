@@ -165,7 +165,7 @@ export const RELICS: RelicDef[] = [
   // Endless-only forbidden relics. Kept out of the daily pool entirely.
   { id: 'headsman', name: "Headsman's Blade", emoji: '🔪', rarity: 'common', maxStack: 3, endless: true, desc: (n) => `Hits on foes at half health or less deal +${n * 2} damage.` },
   { id: 'grail', name: 'Unholy Grail', emoji: '🏆', rarity: 'rare', maxStack: 1, endless: true, desc: () => `Resting heals you fully.` },
-  { id: 'thunder', name: 'Thunderhead', emoji: '🌩️', rarity: 'rare', maxStack: 2, endless: true, desc: (n) => `Every 5th turn, lightning strikes ${n * 2} random foes for 3 damage.` },
+  { id: 'thunder', name: 'Thunderhead', emoji: '🌩️', rarity: 'rare', maxStack: 2, endless: true, desc: (n) => `Every 5th turn, ${n * 2} lightning bolts each strike a random foe for 3 damage, so one foe can take several.` },
   { id: 'leech', name: 'Leech Ring', emoji: '💍', rarity: 'common', maxStack: 3, endless: true, desc: (n) => `Every 5th turn, heal ${n} HP.` },
   { id: 'glass', name: 'Glass Skull', emoji: '💀', rarity: 'cursed', maxStack: 1, endless: true, desc: () => `+4 attack, but your max HP is cut by a third.` },
   // Horde-only. Kept out of every other pool.

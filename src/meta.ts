@@ -694,6 +694,8 @@ export const SHROUD_DAILY = 65;
 export const PATHS_DAILY = 68;
 /** Bone Dice stops turning up once hits are sure to triple (DICECAP_LOG_VERSION): Endless now, the Daily from this crypt (#69, December 21 2026). */
 export const DICECAP_DAILY = 69;
+/** Waiting on the stairs once they open takes them (DROP_LOG_VERSION): Endless now, the Daily from this crypt (#70, December 22 2026). */
+export const DROP_DAILY = 70;
 
 /** Whether relic paths are open yet (from Daily PATHS_DAILY's midnight). */
 export function pathsLive(now = Date.now()): boolean {
@@ -731,6 +733,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
     if (dailyNo >= SHROUD_DAILY && config.grant) config.shroud = true;
     if (dailyNo >= PATHS_DAILY && config.shroud) config.paths = true;
     if (dailyNo >= DICECAP_DAILY && config.paths) config.dicecap = true;
+    if (dailyNo >= DROP_DAILY && config.dicecap) config.drop = true;
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
@@ -752,6 +755,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   // Relic paths: Endless (and races) from Daily PATHS_DAILY's midnight, never the Horde.
   if (mode === 'endless' && config.shroud && pathsLive()) config.paths = true;
   if (config.paths) config.dicecap = true;
+  if (config.dicecap) config.drop = true;
   return config;
 }
 
