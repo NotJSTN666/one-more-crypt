@@ -42,6 +42,9 @@ jobs:
     steps:
       - name: Is a film needed?
         id: when
+        env:
+          SB_URL: ${{ vars.SUPABASE_URL }}
+          SB_KEY: ${{ vars.SUPABASE_ANON_KEY }}
         run: |
           # Yesterday's Daily (Central time; Daily #1 was 2026-10-14, as in src/daily.ts), and the
           # one whose film the site has now. A scheduled run, or a start with if_missing, only
@@ -49,8 +52,18 @@ jobs:
           n=$(node -e "const [y,m,d]=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(Date.now()).split('-').map(Number);console.log(Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,9,14))/864e5))")
           live=$(curl -sf --max-time 20 https://onemorecrypt.com/recap/latest.json | node -e "let s='';process.stdin.on('data',(d)=>(s+=d)).on('end',()=>{try{console.log(JSON.parse(s).daily??0)}catch{console.log(0)}})" || echo 0)
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.if_missing }}" != "true" ]; then echo "go=1" >> "$GITHUB_OUTPUT"
-          elif [ -n "${{ github.event.inputs.daily }}" ] || [ "$live" != "$n" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; echo "Daily #$n has no film yet (the site has #$live): filming."
-          else echo "Daily #$n's film is already up."; fi
+          elif [ -n "${{ github.event.inputs.daily }}" ]; then echo "go=1" >> "$GITHUB_OUTPUT"
+          elif [ "$live" = "$n" ]; then echo "Daily #$n's film is already up."
+          else
+            # Players still in yesterday's Daily (a run going at midnight): wait for them, so the
+            # film has every run. The last try of the morning (17:xx UTC) films regardless, and if
+            # the check can't be made (no daily_still_playing on the server yet) it films as before.
+            url=$(echo "$SB_URL" | sed -E 's#/(rest|auth)/v1/?$##; s#/+$##')
+            busy=$(curl -sf --max-time 20 -X POST "$url/rest/v1/rpc/daily_still_playing" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" -H 'Content-Type: application/json' -d "{\"n\": $n}" || echo 0)
+            case "$busy" in ''|*[!0-9]*) busy=0;; esac
+            if [ "$busy" -gt 0 ] && [ "$(date -u +%H)" -lt 17 ]; then echo "Daily #$n: $busy still playing it, trying again on the next half hour."
+            else echo "go=1" >> "$GITHUB_OUTPUT"; echo "Daily #$n has no film yet (the site has #$live): filming."; fi
+          fi
       - uses: actions/checkout@v4
         if: steps.when.outputs.go
       - uses: actions/setup-node@v4

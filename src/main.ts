@@ -6874,7 +6874,8 @@ setPresenceSource(() => {
   const inRun = Boolean(game) && !document.body.classList.contains('menu') && game.phase !== 'dead';
   if (!inRun) return { doing: screen || 'title', detail: '', hero: '' };
   const doing = game.mode === 'story' ? (raidRun ? 'raid' : 'story') : game.mode;
-  const detail = game.mode === 'horde' ? `Wave ${game.horde.wave}` : raidRun ? `Turn ${game.turns}` : `Floor ${game.floor}`;
+  // A Daily says which one, so the nightly recap can wait for yesterday's last runs to end.
+  const detail = game.mode === 'horde' ? `Wave ${game.horde.wave}` : raidRun ? `Turn ${game.turns}` : game.mode === 'daily' ? `Floor ${game.floor} · #${game.dailyNo}` : `Floor ${game.floor}`;
   return { doing, detail, hero: game.hero };
 });
 startActivityPings();

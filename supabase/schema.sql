@@ -992,6 +992,11 @@ grant execute on function public.save_push(text, text, text, text, boolean, bool
 -- from the Census's presence rows (a game checks in about once a minute while it's open).
 -- GET <project>/rest/v1/rpc/players_now?apikey=<publishable key> answers {"online", "playing", "at"}.
 create or replace function public.players_now() returns json language sql stable security definer set search_path = public as $$ select json_build_object('online', count(*) filter (where updated_at > now() - interval '2 minutes'), 'playing', count(*) filter (where updated_at > now() - interval '2 minutes' and doing not in ('', 'title')), 'at', now()) from public.presence $$;
+-- How many games are still in Daily n's run right now (their presence says "Floor 12 · #68"),
+-- so the nightly recap film can wait for yesterday's last runs to end (.github/workflows/recap.yml).
+create or replace function public.daily_still_playing(n int) returns int language sql stable security definer set search_path = public as $$ select count(*)::int from public.presence where doing = 'daily' and detail like '% · #' || n and updated_at > now() - interval '3 minutes' $$;
+revoke all on function public.daily_still_playing(int) from public;
+grant execute on function public.daily_still_playing(int) to anon, authenticated;
 revoke all on function public.players_now() from public;
 grant execute on function public.players_now() to anon, authenticated;
 
