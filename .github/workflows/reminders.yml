@@ -5,6 +5,8 @@ name: Daily reminders
 # Needs the SUPABASE_URL variable (already set for the site) and the
 # SUPABASE_SERVICE_ROLE_KEY secret. Email reminders also use the RESEND_API_KEY secret.
 on:
+  # A backup, as GitHub skips most of these: the database's timer starts it every hour
+  # (supabase/jobs.sql).
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:

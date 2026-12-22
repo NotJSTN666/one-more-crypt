@@ -9,8 +9,8 @@ on:
     # GitHub runs scheduled jobs late or drops them on a quiet repo, so this tries every half hour
     # from 05:10 to 17:40 UTC (23:10 to 11:40 Central in winter). The first step skips at once,
     # before installing anything, unless yesterday's Daily still has no film on the site, so
-    # whichever run gets through first films it and the rest stop in seconds. No scheduled task
-    # or Claude session is needed for this.
+    # whichever run gets through first films it and the rest stop in seconds. This is the backup:
+    # the database's timer starts it on time, with if_missing (supabase/jobs.sql).
     - cron: '10,40 5-17 * * *'
   workflow_dispatch:
     inputs:

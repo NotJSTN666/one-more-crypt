@@ -40,10 +40,11 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL || 'https://onemorecrypt.com/' }}
       # Yesterday's Daily recap film, made each night by the Daily recap film workflow (recap.yml),
       # is kept as that run's `recap` artifact, not in the repo: copy the newest in beside the site.
+      # (most recap runs only find the film already up, so look back past those)
       - name: Add the latest Daily recap
         run: |
           mkdir -p dist/recap
-          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow recap.yml --status success --limit 10 --json databaseId --jq '.[].databaseId' | while read r; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts" --jq '.artifacts[] | select(.name=="recap" and (.expired|not)) | .workflow_run.id' ; done | head -1)
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow recap.yml --status success --limit 60 --json databaseId --jq '.[].databaseId' | while read r; do a=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts" --jq '.artifacts[] | select(.name=="recap" and (.expired|not)) | .workflow_run.id'); if [ -n "$a" ]; then echo "$a"; break; fi; done)
           if [ -n "$id" ]; then gh run download "$id" --repo "$GITHUB_REPOSITORY" --name recap --dir dist/recap && ls -la dist/recap; else echo "No recap yet"; fi
         env:
           GH_TOKEN: ${{ github.token }}
