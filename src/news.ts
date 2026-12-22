@@ -35,6 +35,8 @@ export const NEWS: NewsDay[] = [
     title: 'Wait on the stairs in the Daily',
     notes: [
       "🪜 From today's crypt (#70), the Daily works like Endless and the story: if you're standing on the stairs when they open, wait to go down.",
+      "⬆️ Level gifts now arrive at the end of a Night Shift, a Horde run or a Crypt Race too. Before, they waited for your next run in the crypt. Those screens also show your level bar.",
+      "🏷️ Level badges now sit by names in the chat, in the Crypt Race lobby, and on the boards you see after a Horde run or a Night Shift.",
     ],
     go: ['daily'],
   },

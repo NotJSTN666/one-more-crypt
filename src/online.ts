@@ -445,6 +445,15 @@ export async function nameStyles(names: string[]): Promise<Record<string, unknow
   return Object.fromEntries(((data ?? []) as { name: string; style: unknown }[]).map((r) => [r.name, r.style]));
 }
 
+/** Players' lifetime Souls (from their saved progress), by account id or by name, for their level badges. */
+export async function playersEarned(by: 'id' | 'name', keys: string[]): Promise<Record<string, unknown>> {
+  if (!ONLINE || !keys.length) return {};
+  const sb = await client();
+  const { data, error } = await sb.from('profiles').select('id, name, earned:meta->earned').in(by, keys);
+  if (error) return {};
+  return Object.fromEntries(((data ?? []) as { id: string; name: string; earned: unknown }[]).map((r) => [r[by], r.earned ?? 0]));
+}
+
 /** Is this account on the patrons list (supporters, added by hand)? */
 export async function isPatron(userId: string): Promise<boolean> {
   const sb = await client();

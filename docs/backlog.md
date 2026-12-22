@@ -166,5 +166,4 @@ The top player needs about 6.5 times their Souls to reach 99.
 3. Push, and write that day's What's new entry (not before: one entry per day, never dated ahead).
 
 **Left for later**
-- Level gifts are paid at the end of a crypt run. Night Shift, Horde and Grave Shift Souls count toward the level, but their gifts wait for the next crypt run.
-- No badge yet in chat, in Crypt Race lobbies or on the Night Shift and Horde boards.
+- Built Dec 21: level gifts at the end of the Night Shift, the Horde and Crypt Races (the Grave Shift pays Obols, not Souls, so it has none), and badges in chat, in Crypt Race lobbies and on the Night Shift and Horde end-of-run boards.

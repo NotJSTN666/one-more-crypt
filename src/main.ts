@@ -5527,7 +5527,7 @@ function finishHorde() {
   const h = g.horde;
   const reward = finishHordeMeta(g.dailyNo, h.score, h.wave, g.kills, g.hordeFeats());
   celebrate(reward.feats);
-  celebrateNotes(featCosmetics(reward.feats.map((f) => f.id)));
+  celebrateNotes([...featCosmetics(reward.feats.map((f) => f.id)), ...reward.unlocks]);
   setMusicMood('fallen');
   window.clearTimeout(overlayTimer);
   const share = `🛡️ One More Crypt · Horde #${g.dailyNo}\nWave ${h.wave} · ${h.score.toLocaleString()} pts · ×${h.bestMult} combo\nCan you hold the crypt longer?${PORTAL ? '' : `\n${siteUrl()}?ref=horde`}`;
@@ -5547,6 +5547,7 @@ function finishHorde() {
       <button class="btn primary retry-btn" id="horde-again">↻ Retry<small>Same arena, same hero</small></button>
       <p class="fine">Today's best: wave ${meta.horde.wave} · ${meta.horde.best.toLocaleString()} pts</p>
       <div class="souls-earned"><b>+${reward.souls} Souls</b><span>💀 ${meta.souls} to spend in the Ossuary</span></div>
+      ${levelResultHtml(reward.level.before, reward.level.after)}
       ${ONLINE ? `<h3 class="shop-head">Today's Horde board</h3><p class="fine" id="horde-rank">Posting your run…</p><ol class="raid-top" id="horde-board"><li class="fine">Loading…</li></ol>` : ''}
       <button class="btn" id="horde-copy">Copy result</button>
       ${ONLINE && (!signedIn() || unclaimed()) ? claimInlineHtml(`You're on today's Horde board as ${unclaimed() ? esc(playerName()) : 'a guest'}. Type a name and your runs show under it.`) : ''}
@@ -5588,7 +5589,7 @@ async function loadHordeBoard(g: Game, best: boolean) {
         const look = r.outfit_look && LOOK_BY_ID[r.outfit_look] ? r.outfit_look : '';
         const head = r.outfit_head && HEAD_BY_ID[r.outfit_head] ? r.outfit_head : '';
         const aura = auraClass(r.outfit_aura);
-        return `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <img class="board-hero ${aura.cls}" style="${aura.style}" src="${heroPortrait(hero, {}, [], 2, look, head)}" alt="" width="20" height="20" /> <span class="no-tr">${esc(r.name)}</span> <small>wave ${r.wave}</small></span><b>${r.score.toLocaleString()}</b></li>`;
+        return `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <img class="board-hero ${aura.cls}" style="${aura.style}" src="${heroPortrait(hero, {}, [], 2, look, head)}" alt="" width="20" height="20" /> <span class="no-tr">${esc(r.name)}</span>${levelBadgeHtml(r.earned)} <small>wave ${r.wave}</small></span><b>${r.score.toLocaleString()}</b></li>`;
       }).join('')
     : '<li class="fine">No one on the board yet. Be the first.</li>';
 }
@@ -6951,8 +6952,10 @@ setRaceHost({
   reward: (live, won, souls, floor) => {
     const got = finishRace(live, won, souls, floor);
     if (got.unlocked.length) sfx.relic();
-    return { laurels: got.laurels, total: meta.race.laurels, unlocked: got.unlocked.map((u) => ({ emoji: u.emoji, name: u.name, what: u.kind })), next: got.next ? { name: got.next.name, at: got.next.at } : null };
+    celebrateNotes(got.unlocks);
+    return { laurels: got.laurels, total: meta.race.laurels, unlocked: got.unlocked.map((u) => ({ emoji: u.emoji, name: u.name, what: u.kind })), next: got.next ? { name: got.next.name, at: got.next.at } : null, level: got.level };
   },
+  earned: () => meta.earned,
   prizes: () => ({ laurels: meta.race.laurels, list: RACE_PRIZES.map((z) => ({ emoji: z.emoji, name: z.name, what: z.kind, at: z.at, owned: racePrizeOwned(z) })) }),
   showTitle: () => {
     raceHalt = false;

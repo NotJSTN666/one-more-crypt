@@ -573,7 +573,8 @@ export const racePrizeOwned = (p: RacePrize) =>
  * A race is over: Souls and Laurels for it, and whatever those Laurels unlocked. The first trail
  * and the first finisher you win are put on at once.
  */
-export function finishRace(live: boolean, won: boolean, souls: number, floor = 0): { laurels: number; unlocked: RacePrize[]; next: RacePrize | null } {
+export function finishRace(live: boolean, won: boolean, souls: number, floor = 0): { laurels: number; unlocked: RacePrize[]; next: RacePrize | null; unlocks: UnlockNote[]; level: { before: number; after: number } } {
+  const earnedBefore = meta.earned;
   const laurels = live ? (won ? LAURELS.liveWin : LAURELS.liveFinish) : won ? LAURELS.ghostWin : 0;
   const before = meta.race.laurels;
   meta.race.laurels += laurels;
@@ -587,8 +588,8 @@ export function finishRace(live: boolean, won: boolean, souls: number, floor = 0
     if (p.kind === 'trail' && !meta.race.trail) meta.race.trail = p.id;
     if (p.kind === 'finisher' && !meta.race.finisher) meta.race.finisher = p.id;
   }
-  saveMeta();
-  return { laurels, unlocked, next: RACE_PRIZES.find((p) => p.at > meta.race.laurels) ?? null };
+  const unlocks = levelUnlocks();
+  return { laurels, unlocked, next: RACE_PRIZES.find((p) => p.at > meta.race.laurels) ?? null, unlocks, level: { before: earnedBefore, after: meta.earned } };
 }
 
 /** Wear a trail or finisher you've won ('' for none). */
@@ -1602,6 +1603,24 @@ export function payLevels(): UnlockNote[] {
   return notes;
 }
 
+/**
+ * A run outside the crypt that paid Souls (the Night Shift, the Horde, a Crypt Race) is over: pay
+ * the levels it reached, and say which cloaks and auras they opened. Pieces won some other way
+ * are left to whatever announces them.
+ */
+export function levelUnlocks(): UnlockNote[] {
+  const notes = payLevels();
+  const fresh = (seen: string) => {
+    if (meta.looksSeen.includes(seen)) return false;
+    meta.looksSeen.push(seen);
+    return !meta.vault;
+  };
+  for (const look of LOOKS) if ('level' in look.unlock && lookUnlocked(look) && fresh(look.id)) notes.push({ icon: '🎨', title: `New cloak: ${look.name}`, detail: 'Dress your heroes in the Wardrobe' });
+  for (const a of AURAS) if ('level' in a.unlock && auraUnlocked(a) && fresh(`aura:${a.id}`)) notes.push({ icon: '✨', title: `New aura: ${a.name}`, detail: 'Radiate it in the Wardrobe' });
+  saveMeta();
+  return notes;
+}
+
 /** After a run: Bestiary milestones, new looks and Soul Rank-ups to announce. */
 function progressUnlocks(game: Game): UnlockNote[] {
   const notes: UnlockNote[] = [];
@@ -1943,7 +1962,8 @@ export function receiveGift(item: string) {
   saveMeta();
 }
 
-export function finishHordeMeta(dailyNo: number, score: number, wave: number, kills: number, earned: string[] = []): { souls: number; best: boolean; feats: AchievementDef[] } {
+export function finishHordeMeta(dailyNo: number, score: number, wave: number, kills: number, earned: string[] = []): { souls: number; best: boolean; feats: AchievementDef[]; unlocks: UnlockNote[]; level: { before: number; after: number } } {
+  const earnedBefore = meta.earned;
   noteMonth();
   const souls = Math.min(500, wave * 10 + Math.floor(kills / 2)) * (soulSurge(centralDate()) ? 2 : 1);
   meta.souls += souls;
@@ -1964,8 +1984,8 @@ export function finishHordeMeta(dailyNo: number, score: number, wave: number, ki
   const h = meta.horde.day === dailyNo ? meta.horde : { day: dailyNo, best: 0, wave: 0 };
   const best = score > h.best;
   meta.horde = best ? { day: dailyNo, best: score, wave } : h;
-  saveMeta();
-  return { souls, best, feats };
+  const unlocks = levelUnlocks();
+  return { souls, best, feats, unlocks, level: { before: earnedBefore, after: meta.earned } };
 }
 
 /** Take a Hall decoration down, or put it back up. */

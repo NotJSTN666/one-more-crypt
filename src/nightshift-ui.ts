@@ -10,11 +10,12 @@ import { centralDate } from './daily';
 import { NIGHT_GIFT, NIGHT_GIFT_KILLS } from './graveshift';
 import { heroSprite } from './hero';
 import { grave, groundFor, hash, paintGround, seasonWeather, setDress, tree, type Dress, type Px } from './hollow-art';
-import { SHRINE, buyShrine, setCompanion, setNightHero, heroUnlocked, grantFeats, graveState, meta, noteMonth, noteTrial, outfitFor, receiveGift, saveMeta, setShrineStart, shrineLevel, type ShrineGift } from './meta';
+import { SHRINE, buyShrine, setCompanion, setNightHero, heroUnlocked, grantFeats, graveState, meta, noteMonth, noteTrial, outfitFor, receiveGift, levelUnlocks, setShrineStart, shrineLevel, type ShrineGift } from './meta';
 import { HERO_BY_ID, HEROES, type HeroId } from './content';
 import type { EnemyKind } from './game';
 import { celebrate, celebrateNotes } from './progress-ui';
 import type { AchievementDef } from './content';
+import { levelBadgeHtml, levelResultHtml } from './levels-ui';
 import {
   dashCooldown, FIELD, MAX_LEVEL, type Night, area, dash, spadeReach, NIGHT_RELIC, NIGHT_RELICS, chooseRelic, frostRadius, levelChoices, newNight, nextBossAt, nightSouls, skullCount, skullOrbit, step, xpToLevel, NIGHT_FUSION, fusionOf, isFusion, nightFeats, isBlessing, NIGHT_BLESSING, NIGHT_BLESSINGS, bl, type NightPick, ASCENDED, ASCEND_TEXT, DAWN, ELITES, NEW_FOES, isBoss as isBossKind, NIGHT_PERKS, chooseDawn, reroll, banish, skipLevel, plainLevel, type RelicKind, NIGHT_EVENTS, NIGHT_PACTS, NO_PACT, ascendedWeapon, isAscend, isPact, type FusionId, type PactId, ALLY_PICK, COMPANIONS, COMPANION_IDS, type CompanionId, NIGHT_RANK_AT, NIGHT_RANK_REWARDS, MAX_NIGHT_RANK, nightRank, companionOpen, shieldCount, shieldOrbit, ULTIMATES, ultHero, ultimate } from './nightshift';
 import { ONLINE, nightBoard, submitNight } from './online';
@@ -688,6 +689,7 @@ function startNight(back: () => void) {
     portalPlaying(false);
     if (n.dawn || n.motherFelled) portalHappy();
     cleanup();
+    const earnedBefore = meta.earned;
     for (const a of grantFeats(nightFeats(n))) featsWon.push(a);
     const trial = noteTrial({ kind: 'night', seconds: n.t }, true);
     featsWon.push(...trial.feats);
@@ -706,7 +708,7 @@ function startNight(back: () => void) {
     for (let r = rankAtStart + 1; r <= rankNow; r++) gained.push(`🌙 Rank ${r}: ${NIGHT_RANK_REWARDS[r]?.text ?? 'a step closer'}`);
     const title = n.kills >= NIGHT_GIFT_KILLS && !meta.gifts.includes(NIGHT_GIFT);
     if (title) receiveGift(NIGHT_GIFT);
-    saveMeta();
+    const unlocks = levelUnlocks();
     sfx.death();
     setMusicMood('fallen');
     const build = NIGHT_RELICS.filter((r) => n.relics[r.id]).map((r) => `${fusionOf(n, r.id) ? nightFusionIcon(fusionOf(n, r.id)!.id, fusionOf(n, r.id)!.emoji) : nightIcon(r.id, r.emoji)}<small>${fusionOf(n, r.id) ? '★' : n.relics[r.id]}</small>`).join(' ');
@@ -724,6 +726,7 @@ function startNight(back: () => void) {
         <button class="btn primary retry-btn" id="ns-again">↻ Retry<small>Another night, straight away</small></button>
         <p class="ns-build">${build}</p>
         <div class="souls-chip">💀 <b>+${souls}</b> Souls</div>
+        ${levelResultHtml(earnedBefore, meta.earned)}
         ${title ? '<p class="fine">🏅 New title: <b>The Unsleeping</b></p>' : ''}
         ${featsWon.length ? `<p class="fine">🏅 Achievements: ${featsWon.map((a) => `<b>${esc(a.name)}</b>`).join(' · ')}</p>` : ''}
         <p class="fine">Best: ${s.nightKills} put down · longest night ${fmt(s.nightBest)} · ${s.nights} night${s.nights === 1 ? '' : 's'} stood</p>
@@ -750,10 +753,8 @@ function startNight(back: () => void) {
       if (ONLINE) void loadBoard(n.kills > 0);
       if (title) toast('🏅 Title unlocked: The Unsleeping');
       if (trial.completed) toast('⚔️ Weekly Trial complete! +300 Souls');
-      if (featsWon.length) {
-        celebrate(featsWon);
-        celebrateNotes(featCosmetics(featsWon.map((a) => a.id)));
-      }
+      if (featsWon.length) celebrate(featsWon);
+      celebrateNotes([...featCosmetics(featsWon.map((a) => a.id)), ...unlocks]);
     }, 1200);
   }
 
@@ -768,7 +769,7 @@ function startNight(back: () => void) {
     const list = document.getElementById('ns-board');
     if (!list) return;
     list.innerHTML = rows?.length
-      ? rows.slice(0, 10).map((r, i) => `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <span class="no-tr">${esc(r.name)}</span> <small>${r.seconds >= DAWN ? '🌅 ' : ''}${fmt(r.seconds)} · lv ${r.level}</small></span><b>💀 ${r.kills.toLocaleString()}</b></li>`).join('')
+      ? rows.slice(0, 10).map((r, i) => `<li><span>${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <span class="no-tr">${esc(r.name)}</span>${levelBadgeHtml(r.earned)} <small>${r.seconds >= DAWN ? '🌅 ' : ''}${fmt(r.seconds)} · lv ${r.level}</small></span><b>💀 ${r.kills.toLocaleString()}</b></li>`).join('')
       : '<li class="fine">No one on the board yet this week. Be the first.</li>';
   }
 

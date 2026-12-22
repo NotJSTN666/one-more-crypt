@@ -5,11 +5,13 @@
 // "@Name" calls a player: a pop-up tells them if their game is open, or the next time it is.
 import { chatProblem, CHAT_MAX, tidyChat } from './chat-filter';
 import { atQuery, bodyHtml, mentions, pickName, suggest } from './chat-mentions';
-import { chatIsMod, chatMentions, chatRecent, deleteChat, OnlineError, seenMentions, sendChat, watchChat, type ChatLine } from './online';
+import { chatIsMod, chatMentions, chatRecent, deleteChat, OnlineError, playersEarned, seenMentions, sendChat, watchChat, type ChatLine } from './online';
 import { esc } from './ui';
 import { pxi } from './pixel-icons';
 import { sfx } from './audio';
 import { chatTime } from './chat-time';
+import { askLevels, knownBadgeHtml, levelBadgeHtml } from './levels-ui';
+import { meta } from './meta';
 
 interface ChatHost {
   /** The signed-in player's account id and chosen name, or null for a guest or nobody. */
@@ -292,11 +294,25 @@ const fullTime = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'full', timeStyle: 'short' });
 };
 
+/** The level badge after a name: yours from this device, everyone else's once looked up. */
+const badgeOf = (id: string) => (id === host?.me()?.id ? levelBadgeHtml(meta.earned) : knownBadgeHtml('id', id));
+
+/** Look up the levels of everyone shown, and put them by their names when they arrive. */
+function paintLevels() {
+  if (!drawer) return;
+  const me = host?.me()?.id;
+  askLevels('id', visible().map((l) => l.user_id).filter((id) => id !== me), playersEarned, () => {
+    const list = drawer?.querySelector<HTMLElement>('.chat-list');
+    if (!list) return;
+    list.querySelectorAll<HTMLElement>('.chat-lv').forEach((el) => (el.innerHTML = badgeOf(el.dataset.lv ?? '')));
+  });
+}
+
 function lineHtml(l: ChatLine): string {
   const me = host?.me();
   const mine = l.user_id === me?.id;
   const atMe = !mine && Boolean(me && mentions(l.body, me.name));
-  return `<li class="chat-line${mine ? ' mine' : ''}${atMe ? ' at-me' : ''}" data-id="${l.id}"><button class="chat-name" data-user="${esc(l.user_id)}" data-name="${esc(l.name)}" ${mine ? 'disabled' : ''}>${esc(l.name)}</button><time datetime="${esc(l.created_at)}" title="${esc(fullTime(l.created_at))}">${chatTime(l.created_at)}</time>${mod ? `<button class="chat-del" data-del="${l.id}" aria-label="Delete message" title="Delete for everyone">✕</button>` : ''}<p>${bodyHtml(l.body, me?.name)}</p></li>`;
+  return `<li class="chat-line${mine ? ' mine' : ''}${atMe ? ' at-me' : ''}" data-id="${l.id}"><button class="chat-name" data-user="${esc(l.user_id)}" data-name="${esc(l.name)}" ${mine ? 'disabled' : ''}>${esc(l.name)}</button><span class="chat-lv" data-lv="${esc(l.user_id)}">${badgeOf(l.user_id)}</span><time datetime="${esc(l.created_at)}" title="${esc(fullTime(l.created_at))}">${chatTime(l.created_at)}</time>${mod ? `<button class="chat-del" data-del="${l.id}" aria-label="Delete message" title="Delete for everyone">✕</button>` : ''}<p>${bodyHtml(l.body, me?.name)}</p></li>`;
 }
 
 function visible(): ChatLine[] {
@@ -312,6 +328,7 @@ function addLine(l: ChatLine) {
   list.insertAdjacentHTML('beforeend', lineHtml(l));
   while (list.children.length > 200) list.firstElementChild?.remove();
   if (atEnd || l.user_id === host?.me()?.id) list.scrollTop = list.scrollHeight;
+  paintLevels();
 }
 
 function footHtml(): string {
@@ -340,6 +357,7 @@ export function openChat() {
   markRead();
   paintTyping();
   void checkMod();
+  paintLevels();
   requestAnimationFrame(() => drawer?.classList.add('open'));
 }
 

@@ -21,8 +21,8 @@ what's new. Anyone can add a row by hand.
 | R-003 | Post on Discord asking players to tick Races in their profile for race alerts | Maker | Dec 13 | Dec 14 | Open | Claude drafts it on request. 1 player had race alerts on as of Dec 13. |
 | R-004 | Check Daily #61, the first with the late-Daily rules and Melt: runs, floors and feedback against #60 | Update manager | Dec 13 | Dec 14 | Open | Daily #60 had 73 runs. |
 | R-005 | Measure live races a week after race calls shipped: calls for racers, races started, race-alert sign-ups | Update manager | Dec 13 | Dec 20 | Open | Baseline Dec 13: 3 race calls, 1 player with alerts on. |
-| R-006 | Show level badges in chat, Crypt Race lobbies and the Night Shift and Horde boards | Claude | Dec 13 | Dec 20 | Open | "Left for later" in `docs/backlog.md` (Player levels). |
-| R-007 | Pay level gifts at the end of Night Shift, Horde and Grave Shift runs, not only crypt runs | Claude | Dec 13 | Dec 27 | Open | "Left for later" in `docs/backlog.md` (Player levels). |
+| R-006 | Show level badges in chat, Crypt Race lobbies and the Night Shift and Horde boards | Claude | Dec 13 | Dec 20 | Done | "Left for later" in `docs/backlog.md` (Player levels). |
+| R-007 | Pay level gifts at the end of Night Shift, Horde and Grave Shift runs, not only crypt runs | Claude | Dec 13 | Dec 27 | Done | "Left for later" in `docs/backlog.md` (Player levels). |
 | R-008 | Plan a season for after Midwinter: Jan 6 to Oct 19 has none | Update manager | Dec 13 | Dec 27 | Open | Plan goes in `docs/update-plan.md` for the maker to pick. |
 | R-009 | Wrap up Midwinter: last gift days, season items leaving the Ossuary, What's new and a post | Maker + Claude | Dec 13 | Jan 5, 2027 | Open | Midwinter ends Jan 6. |
 | R-010 | Plan something for Daily #100 on Jan 21, 2027 | Update manager | Dec 13 | Jan 7, 2027 | Open | Needs to be built and tested before Jan 21. |

@@ -107,6 +107,8 @@ describe('bring a friend', () => {
   it('pays Laurels for racing, and Laurels unlock trails, finishers and titles', () => {
     meta.vault = false;
     meta.race = { laurels: 0, races: 0, wins: 0, trail: '', finisher: '' };
+    // (every level already paid, so only the races' own Souls are counted here)
+    meta.levelPaid = 99;
     const souls = meta.souls;
     // losing to a ghost earns no Laurel; beating one earns 1; a live race 1, or 3 for the win
     expect(finishRace(false, false, 25).laurels).toBe(0);

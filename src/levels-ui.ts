@@ -15,6 +15,40 @@ export function levelBadgeHtml(earned: unknown): string {
   return ` <span class="lv-badge lv-${levelBadge(level).id}" title="Level ${level}" aria-label="level ${level}">${levelText(level)}</span>`;
 }
 
+// ---- badges where the name comes without its Souls (the chat, a race lobby): looked up once and
+// kept a few minutes. A player who can't be looked up (a guest) has no badge. ----
+
+type By = 'id' | 'name';
+const known = new Map<string, { earned: number | null; at: number }>();
+const asking = new Set<string>();
+const FRESH_MS = 5 * 60_000;
+
+/** The badge of a player by account id or name, or '' until it has been looked up (see askLevels). */
+export function knownBadgeHtml(by: By, key: string): string {
+  const k = known.get(`${by}:${key}`);
+  return k && k.earned !== null ? levelBadgeHtml(k.earned) : '';
+}
+
+/** Look up the players not looked up lately, and say when there's something new to show. */
+export function askLevels(by: By, keys: string[], fetch: (by: By, keys: string[]) => Promise<Record<string, unknown>>, then: () => void = () => {}) {
+  const now = Date.now();
+  const ask = [...new Set(keys)].filter((k) => k && !asking.has(`${by}:${k}`) && !(now - (known.get(`${by}:${k}`)?.at ?? 0) < FRESH_MS)).slice(0, 100);
+  if (!ask.length) return;
+  for (const k of ask) asking.add(`${by}:${k}`);
+  const keep = (found: Record<string, unknown>) => {
+    for (const k of ask) {
+      asking.delete(`${by}:${k}`);
+      const n = Number(found[k]);
+      // (a lookup that failed keeps what was known, and isn't tried again for a few minutes)
+      known.set(`${by}:${k}`, { earned: k in found && Number.isFinite(n) ? n : known.get(`${by}:${k}`)?.earned ?? null, at: Date.now() });
+    }
+  };
+  void fetch(by, ask).then((found) => {
+    keep(found);
+    then();
+  }, () => keep({}));
+}
+
 /** What a reward brings beyond its Souls, in words: "Wickweave cloak", "title “Lamplighter”". */
 export function rewardWords(r: LevelReward): string[] {
   const out: string[] = [];

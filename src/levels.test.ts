@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { auraUnlocked, lookUnlocked, meta, payLevels, titleUnlocked } from './meta';
+import { auraUnlocked, finishHordeMeta, finishRace, levelUnlocks, lookUnlocked, meta, payLevels, titleUnlocked } from './meta';
+import { askLevels, knownBadgeHtml } from './levels-ui';
 import {
   AURA_BY_ID, LEVEL_PIECES, LEVEL_TABLE, LEVEL_MAX, LEVEL_TITLES, LOOK_BY_ID, TITLE_BY_ID,
   levelBadge, levelFor, levelProgress, levelReward, levelSouls, nextLevelPiece,
@@ -85,6 +86,42 @@ describe('player levels', () => {
     meta.earned = levelSouls(43);
     expect(payLevels()[0].detail).toBe(`+${levelReward(43).souls.toLocaleString()} Souls`);
     expect(meta.levelPaid).toBe(43);
+  });
+
+  it('pays the levels a Horde run or a race reached, once, and says which cloak or aura they opened', () => {
+    meta.vault = false;
+    meta.levelPaid = 14;
+    meta.looksSeen = ['lvwickweave'];
+    meta.souls = 0;
+    meta.earned = levelSouls(15) - 20;
+    const horde = finishHordeMeta(1, 100, 2, 0);
+    const paid = levelReward(15).souls;
+    expect(levelFor(meta.earned)).toBe(15);
+    expect(horde.level).toEqual({ before: levelSouls(15) - 20, after: meta.earned });
+    expect(horde.unlocks.map((n) => n.title)).toEqual(['Level 15!', 'New aura: Tallow Sparks']);
+    expect(meta.souls).toBe(horde.souls + horde.feats.reduce((n, f) => n + f.souls, 0) + paid);
+    // the same level is never paid or announced again
+    expect(levelUnlocks()).toEqual([]);
+    meta.earned = levelSouls(16) - 10;
+    const before = meta.souls;
+    const race = finishRace(false, false, 25);
+    expect(race.unlocks.map((n) => n.title)).toEqual(['Level 16!']);
+    expect(meta.souls).toBe(before + 25 + levelReward(16).souls);
+    expect(finishRace(false, false, 0).unlocks).toEqual([]);
+  });
+
+  it('looks up a badge once for a name that comes without its Souls, and shows none for a guest', async () => {
+    const asked: string[][] = [];
+    const fetch = async (_by: string, keys: string[]) => {
+      asked.push(keys);
+      return { Mossy: levelSouls(42) };
+    };
+    expect(knownBadgeHtml('name', 'Mossy')).toBe('');
+    await new Promise<void>((done) => askLevels('name', ['Mossy', 'Guest12345', 'Mossy'], fetch, done));
+    expect(knownBadgeHtml('name', 'Mossy')).toContain('level 42');
+    expect(knownBadgeHtml('name', 'Guest12345')).toBe('');
+    askLevels('name', ['Mossy', 'Guest12345'], fetch);
+    expect(asked).toEqual([['Mossy', 'Guest12345']]);
   });
 
   it("matches the server's check (supabase/schema.sql)", () => {

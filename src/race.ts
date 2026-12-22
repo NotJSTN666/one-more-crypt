@@ -24,7 +24,8 @@
 import { HERO_BY_ID } from './content';
 import { Game } from './game';
 import { codeSeed, ghostOrder, ghostPace, ghostSchedule, MOVE_MS, movesBy, RACE_MS, raceTarget } from './ghost-match';
-import { ONLINE, callForRacers, ghostBySeed, ghostsOf, livePlayers as onlinePlayers, onLiveCall as onlineCall, onLivePlayers as onlinePlayersChange, raceGhosts, raceLink, refreshLiveTag, sendLiveCall as onlineSend, setLiveTag, type LivePlayer, type RaceGhost, type RaceLink } from './online';
+import { ONLINE, callForRacers, ghostBySeed, ghostsOf, playersEarned, livePlayers as onlinePlayers, onLiveCall as onlineCall, onLivePlayers as onlinePlayersChange, raceGhosts, raceLink, refreshLiveTag, sendLiveCall as onlineSend, setLiveTag, type LivePlayer, type RaceGhost, type RaceLink } from './online';
+import { askLevels, knownBadgeHtml, levelBadgeHtml, levelResultHtml } from './levels-ui';
 import { Renderer } from './render';
 import { copyText, siteUrl } from './share';
 import { esc, hideOverlay, on, overlay, showOverlay, toast } from './ui';
@@ -54,7 +55,9 @@ export interface RaceHost {
   /** Stop the run (time is up, or the race was decided): no results screen of the game's own. */
   stop(): void;
   /** Pay out a finished race: Souls and Laurels, and whatever prizes those unlocked. */
-  reward(live: boolean, won: boolean, souls: number, floor: number): { laurels: number; total: number; unlocked: { emoji: string; name: string; what: string }[]; next: { name: string; at: number } | null };
+  reward(live: boolean, won: boolean, souls: number, floor: number): { laurels: number; total: number; unlocked: { emoji: string; name: string; what: string }[]; next: { name: string; at: number } | null; level: { before: number; after: number } };
+  /** This player's lifetime Souls, for the level badge. */
+  earned(): number;
   /** The prize ladder, for the race menu. */
   prizes(): { laurels: number; list: { emoji: string; name: string; what: string; at: number; owned: boolean }[] };
   showTitle(): void;
@@ -331,6 +334,9 @@ function lobbyOrder(r: Race, myId: string): { id: string; name: string; since: n
   return all.sort((a, b) => a.since - b.since || (a.id < b.id ? -1 : 1));
 }
 
+/** A racer's level badge ('' until it's known; the lobby is redrawn every second, so it follows). */
+const lobbyBadge = (mine: boolean, name: string) => (mine ? levelBadgeHtml(host!.earned()) : knownBadgeHtml('name', name));
+
 function drawLobby() {
   const r = race;
   if (!r || !host || r.role !== 'lobby' || r.phase !== 'lobby' || r.away) return;
@@ -341,12 +347,13 @@ function drawLobby() {
   const here = racers.filter((p) => !p.away);
   const notReady = here.filter((p) => !p.ready).length;
   const alone = order.length < 2;
+  askLevels('name', racers.filter((p) => p.id !== me.id).map((p) => p.name), playersEarned);
   // (redrawn every second: keep the page where the player has scrolled it, and don't steal a tap mid-press)
   const top = overlay.scrollTop;
   showOverlay('race', `
     <h2>⚔️ The open race</h2>
     <p class="race-wait"><i></i>${here.length < 2 ? (alone ? 'Waiting for another racer…' : 'Waiting for the others to come back…') : notReady ? `${here.length} here · waiting on ${notReady} to ready up` : 'Everyone is ready!'}</p>
-    <ul class="race-list">${racers.map((p) => `<li class="${p.id === me.id ? 'me' : ''} ${p.ready ? 'ready' : ''}"><span>${esc(p.id === me.id ? `${p.name} (you)` : p.name)}</span><em>${p.away ? 'Playing · called when needed' : p.ready ? '✓ Ready' : 'Not ready'}</em></li>`).join('')}${order.length > MAX_RACERS ? `<li class="more">+${order.length - MAX_RACERS} waiting for the next one</li>` : ''}</ul>
+    <ul class="race-list">${racers.map((p) => `<li class="${p.id === me.id ? 'me' : ''} ${p.ready ? 'ready' : ''}"><span>${esc(p.id === me.id ? `${p.name} (you)` : p.name)}${lobbyBadge(p.id === me.id, p.name)}</span><em>${p.away ? 'Playing · called when needed' : p.ready ? '✓ Ready' : 'Not ready'}</em></li>`).join('')}${order.length > MAX_RACERS ? `<li class="more">+${order.length - MAX_RACERS} waiting for the next one</li>` : ''}</ul>
     <button class="btn ${r.ready ? '' : 'primary'}" id="race-ready">${r.ready ? '↩ Not ready<small>Wait for more racers to join</small>' : '✅ Ready up<small>The race starts when everyone here is ready</small>'}</button>
     ${here.length < 2 ? '<button class="btn" id="race-away">🎮 Play while you wait<small>Your place is kept. We\'ll call you the moment someone joins.</small></button>' : ''}
     <p class="fine">${alone ? (r.calledOut ? 'Players with race alerts on have been told you\'re waiting.' : waited >= 20 ? 'Quiet down here right now. Invite someone below, play while you wait, or race a ghost.' : 'Everyone online has been told you\'re here. Ready up now, or hold off to let more join.') : `Want more racers? Hold off readying up. With ${MAX_RACERS} here it starts straight away.`}</p>
@@ -715,12 +722,19 @@ function inviteListHtml(r: Race): string {
   if (!ONLINE || !host) return '';
   const list = invitable(r);
   const now = Date.now();
+  askLevels('name', list.map((p) => p.name), playersEarned, () => {
+    // (a private room's list is only redrawn when someone comes or goes; the open lobby's every second)
+    const box = document.getElementById('race-invites');
+    if (race !== r || r.phase !== 'lobby' || !box) return;
+    box.innerHTML = inviteListHtml(r);
+    wireInvites(r);
+  });
   return `<h3 class="shop-head race-invite-head">📨 Invite someone online</h3>${
     list.length
       ? `<ul class="race-invite">${list.map((p) => {
           const sent = r.invited.get(p.id);
           const state = sent?.no ? 'Not now' : sent && now - sent.at < 60_000 ? 'Invited ✓' : 'Invite';
-          return `<li><span><b class="pname">${esc(p.name)}</b><small>${esc(DOING[p.doing] ?? 'in the crypt')}</small></span><button class="btn" data-invite="${esc(p.id)}" data-name="${esc(p.name)}" ${state === 'Invite' ? '' : 'disabled'}>${state}</button></li>`;
+          return `<li><span><b><span class="pname">${esc(p.name)}</span>${lobbyBadge(false, p.name)}</b><small>${esc(DOING[p.doing] ?? 'in the crypt')}</small></span><button class="btn" data-invite="${esc(p.id)}" data-name="${esc(p.name)}" ${state === 'Invite' ? '' : 'disabled'}>${state}</button></li>`;
         }).join('')}</ul>`
       : '<p class="fine">Nobody else who can be invited is online right now. Everyone online still hears that you\'re waiting.</p>'
   }`;
@@ -1265,6 +1279,7 @@ function finish() {
       return `<li class="${row.me ? 'me' : ''} ${rank === 1 ? 'won' : ''}"><i>${rank}</i><b>${esc(row.name)}</b><span class="race-big">Floor ${row.res.floor}</span><small>${row.res.kills} kills · ${row.res.dead ? 'fell' : 'still standing'}</small></li>`;
     }).join('')}</ol>
     <p class="earned-line"><b>+${pay} Souls</b>${got.laurels ? `<b class="laurels">+${got.laurels} 🌿 ${got.laurels === 1 ? 'Laurel' : 'Laurels'}</b>` : ''}</p>
+    ${levelResultHtml(got.level.before, got.level.after)}
     ${got.unlocked.map((u) => `<p class="race-prize-won">${u.emoji} <b>${esc(u.name)}</b> unlocked<small>A new ${u.what}. Find it in the Wardrobe.</small></p>`).join('')}
     <p class="fine">${got.next ? `🌿 ${got.total} Laurels · ${got.next.at - got.total} more for <b>${esc(got.next.name)}</b>` : `🌿 ${got.total} Laurels · every race prize is yours`}${got.laurels ? '' : r.kind === 'ghost' ? ' · beat the ghost to earn one' : ''}</p>
     <button class="btn primary" id="race-again">⚔️ Race again</button>
