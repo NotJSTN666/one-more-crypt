@@ -3126,6 +3126,7 @@ function accountChip(lead = ''): string {
     + `<button class="account-chip mute-chip news-chip" id="title-news" aria-label="What's new${newsUnread() ? `, ${newsUnread()} unread` : ''}">${pxi('scroll')}${newsUnread() ? '<i class="news-dot"></i>' : ''}</button>`
     + chatChipHtml()
     + (ONLINE ? `<button class="account-chip mute-chip" id="title-board" aria-label="Leaderboards">${pxi('trophy')}</button>` : '')
+    + (PORTAL ? '' : `<a class="account-chip mute-chip discord-chip" id="title-discord" href="${DISCORD_URL}" target="_blank" rel="noopener" aria-label="Join the Discord">${pxi('discord')}</a>`)
     + `<button class="account-chip mute-chip" id="title-settings" aria-label="Settings">${pxi('gear')}</button>`
     + (PORTAL ? '' : `<button class="account-chip mute-chip kofi-chip ${calmMotion() ? 'still' : ''}" id="title-kofi" aria-label="Support One More Crypt"><span class="kofi-heart" aria-hidden="true">${pxi('heart')}</span></button>`)
     + (PORTAL ? '' : `<button class="account-chip mute-chip merch-chip" id="title-merch" aria-label="Merch shop">${pxi('shirt')}</button>`)

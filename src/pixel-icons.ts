@@ -33,6 +33,9 @@ const PAL: Record<string, string> = {
   G: '#2f6b2c',
   n: '#d08a4a',
   N: '#7a4a1f',
+  d: '#5865f2',
+  e: '#3a44b4',
+  i: '#8d97ff',
 };
 
 
@@ -343,6 +346,25 @@ const ART = {
     '..kBk...........',
     '.kBk............',
     '..k.............',
+  ],
+  // Discord's smiling controller, for the link to the game's server
+  discord: [
+    '................',
+    '..kkkk....kkkk..',
+    '.kiiidkkkkdiiik.',
+    '.kiddddddddddek.',
+    '.kiddddddddddek.',
+    'kiddddddddddddek',
+    'kiddhhddddhhddek',
+    'kidhhhhddhhhhdek',
+    'kidhhhhddhhhhdek',
+    'kiddhhddddhhddek',
+    'kiddddddddddddek',
+    'kidedddddddeddek',
+    'kiddeeeeeeeedeek',
+    '.kiddekkkkeddek.',
+    '..kkkk....kkkk..',
+    '................',
   ],
   // ❔ How to play
   help: [

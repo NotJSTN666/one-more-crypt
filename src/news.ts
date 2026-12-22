@@ -37,6 +37,7 @@ export const NEWS: NewsDay[] = [
       "🪜 From today's crypt (#70), the Daily works like Endless and the story: if you're standing on the stairs when they open, wait to go down.",
       "⬆️ Level gifts now arrive at the end of a Night Shift, a Horde run or a Crypt Race too. Before, they waited for your next run in the crypt. Those screens also show your level bar.",
       "🏷️ Level badges now sit by names in the chat, in the Crypt Race lobby, and on the boards you see after a Horde run or a Night Shift.",
+      "💬 The Discord now has its own button at the top of the title screen, next to the leaderboards.",
     ],
     go: ['daily'],
   },

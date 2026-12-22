@@ -927,6 +927,7 @@ h2.dead {
   line-height: 1;
 }
 
+.account-chip.discord-chip { display: flex; align-items: center; text-decoration: none; }
 .account-chip.kofi-chip {
   display: flex;
   align-items: center;
@@ -7693,9 +7694,10 @@ html.calm .mw-garland i, html.calm .mw-garland::after { animation: none; }
 /* The title's top row stays one row on phones: the icon chips tighten, and a long name gives way
    (cut short with an ellipsis) before anything wraps under it. */
 .account-row > .account-chip:not(.mute-chip) { flex: 0 1 auto; min-width: 88px; }
-@media (max-width: 420px) {
+@media (max-width: 460px) {
+  .account-row { column-gap: 3px; }
   .account-row .icon-btn .pxi, .account-row .mute-chip .pxi { width: 20px; height: 20px; }
-  .account-chip.mute-chip { padding: 4px 5px; }
+  .account-chip.mute-chip { padding: 4px 3px; }
 }
 
 /* ---------- yesterday's Daily, as a film ---------- */
