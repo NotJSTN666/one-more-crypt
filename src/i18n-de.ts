@@ -1976,5 +1976,6 @@ const T: Record<string, string> = {
   "Lantern Hood, headwear": "Laternenkapuze, Kopfschmuck",
   "taken {0}×": "{0}× genommen",
   "🌍 Much more of the game now shows in your language: the Wardrobe, the Ossuary, the Grimoire, unlock hints, achievements, titles, companions and Hall pieces. This covers Spanish, Portuguese, French, German, Italian, Polish, Turkish and Indonesian.": "🌍 Viel mehr vom Spiel erscheint jetzt in deiner Sprache: die Garderobe, das Beinhaus, das Grimoire, Freischalthinweise, Erfolge, Titel, Begleiter und Hallenstücke. Das gilt für Spanisch, Portugiesisch, Französisch, Deutsch, Italienisch, Polnisch, Türkisch und Indonesisch.",
+  "Entering a floor deals {0} damage to all foes, plus {1}% of each foe's max health (half on bosses). You take {2}.": "Betrittst du eine Ebene, erleiden alle Gegner {0} Schaden plus {1}% ihrer max. Gesundheit (Bosse die Hälfte). Du erleidest {2}.",
 };
 export default T;

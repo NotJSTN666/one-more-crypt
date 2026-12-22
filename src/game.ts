@@ -306,6 +306,8 @@ export interface RunConfig {
   dicecap?: boolean;
   /** Waiting on the stairs once they open takes them (log version 32 and later; Daily, Endless and the story): see DROP_LOG_VERSION. */
   drop?: boolean;
+  /** The Hellfire Pact also burns a share of each foe's max health (log version 33 and later; Daily, Endless and the story): see SCORCH_LOG_VERSION. */
+  scorch?: boolean;
 }
 
 // ---------- Heat ----------
@@ -613,6 +615,15 @@ export const DICECAP_LOG_VERSION = 31;
  * aren't saved or replayed).
  */
 export const DROP_LOG_VERSION = 32;
+/**
+ * The Hellfire Pact keeps up with deep foes: on top of 2 damage a copy, each copy also takes 1% of
+ * every foe's max health as you enter a floor (bosses take half), up to SCORCH_CAP% (BoneCrow420's
+ * report, Dec 21 2026: by floor 140 a flat 40 no longer dented anything). Daily and Endless; always
+ * comes with version 32. The story has it too.
+ */
+export const SCORCH_LOG_VERSION = 33;
+/** The most of a foe's max health the Hellfire Pact's sting can take (in percent). */
+export const SCORCH_CAP = 25;
 /** Each Bone Dice adds this much to the chance of a triple hit. */
 export const DICE_CHANCE = 0.15;
 export const LATE_FROM = 60;
@@ -866,6 +877,13 @@ export class Game {
     return (this.relics[id] ?? 0) + (this.boost[id] ?? 0);
   }
 
+  /** What the Hellfire Pact's copies deal to a foe as you enter a floor (SCORCH_LOG_VERSION adds a share of its max health). */
+  hellfireSting(e: { kind: EnemyKind; maxHp: number }, copies: number): number {
+    if (!this.config.scorch) return copies * 2;
+    const pct = Math.min(copies, SCORCH_CAP);
+    return copies * 2 + Math.floor((e.maxHp * pct) / (isBoss(e) ? 200 : 100));
+  }
+
   /** Whether Bone Dice (its copies, and fused relics') already make every hit triple. */
   diceSure(): boolean {
     return DICE_CHANCE * this.r('dice') >= 1 - 1e-9;
@@ -985,6 +1003,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.scorch && this.config.drop && this.config.dicecap) return `#${SCORCH_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.drop && this.config.dicecap) return `#${DROP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.dicecap) return `#${DICECAP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.paths) return `#${PATHS_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1097,7 +1116,7 @@ export class Game {
     }
     const hell = this.r('hellfire');
     if (hell) {
-      for (const e of this.alive) this.damageEnemy(e, hell * 2, 'hellfire');
+      for (const e of this.alive) this.damageEnemy(e, this.hellfireSting(e, hell), 'hellfire');
       if (this.player.hp > 1) {
         this.player.hp -= 1;
         this.events.push({ t: 'hurt', amount: 1, src: 'your Hellfire Pact' });
@@ -3727,9 +3746,10 @@ export class Game {
     const paths = Number(m[1]) >= PATHS_LOG_VERSION && mode !== 'horde';
     const dicecap = Number(m[1]) >= DICECAP_LOG_VERSION && mode !== 'horde';
     const drop = Number(m[1]) >= DROP_LOG_VERSION && mode !== 'horde';
+    const scorch = Number(m[1]) >= SCORCH_LOG_VERSION && mode !== 'horde';
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}), ...(dicecap ? { dicecap } : {}), ...(drop ? { drop } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}), ...(dicecap ? { dicecap } : {}), ...(drop ? { drop } : {}), ...(scorch ? { scorch } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

@@ -1976,5 +1976,6 @@ const T: Record<string, string> = {
   "Lantern Hood, headwear": "Tudung Lentera, penutup kepala",
   "taken {0}×": "diambil {0}×",
   "🌍 Much more of the game now shows in your language: the Wardrobe, the Ossuary, the Grimoire, unlock hints, achievements, titles, companions and Hall pieces. This covers Spanish, Portuguese, French, German, Italian, Polish, Turkish and Indonesian.": "🌍 Jauh lebih banyak bagian game kini tampil dalam bahasamu: Lemari, Osuarium, Grimoire, petunjuk membuka, pencapaian, gelar, pendamping, dan hiasan Aula. Ini berlaku untuk bahasa Spanyol, Portugis, Prancis, Jerman, Italia, Polandia, Turki, dan Indonesia.",
+  "Entering a floor deals {0} damage to all foes, plus {1}% of each foe's max health (half on bosses). You take {2}.": "Saat memasuki lantai, memberi {0} damage ke semua musuh, ditambah {1}% HP maks tiap musuh (setengahnya untuk bos). Kamu terkena {2}.",
 };
 export default T;

@@ -696,6 +696,8 @@ export const PATHS_DAILY = 68;
 export const DICECAP_DAILY = 69;
 /** Waiting on the stairs once they open takes them (DROP_LOG_VERSION): Endless now, the Daily from this crypt (#70, December 22 2026). */
 export const DROP_DAILY = 70;
+/** The Hellfire Pact burns a share of each foe's max health (SCORCH_LOG_VERSION): Endless now, the Daily from this crypt (#71, December 23 2026). */
+export const SCORCH_DAILY = 71;
 
 /** Whether relic paths are open yet (from Daily PATHS_DAILY's midnight). */
 export function pathsLive(now = Date.now()): boolean {
@@ -734,6 +736,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
     if (dailyNo >= PATHS_DAILY && config.shroud) config.paths = true;
     if (dailyNo >= DICECAP_DAILY && config.paths) config.dicecap = true;
     if (dailyNo >= DROP_DAILY && config.dicecap) config.drop = true;
+    if (dailyNo >= SCORCH_DAILY && config.drop) config.scorch = true;
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
@@ -756,6 +759,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   if (mode === 'endless' && config.shroud && pathsLive()) config.paths = true;
   if (config.paths) config.dicecap = true;
   if (config.dicecap) config.drop = true;
+  if (config.drop) config.scorch = true;
   return config;
 }
 

@@ -28,7 +28,7 @@ describe('the late rules (log version 26)', () => {
     expect(runConfig('daily', LATE_DAILY).late).toBe(true);
     expect(runConfig('daily', LATE_DAILY).stack).toBe(true);
     const g = new Game('endless', 7, 0, runConfig('endless', 0));
-    expect(g.header().startsWith('#32|')).toBe(true);
+    expect(g.header().startsWith('#33|')).toBe(true);
     const back = Game.parseLog(g.header() + 'W', 'endless').config;
     expect(back.late).toBe(true);
     expect(back.stack).toBe(true);

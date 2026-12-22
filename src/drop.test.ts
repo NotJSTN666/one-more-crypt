@@ -64,7 +64,7 @@ describe('waiting on the open stairs takes them (log version 32)', () => {
   });
 
   it('logs as version 32 in Endless now and the Daily from its number, never the Horde', () => {
-    const g = new Game('endless', 7, 0, runConfig('endless', 0));
+    const g = new Game('endless', 7, 0, { ...runConfig('endless', 0), scorch: undefined });
     expect(g.config.drop).toBe(true);
     expect(g.header().startsWith(`#${DROP_LOG_VERSION}|`)).toBe(true);
     const parsed = Game.parseLog(g.header() + 'W', 'endless').config;

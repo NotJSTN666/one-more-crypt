@@ -23,6 +23,14 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-23',
+    title: 'Hellfire in the Daily',
+    notes: [
+      "☄️ From today's crypt (#71), the Hellfire Pact works in the Daily the way it does in Endless: each copy also takes 1% of every foe's max health when you enter a floor (bosses take half), up to 25%.",
+    ],
+    go: ['daily'],
+  },
+  {
     date: '2026-12-22',
     title: 'Wait on the stairs in the Daily',
     notes: [
@@ -44,6 +52,7 @@ export const NEWS: NewsDay[] = [
       "🌩️ Thunderhead's card now says how it works: every 5th turn, each bolt strikes a random foe, so one foe can be hit more than once. Thanks to Mace for asking.",
       "🔥 Before you've opened Heat, the Endless hero screen now says what it is and how to open it: reach floor 150 in Endless. Each Heat level adds one more rule and pays 20% more Souls.",
       "🌍 Much more of the game now shows in your language: the Wardrobe, the Ossuary, the Grimoire, unlock hints, achievements, titles, companions and Hall pieces. This covers Spanish, Portuguese, French, German, Italian, Polish, Turkish and Indonesian.",
+      "☄️ The Hellfire Pact now keeps up on deep floors in Endless and the story. Each copy still deals 2 damage to every foe when you enter a floor, and now also takes 1% of each foe's max health (bosses take half), up to 25%. Thanks to BoneCrow420 for the report.",
     ],
     fixes: [
       "🕯️ Night Shift: picking the Necromancer's Bone Legion on a level-up forged Spirit Legion instead of levelling it, and once Spirit Legion was forged, the forge could get stuck offering it over and over. Bone Legion now levels up like any other weapon. Thanks to BoneCrow420 for the report.",

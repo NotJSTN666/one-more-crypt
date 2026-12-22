@@ -5423,6 +5423,8 @@ function pathsLine(): string {
 
 /** Relic text for the run under way: in the Horde, what works floor by floor works wave by wave. */
 function relicText(text: string): string {
+  // Runs from before SCORCH_LOG_VERSION (and the Horde) keep the Hellfire Pact's flat sting.
+  if (game && !game.config.scorch) text = text.replace(/ to all foes, plus \d+% of each foe's max health \(half on bosses\)\./g, ' to all foes.');
   if (game?.mode !== 'horde') return text;
   return text
     .replace(/when you enter a floor/g, 'when each wave starts')
@@ -6580,6 +6582,7 @@ function startStory(q: Quest, ghost: GhostInfo | null) {
     missile: true,
     retune: true,
     drop: true,
+    scorch: true,
     story: {
       start: d.floors[0],
       end: d.floors[1],
