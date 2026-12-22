@@ -1977,5 +1977,12 @@ const T: Record<string, string> = {
   "taken {0}×": "{0}× alındı",
   "🌍 Much more of the game now shows in your language: the Wardrobe, the Ossuary, the Grimoire, unlock hints, achievements, titles, companions and Hall pieces. This covers Spanish, Portuguese, French, German, Italian, Polish, Turkish and Indonesian.": "🌍 Oyunun çok daha fazlası artık senin dilinde: Gardırop, Kemiklik, Büyü Kitabı, kilit açma ipuçları, başarımlar, unvanlar, yoldaşlar ve Salon parçaları. Bu İspanyolca, Portekizce, Fransızca, Almanca, İtalyanca, Lehçe, Türkçe ve Endonezce için geçerli.",
   "Entering a floor deals {0} damage to all foes, plus {1}% of each foe's max health (half on bosses). You take {2}.": "Bir kata girince tüm düşmanlara {0} hasar, artı her birinin azami canının %{1}'i kadar hasar verir (boss'lara yarısı). Sen {2} hasar alırsın.",
+  "Custom": "Özel",
+  "Arrows: Custom": "Oklar: Özel",
+  "Move the controls": "Tuşları taşı",
+  "Drag the arrows and WAIT anywhere on the screen": "Okları ve bekleme tuşunu ekranda istediğin yere sürükle",
+  "Drag the arrows and WAIT where you want them.": "Okları ve bekleme tuşunu istediğin yere sürükle.",
+  "Reset": "Sıfırla",
+  "Done": "Tamam",
 };
 export default T;

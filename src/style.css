@@ -526,6 +526,39 @@ html.pad-right #dpad .bow-pad { grid-area: 1 / 4; }
 #dpad [data-dir='1,0'] { grid-area: 2 / 3; }
 #dpad [data-dir='0,1'] { grid-area: 3 / 2; }
 
+/* Dragged to spots of the player's own (Move the controls): the arrows and WAIT leave the column
+   and stand at --ax/--ay and --wx/--wy (main.ts, placeCustomPad). See-through over the board. */
+@media (pointer: coarse) {
+  html.pad-free #dpad { display: block; position: fixed; inset: 0; z-index: 5; margin: 0; padding: 0; pointer-events: none; }
+  html.pad-free #dpad button { position: absolute; width: var(--cw); height: var(--ch); margin: 0; pointer-events: auto; touch-action: none; }
+  /* the gaps between the arrows don't pass a stray tap to the board under them */
+  html.pad-free #dpad::before { content: ''; position: absolute; left: var(--ax); top: var(--ay); width: calc(3 * var(--cw) + 12px); height: calc(3 * var(--ch) + 12px); pointer-events: auto; touch-action: none; }
+  html.pad-free #dpad [data-dir='0,-1'] { left: calc(var(--ax) + var(--cw) + 6px); top: var(--ay); }
+  html.pad-free #dpad [data-dir='-1,0'] { left: var(--ax); top: calc(var(--ay) + var(--ch) + 6px); }
+  html.pad-free #dpad [data-dir='1,0'] { left: calc(var(--ax) + 2 * var(--cw) + 12px); top: calc(var(--ay) + var(--ch) + 6px); }
+  html.pad-free #dpad [data-dir='0,1'] { left: calc(var(--ax) + var(--cw) + 6px); top: calc(var(--ay) + 2 * var(--ch) + 12px); }
+  html.pad-free #dpad .bow-pad { left: calc(var(--ax) + 2 * var(--cw) + 12px); top: var(--ay); }
+  html.pad-free #dpad [data-dir='0,0'] { left: var(--wx); top: var(--wy); width: var(--ww); height: var(--wh); }
+  html.pad-free #dpad.arrows-over button:not(.wait), html.pad-free #dpad.wait-over .wait { opacity: 0.8; color: var(--text); border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+  html.pad-free.pad-hidden #dpad { display: block; }
+  html.pad-free.pad-hidden #dpad::before, html.pad-free.pad-hidden #dpad button:not(.wait) { display: none; }
+  html.pad-free.pad-hidden #wait-btn:not([hidden]) { display: none; }
+}
+
+/* Moving them: the board shows, the pieces stand out, and the menu is one small bar. */
+html.pad-editing #overlay { background: none; backdrop-filter: none; animation: none; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+html.pad-editing #overlay > .panel { animation: none !important; transform: none !important; }
+html.pad-editing body.menu #app { visibility: visible; }
+html.pad-editing #chat-fab { display: none; }
+html.pad-editing #stage, html.pad-editing #relic-bar, html.pad-editing #tip, html.pad-editing #coach { filter: brightness(0.6); }
+html.pad-editing #dpad button, html.pad-editing.pad-hidden #wait-btn { border-color: var(--gold); color: var(--gold); }
+.pad-bar { position: fixed; left: 50%; transform: translateX(-50%); width: min(94vw, 400px); padding: 10px 12px; background: color-mix(in srgb, var(--panel) 95%, transparent); border: 1px solid var(--gold); text-align: center; transition: opacity 0.15s; }
+.pad-bar.away { opacity: 0; pointer-events: none; }
+.pad-bar > b { font-family: var(--gothic); font-weight: normal; font-size: 22px; color: var(--gold); }
+.pad-bar p { margin: 2px 0 8px; font-family: var(--read); font-size: 14px; color: var(--text); }
+.pad-bar .row { display: flex; gap: 6px; }
+.pad-bar .btn { flex: 1 1 0; margin: 0; padding: 10px 4px; font-size: 11px; }
+
 /* The Ranger's bow: ready to shoot, or lowered so moving always steps. */
 #dpad .bow-pad { grid-area: 1 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 16px; color: #7ee081; border-color: #3e6b40; }
 #dpad .bow-pad small { font-size: 8px; letter-spacing: 1px; }

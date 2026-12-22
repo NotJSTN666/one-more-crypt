@@ -38,6 +38,7 @@ export const NEWS: NewsDay[] = [
       "⬆️ Level gifts now arrive at the end of a Night Shift, a Horde run or a Crypt Race too. Before, they waited for your next run in the crypt. Those screens also show your level bar.",
       "🏷️ Level badges now sit by names in the chat, in the Crypt Race lobby, and on the boards you see after a Horde run or a Night Shift.",
       "💬 The Discord now has its own button at the top of the title screen, next to the leaderboards.",
+      "✋ On a phone or tablet, you can now put the arrows and the WAIT button anywhere on the screen. Open Settings or the pause menu, tap Move the controls and drag them. Upright and sideways each keep their own spots.",
     ],
     go: ['daily'],
   },

@@ -1977,5 +1977,12 @@ const T: Record<string, string> = {
   "taken {0}×": "{0}× genommen",
   "🌍 Much more of the game now shows in your language: the Wardrobe, the Ossuary, the Grimoire, unlock hints, achievements, titles, companions and Hall pieces. This covers Spanish, Portuguese, French, German, Italian, Polish, Turkish and Indonesian.": "🌍 Viel mehr vom Spiel erscheint jetzt in deiner Sprache: die Garderobe, das Beinhaus, das Grimoire, Freischalthinweise, Erfolge, Titel, Begleiter und Hallenstücke. Das gilt für Spanisch, Portugiesisch, Französisch, Deutsch, Italienisch, Polnisch, Türkisch und Indonesisch.",
   "Entering a floor deals {0} damage to all foes, plus {1}% of each foe's max health (half on bosses). You take {2}.": "Betrittst du eine Ebene, erleiden alle Gegner {0} Schaden plus {1}% ihrer max. Gesundheit (Bosse die Hälfte). Du erleidest {2}.",
+  "Custom": "Eigene",
+  "Arrows: Custom": "Pfeile: Eigene",
+  "Move the controls": "Steuerung verschieben",
+  "Drag the arrows and WAIT anywhere on the screen": "Zieh die Pfeile und den Warten-Knopf an jede Stelle des Bildschirms",
+  "Drag the arrows and WAIT where you want them.": "Zieh die Pfeile und den Warten-Knopf dorthin, wo du sie haben willst.",
+  "Reset": "Zurücksetzen",
+  "Done": "Fertig",
 };
 export default T;

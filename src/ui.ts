@@ -13,11 +13,11 @@ export let screen = '';
 export let overlayShownAt = 0;
 
 /** Screens shown during a run keep the board visible behind them; the rest are menus. */
-const RUN_SCREENS = ['choose', 'event', 'pause', 'fused', 'build'];
+const RUN_SCREENS = ['choose', 'event', 'pause', 'fused', 'build', 'pad-edit'];
 
 /** Long screens get a small Back pinned at the top, so leaving doesn't mean scrolling to the end. */
 /** Screens that bring their own way out (a play area's bar, or no way back at all). */
-const OWN_EXIT = ['title', 'hollow', 'nightshift'];
+const OWN_EXIT = ['title', 'hollow', 'nightshift', 'pad-edit-menu'];
 
 /**
  * The button a screen's top-left Back presses: its Back, or else its Title (or a sign-in's Skip). Every menu screen

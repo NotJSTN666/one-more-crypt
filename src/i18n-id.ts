@@ -1977,5 +1977,12 @@ const T: Record<string, string> = {
   "taken {0}×": "diambil {0}×",
   "🌍 Much more of the game now shows in your language: the Wardrobe, the Ossuary, the Grimoire, unlock hints, achievements, titles, companions and Hall pieces. This covers Spanish, Portuguese, French, German, Italian, Polish, Turkish and Indonesian.": "🌍 Jauh lebih banyak bagian game kini tampil dalam bahasamu: Lemari, Osuarium, Grimoire, petunjuk membuka, pencapaian, gelar, pendamping, dan hiasan Aula. Ini berlaku untuk bahasa Spanyol, Portugis, Prancis, Jerman, Italia, Polandia, Turki, dan Indonesia.",
   "Entering a floor deals {0} damage to all foes, plus {1}% of each foe's max health (half on bosses). You take {2}.": "Saat memasuki lantai, memberi {0} damage ke semua musuh, ditambah {1}% HP maks tiap musuh (setengahnya untuk bos). Kamu terkena {2}.",
+  "Custom": "Kustom",
+  "Arrows: Custom": "Panah: Kustom",
+  "Move the controls": "Pindahkan tombol",
+  "Drag the arrows and WAIT anywhere on the screen": "Seret panah dan tombol tunggu ke mana saja di layar",
+  "Drag the arrows and WAIT where you want them.": "Seret panah dan tombol tunggu ke tempat yang kamu mau.",
+  "Reset": "Atur ulang",
+  "Done": "Selesai",
 };
 export default T;

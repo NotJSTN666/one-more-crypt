@@ -45,6 +45,7 @@ import { showWardrobe } from './wardrobe';
 import { IMPACT, animateReveal, playFusion, tintOf } from './fusefx';
 import { howToHtml, startHowTo } from './howto';
 import { RELIC_COACH, TUTORIAL } from './tutorial';
+import { boxesMeet, padBox, padShape, padSizes, placePad, spotOf, stepAside, type Box, type PadPiece, type PadSpots, type PadView } from './pad-layout';
 import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, discordHtml, followXHtml, followTikTokHtml, kofiHtml, merchHtml, SHOP_URL, PROMO, playTime, shareText, siteUrl } from './share';
 import { bannerDone, bannerDue, installMode, onInstallChange, promptInstall, setupInstall, snoozeBanner } from './install';
 import { bountiesHtml, bountyList, progressBounties } from './bounties';
@@ -115,6 +116,9 @@ const PAD_SIDES = [
 ] as const;
 const padSize = () => PAD_SIZES[save.padSize] ?? PAD_SIZES[0];
 const padSide = () => PAD_SIDES[save.padSide] ?? PAD_SIDES[0];
+/** Whether the player dragged the arrows and WAIT to spots of their own, and the Arrow position setting's name for it. */
+const padMoved = () => Boolean(save.padSpots.tall || save.padSpots.wide);
+const padSideName = () => (padMoved() ? 'Custom' : padSide().name);
 /** The player's display settings, applied to the board. */
 function applyDisplay() {
   renderer.shakeOn = !save.shakeOff;
@@ -134,10 +138,158 @@ applyDisplay();
 const touchScreen = () => matchMedia('(pointer: coarse)').matches;
 /** The arrow settings' next value, round and back to the first. */
 function stepPad(what: 'padSize' | 'padSide') {
-  save[what] = ((save[what] || 0) + 1) % (what === 'padSize' ? PAD_SIZES : PAD_SIDES).length;
+  if (what === 'padSide' && padMoved()) {
+    // from the player's own spots, back to the first of the ready-made ones
+    save.padSpots = {};
+    save.padSide = 0;
+  } else save[what] = ((save[what] || 0) + 1) % (what === 'padSize' ? PAD_SIZES : PAD_SIDES).length;
   writeSave(save);
   applyDisplay();
   fitBoard();
+}
+
+/** The screen as the arrows see it: everything under the HUD. */
+const padView = (): PadView => ({ width: window.innerWidth, height: window.innerHeight, top: $('hud').offsetTop + $('hud').offsetHeight });
+
+/** Put the arrows and WAIT where the player dragged them, if they did (see showPadEditor). Over the board they turn see-through. */
+function placeCustomPad(spots = save.padSpots[padShape(window.innerWidth, window.innerHeight)]) {
+  const free = Boolean(spots) && touchScreen();
+  document.documentElement.classList.toggle('pad-free', free);
+  if (!spots || !free) return null;
+  const view = padView();
+  const { k, hide } = padSize();
+  const at = placePad(spots, k, hide, view);
+  const { cw, ch } = padSizes(k, hide, view);
+  const pad = $('dpad');
+  const set = (name: string, v: number) => pad.style.setProperty(name, `${Math.round(v)}px`);
+  set('--ax', at.arrows.left);
+  set('--ay', at.arrows.top);
+  set('--cw', cw);
+  set('--ch', ch);
+  set('--wx', at.wait.left);
+  set('--wy', at.wait.top);
+  set('--ww', at.wait.width);
+  set('--wh', at.wait.height);
+  const board = canvas.getBoundingClientRect();
+  pad.classList.toggle('arrows-over', boxesMeet(at.arrows, board, -8));
+  pad.classList.toggle('wait-over', boxesMeet(at.wait, board, -8));
+  return at;
+}
+
+/** Drag the arrows and WAIT anywhere, on the real board. Each drop is kept. */
+function showPadEditor(back: () => void, inRun: boolean) {
+  const shape = () => padShape(window.innerWidth, window.innerHeight);
+  showOverlay(inRun ? 'pad-edit' : 'pad-edit-menu', `
+    <div class="pad-bar">
+      <b>Move the controls</b>
+      <p>Drag the arrows and WAIT where you want them.</p>
+      <div class="row">
+        <button class="btn" id="pad-edit-size">Arrow size: ${padSize().name}</button>
+        <button class="btn" id="pad-edit-reset">Reset</button>
+        <button class="btn primary" id="back">Done</button>
+      </div>
+    </div>`);
+  const root = document.documentElement;
+  root.classList.add('pad-editing');
+  const bar = overlay.querySelector<HTMLElement>('.pad-bar')!;
+  const view = padView;
+
+  /** Where both pieces are now, whether they've been moved before or not. */
+  const boxes = (): { arrows: Box; wait: Box } => {
+    const kept = placeCustomPad();
+    if (kept) return kept;
+    const box = (els: Element[]): Box => {
+      const r = els.map((el) => el.getBoundingClientRect()).filter((b) => b.width);
+      if (!r.length) return { left: 0, top: 0, width: 0, height: 0 };
+      const left = Math.min(...r.map((b) => b.left));
+      const top = Math.min(...r.map((b) => b.top));
+      return { left, top, width: Math.max(...r.map((b) => b.right)) - left, height: Math.max(...r.map((b) => b.bottom)) - top };
+    };
+    return {
+      arrows: box([...document.querySelectorAll('#dpad button[data-dir]:not(.wait)')]),
+      wait: box([padSize().hide ? $('wait-btn') : document.querySelector('#dpad .wait')!]),
+    };
+  };
+  /** The bar goes wherever it covers the least of the two pieces: under the HUD, in the middle or at the bottom. */
+  const moveBar = () => {
+    const v = view();
+    const h = bar.offsetHeight;
+    const now = boxes();
+    const covered = (top: number) => [now.arrows, now.wait].reduce((sum, b) => sum + Math.max(0, Math.min(top + h, b.top + b.height) - Math.max(top, b.top)), 0);
+    const tops = [v.top + 8, (v.height - h) / 2, v.height - h - 8];
+    bar.style.top = `${tops.reduce((best, top) => (covered(top) < covered(best) ? top : best))}px`;
+  };
+
+  let drag: { piece: PadPiece; id: number; dx: number; dy: number; spots: PadSpots; ok: PadSpots } | null = null;
+  const down = (e: PointerEvent) => {
+    if (drag || bar.contains(e.target as Node)) return;
+    const now = boxes();
+    const hit = (b: Box) => b.width > 0 && boxesMeet(b, { left: e.clientX, top: e.clientY, width: 0, height: 0 }, 10);
+    const piece: PadPiece | null = hit(now.wait) ? 'wait' : hit(now.arrows) ? 'arrows' : null;
+    if (!piece) return;
+    e.preventDefault();
+    overlay.setPointerCapture(e.pointerId);
+    const v = view();
+    const spots: PadSpots = { arrows: now.arrows.width ? spotOf(now.arrows, v) : { x: 0.5, y: 0.85 }, wait: spotOf(now.wait, v) };
+    const mid = spots[piece];
+    drag = { piece, id: e.pointerId, dx: mid.x * v.width - e.clientX, dy: mid.y * v.height - e.clientY, spots, ok: spots };
+    bar.classList.add('away');
+  };
+  const move = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const v = view();
+    const { k, hide } = padSize();
+    const size = padSizes(k, hide, v);
+    const box = padBox({ x: (e.clientX + drag.dx) / v.width, y: (e.clientY + drag.dy) / v.height }, size[drag.piece], v);
+    const other: PadPiece = drag.piece === 'wait' ? 'arrows' : 'wait';
+    // The other one steps aside when this one is dragged onto it (and back, if it moves on).
+    const rest = padBox(drag.spots[other], size[other], v);
+    const aside = hide ? rest : stepAside(box, rest, v);
+    if (!aside) return;
+    drag.ok = { ...drag.ok, [drag.piece]: spotOf(box, v), [other]: spotOf(aside, v) };
+    placeCustomPad(drag.ok);
+  };
+  const up = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.ok !== drag.spots) {
+      save.padSpots = { ...save.padSpots, [shape()]: drag.ok };
+      writeSave(save);
+      sfx.step();
+    }
+    drag = null;
+    bar.classList.remove('away');
+    moveBar();
+  };
+  const leave = new AbortController();
+  const opts = { signal: leave.signal };
+  overlay.addEventListener('pointerdown', down, opts);
+  overlay.addEventListener('pointermove', move, opts);
+  overlay.addEventListener('pointerup', up, opts);
+  overlay.addEventListener('pointercancel', up, opts);
+  window.addEventListener('resize', moveBar, opts);
+  // Any way off this screen (Done, Back, another screen taking over) ends the editing.
+  const watch = new MutationObserver(() => {
+    if (bar.isConnected && !overlay.hidden) return;
+    watch.disconnect();
+    leave.abort();
+    root.classList.remove('pad-editing');
+    placeCustomPad();
+  });
+  watch.observe(overlay, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+  on('#pad-edit-size', () => {
+    stepPad('padSize');
+    overlay.querySelector('#pad-edit-size')!.textContent = `Arrow size: ${padSize().name}`;
+    moveBar();
+  });
+  on('#pad-edit-reset', () => {
+    const { [shape()]: _, ...rest } = save.padSpots;
+    save.padSpots = rest;
+    writeSave(save);
+    fitBoard();
+    moveBar();
+  });
+  on('#back', back);
+  moveBar();
 }
 /** The Brightness setting's next level, round from Brightest back to Normal. */
 function stepBrightness() {
@@ -188,6 +340,7 @@ function fitBoard() {
   const room = desk ? $('stage').clientWidth - 8 : width;
   const size = Math.max(200, Math.min(room, window.innerHeight - reserved));
   renderer.resize(size);
+  placeCustomPad();
 }
 window.addEventListener('resize', fitBoard);
 
@@ -1438,7 +1591,8 @@ function showSettings(back: () => void, openThemes = false) {
     <button class="btn setting-row ${save.brightness ? 'on' : ''}" id="set-bright"><span>☀️ Brightness</span><b>${brightLevel(save.brightness).name}</b><small>Lifts the dark on the board, if the crypt is hard to see. Tap to change</small></button>
 ${touchScreen() ? `
     <button class="btn setting-row ${save.padSize ? 'on' : ''}" id="set-pad-size"><span>🎮 Arrow size</span><b>${padSize().name}</b><small>How big the on-screen arrows are, or Hidden to move by swiping or tapping the board. Tap to change</small></button>
-    <button class="btn setting-row ${save.padSide ? 'on' : ''}" id="set-pad-side"><span>↔️ Arrow position</span><b>${padSide().name}</b><small>Which side of the screen the arrows sit on. Tap to change</small></button>` : ''}
+    <button class="btn setting-row ${save.padSide || padMoved() ? 'on' : ''}" id="set-pad-side"><span>↔️ Arrow position</span><b>${padSideName()}</b><small>Which side of the screen the arrows sit on. Tap to change</small></button>
+    <button class="btn setting-row" id="set-pad-move"><span>✋ Move the controls</span><small>Drag the arrows and WAIT anywhere on the screen</small></button>` : ''}
     ${row('set-calm', '🌀', 'Calm motion', calmChosen(), 'Skip the Soul Forge\'s fusion and soften movement')}
     ${row('set-dmg', '🔢', 'Damage numbers', dmgNumbers(), 'Show the damage over each hit in the Night Shift')}
     ${ONLINE ? `<h3 class="shop-head">Online</h3>
@@ -1488,6 +1642,7 @@ ${touchScreen() ? `
     stepPad('padSide');
     again();
   });
+  on('#set-pad-move', () => showPadEditor(again, false));
   on('#set-calm', () => {
     setCalm(!calmChosen());
     again();
@@ -3829,8 +3984,9 @@ function showPause() {
     <button class="btn" id="bright">☀️ Brightness: ${brightLevel(save.brightness).name}</button>
     ${touchScreen() ? `<div class="row grid2">
       <button class="btn" id="pad-size">🎮 Arrow size: ${padSize().name}</button>
-      <button class="btn" id="pad-side">↔️ Arrows: ${padSide().name}</button>
-    </div>` : ''}
+      <button class="btn" id="pad-side">↔️ Arrows: ${padSideName()}</button>
+    </div>
+    <button class="btn" id="pad-move">✋ Move the controls</button>` : ''}
     <button class="btn" id="abandon">${hordeFight ? 'End the run<small>Your score so far still counts</small>' : raidFight ? 'End the fight<small>Your damage so far still counts</small>' : `Abandon run<small>${daily ? "Counts as today's attempt" : story ? 'Back to Gravesend' : 'Back to the title'}</small>`}</button>
   `);
   portalPlaying(false);
@@ -3872,8 +4028,12 @@ function showPause() {
   on('#pad-side', () => {
     stepPad('padSide');
     const btn = overlay.querySelector('#pad-side');
-    if (btn) btn.textContent = `↔️ Arrows: ${padSide().name}`;
+    if (btn) btn.textContent = `↔️ Arrows: ${padSideName()}`;
   });
+  on('#pad-move', () => showPadEditor(() => {
+    hideOverlay();
+    showPause();
+  }, true));
   on('#help', () => {
     hideOverlay();
     showHelp(() => {

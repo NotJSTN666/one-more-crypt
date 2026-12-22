@@ -1,3 +1,4 @@
+import { readPads, type SavedPads } from './pad-layout';
 import type { RunSubmission } from './online';
 
 // Local save data. Wrapped in try/catch because storage can be blocked
@@ -31,6 +32,8 @@ export interface Save {
   /** The on-screen arrows on touch screens: their size (a PAD_SIZES index) and side (a PAD_SIDES index). */
   padSize: number;
   padSide: number;
+  /** Where the player dragged the arrows and WAIT to, for each way of holding the phone (see pad-layout.ts). */
+  padSpots: SavedPads;
   seenHelp: boolean;
   tutorialDone: boolean;
   /** True once the player has seen (or skipped) the sign-in screen. */
@@ -59,6 +62,7 @@ function empty(): Save {
     brightness: 0,
     padSize: 0,
     padSide: 0,
+    padSpots: {},
     seenHelp: false,
     tutorialDone: false,
     seenLogin: false,
@@ -73,7 +77,8 @@ export function loadSave(): Save {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return empty();
-    return { ...empty(), ...JSON.parse(raw) };
+    const kept = JSON.parse(raw);
+    return { ...empty(), ...kept, padSpots: readPads(kept?.padSpots) };
   } catch {
     return empty();
   }
