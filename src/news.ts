@@ -58,6 +58,7 @@ export const NEWS: NewsDay[] = [
     ],
     fixes: [
       "🕯️ Night Shift: picking the Necromancer's Bone Legion on a level-up forged Spirit Legion instead of levelling it, and once Spirit Legion was forged, the forge could get stuck offering it over and over. Bone Legion now levels up like any other weapon. Thanks to BoneCrow420 for the report.",
+      "🛡️ On phones, each player on the board after a Horde run now fits on one line. Before, the medal, the hero and the name were stacked on three.",
     ],
     go: ['story', 'endless'],
   },
