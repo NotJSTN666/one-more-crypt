@@ -6,7 +6,7 @@
 // A day only shows from its `date` (Central Time), so something that switches on later, like a
 // season, can be written ahead and stays hidden until its day. One entry per date.
 
-export type NewsGo = 'horde' | 'story' | 'howto' | 'settings' | 'wardrobe' | 'endless' | 'daily';
+export type NewsGo = 'horde' | 'night' | 'story' | 'howto' | 'settings' | 'wardrobe' | 'endless' | 'daily';
 
 export interface NewsDay {
   /** The day it went live (YYYY-MM-DD, Central Time); hidden before then. Unique. */
@@ -32,8 +32,9 @@ export const NEWS: NewsDay[] = [
       '🧥 Three pieces earn you a cloak, and all six earn headwear to go with it.',
       '🎁 Got a spare? Give it to another player, or trade two for a piece you still need. Spares left when the week ends turn into 25 Souls each.',
       '🎨 The crypt has a new look. Every hero has their own body and swings their weapon, bosses rise out of the dark and crack apart when they fall, and the forge, chests, shrines and relic picks are places you can see.',
+      '🌙 The Night Shift has a new graveyard, with lamps, fog and sounds for your weapons. Eight relics from the crypt can turn up there, and they forge into four new weapons. The second and third bosses are a little easier.',
     ],
-    go: ['daily', 'endless'],
+    go: ['daily', 'endless', 'night'],
   },
   {
     date: '2026-12-23',

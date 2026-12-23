@@ -1505,7 +1505,7 @@ function newsDay(date: string): string {
 
 const NEWS_GO: Record<NewsGo, string> = {
   horde: `${pxi('shield')} Play the Horde`, story: `${pxi('book')} Go to the story`, howto: `${pxi('help')} How to play`, settings: `${pxi('gear')} Settings`,
-  wardrobe: `${pxi('cloak')} Wardrobe`, endless: `${pxi('infinity')} Play Endless`, daily: `${pxi('candle')} Today's crypt`,
+  wardrobe: `${pxi('cloak')} Wardrobe`, endless: `${pxi('infinity')} Play Endless`, daily: `${pxi('candle')} Today's crypt`, night: `${pxi('moon')} The Night Shift`,
 };
 
 /** What's new: patch notes for every day of updates, newest first. Opening it marks them read. */
@@ -1542,6 +1542,7 @@ function showWhatsNew(back: () => void) {
     b.addEventListener('click', () => {
       const go = b.dataset.go as NewsGo;
       if (go === 'horde') startHorde();
+      else if (go === 'night') nightIntroSeen() ? showNightShift(showTitle) : showNightIntro();
       else if (go === 'story') playStory();
       else if (go === 'howto') showHelp(() => showWhatsNew(back));
       else if (go === 'settings') showSettings(() => showWhatsNew(back));
