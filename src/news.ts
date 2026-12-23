@@ -31,6 +31,7 @@ export const NEWS: NewsDay[] = [
       "⚰️ Grave Goods: each week the crypt gives up six things that belonged to one of its dead. Reach floor 3 in the Daily or Endless and you dig one up, up to three a day. The first each day is always one you're missing. This week it's the Drowned Captain.",
       '🧥 Three pieces earn you a cloak, and all six earn headwear to go with it.',
       '🎁 Got a spare? Give it to another player, or trade two for a piece you still need. Spares left when the week ends turn into 25 Souls each.',
+      '🎨 The crypt has a new look. Every hero has their own body and swings their weapon, bosses rise out of the dark and crack apart when they fall, and the forge, chests, shrines and relic picks are places you can see.',
     ],
     go: ['daily', 'endless'],
   },
