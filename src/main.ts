@@ -1,7 +1,7 @@
 import './style.css';
 import { levelBadgeHtml, levelResultHtml } from './levels-ui';
 import { raceCode as runRaceCode } from './ghost-match';
-import { relicIcon, boonIcon, iconCanvas, iconsFromEmoji } from './relic-icons';
+import { relicIcon, boonIcon, iconCanvas, iconsFromEmoji, restOffScreen } from './relic-icons';
 import { startEmojiIcons } from './emoji-icons';
 import { installPixelIcons, pxi } from './pixel-icons';
 import { THEMES, applyTheme, loadThemeFonts, onThemeMusic, savedTheme, setSeasonWeather, setThemeMusic, theme, themeMusicOn, type ThemeId } from './themes';
@@ -3862,7 +3862,7 @@ function showFused(id: FusedId, first: boolean) {
     fusedCard(id, first, grants, fromFx);
   };
   playFusion({
-    a: a.emoji, b: b.emoji, out: def.emoji, name: def.name, ascended,
+    id, a: a.emoji, b: b.emoji, out: def.emoji, name: def.name, ascended,
     aImg: iconCanvas(`m:${a.id}`), bImg: iconCanvas(`m:${b.id}`), outImg: iconCanvas(`m:${id}`),
     onHandoff: () => card(true),
     target: () => (overlay.querySelector('.fused-emoji .ri') ?? overlay.querySelector('.fused-emoji'))?.getBoundingClientRect() ?? null,
@@ -5551,6 +5551,7 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
     ${boons ? `<h3 class="shop-head">Abyss boons</h3><ul class="build-list">${boons}</ul>` : ''}`
       : `<div class="build-log">${log}</div>`}
     <button class="btn primary" id="back">${back ? 'Back to the choice' : 'Back to the crypt'}</button>`);
+  restOffScreen(overlay);
   on('#tab-build', () => showBuild('build', back));
   on('#tab-log', () => showBuild('log', back));
   on('#back', () => (back ? back() : hideOverlay()));

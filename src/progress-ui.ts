@@ -1,4 +1,4 @@
-import { relicIcon } from './relic-icons';
+import { relicIcon, restOffScreen } from './relic-icons';
 // Screens for progress between runs: choosing a hero, the Ossuary (spend Souls on
 // unlocks) and the Grimoire (relic codex, combos and achievements).
 
@@ -532,6 +532,7 @@ export function showGrimoire(back: () => void, tab: GrimoireTab = 'relics') {
     <div class="tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
     ${body}
     <button class="btn primary" id="back">Back</button>`);
+  restOffScreen(overlay);
   overlay.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
     b.addEventListener('click', () => showGrimoire(back, b.dataset.tab as GrimoireTab)),
   );

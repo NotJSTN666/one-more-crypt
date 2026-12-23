@@ -4,6 +4,7 @@
 import atlas from './assets/relic-icons.png?inline';
 import { ICON_COUNT, ICON_INDEX } from './relic-icon-index';
 import { RELICS } from './relics';
+import { FRAMES, FRAME_MS, framesOf, type Grid } from './icon-motion';
 
 let styled = false;
 function ensureStyle() {
@@ -14,19 +15,100 @@ function ensureStyle() {
   document.head.appendChild(s);
 }
 
+// ---- icons in motion ----
+// A relic's loop (icon-motion.ts) is drawn the first time its icon is shown, a few at a time while
+// the page is idle, and until then (and under Calm motion) the still icon stands in.
+const strips = new Map<string, HTMLCanvasElement>();
+/** All of a relic's frames side by side, 24 pixels each, or null until the icons have loaded. */
+export function motionStrip(id: string): HTMLCanvasElement | null {
+  const had = strips.get(id);
+  if (had) return had;
+  const icon = iconCanvas(`m:${id}`);
+  if (!icon) return null;
+  const px = icon.getContext('2d')!.getImageData(0, 0, 24, 24).data;
+  const still: Grid = new Int32Array(576);
+  for (let k = 0; k < 576; k++) still[k] = px[k * 4 + 3] > 120 ? (px[k * 4] << 16) | (px[k * 4 + 1] << 8) | px[k * 4 + 2] : -1;
+  const c = document.createElement('canvas');
+  c.width = 24 * FRAMES;
+  c.height = 24;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(c.width, 24);
+  framesOf(id, still).forEach((frame, i) => {
+    for (let k = 0; k < 576; k++) {
+      if (frame[k] < 0) continue;
+      const o = (Math.floor(k / 24) * c.width + i * 24 + (k % 24)) * 4;
+      img.data[o] = frame[k] >> 16;
+      img.data[o + 1] = (frame[k] >> 8) & 255;
+      img.data[o + 2] = frame[k] & 255;
+      img.data[o + 3] = 255;
+    }
+  });
+  g.putImageData(img, 0, 0);
+  strips.set(id, c);
+  return c;
+}
+
+const asked = new Set<string>();
+const waiting: string[] = [];
+let moving: HTMLStyleElement | null = null;
+const idle = (f: () => void) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 600 }) : setTimeout(f, 30));
+function nextStrip() {
+  const id = waiting.shift();
+  if (id === undefined) return;
+  const c = motionStrip(id);
+  if (!c) {
+    // (the icons are still loading)
+    waiting.unshift(id);
+    window.setTimeout(nextStrip, 200);
+    return;
+  }
+  const url = c.toDataURL();
+  const img = new Image();
+  img.src = url;
+  const add = () => {
+    if (!moving) {
+      moving = document.createElement('style');
+      moving.textContent = `@keyframes ri-move{from{background-position:0 0}to{background-position:${((FRAMES / (FRAMES - 1)) * 100).toFixed(4)}% 0}}
+.tag .ri,.desc .ri,.grant-chip .ri,.relic-strip .ri,.ri.away{animation-play-state:paused!important}`; // (tiny ones beside words keep still)
+      document.head.appendChild(moving);
+    }
+    moving.sheet?.insertRule(`html:not(.calm) .ri[data-m="${id}"]{background-image:url(${url});background-size:${FRAMES * 100}% 100%;animation:ri-move ${FRAMES * FRAME_MS}ms steps(${FRAMES}) infinite}`, moving.sheet.cssRules.length);
+  };
+  // (ready to paint before it's used, so the icon never blinks out)
+  img.decode().then(add, () => undefined).finally(() => idle(nextStrip));
+}
+/** On a long list, only the icons in view move. */
+export function restOffScreen(root: ParentNode) {
+  if (typeof IntersectionObserver === 'undefined') return;
+  const seen = new IntersectionObserver((list) => list.forEach((e) => e.target.classList.toggle('away', !e.isIntersecting)));
+  root.querySelectorAll('.ri[data-m]').forEach((el) => {
+    el.classList.add('away');
+    seen.observe(el);
+  });
+}
+function move(id: string) {
+  if (asked.has(id) || typeof window === 'undefined' || typeof document === 'undefined') return;
+  asked.add(id);
+  waiting.push(id);
+  if (waiting.length === 1) idle(nextStrip);
+}
+
 /** An icon by key ('m:fang', 'n:spikes', 'nf:cleaver', 'b:edge', 'bl:might', 'p:hunger'), or '' if there's none. */
-export function icon(key: string, title = ''): string {
+export function icon(key: string, title = '', live = false): string {
   const i = ICON_INDEX[key];
   if (i === undefined) return '';
   ensureStyle();
   const x = ICON_COUNT > 1 ? (i / (ICON_COUNT - 1)) * 100 : 0;
-  return `<i class="ri" style="background-position:${x.toFixed(4)}% 0"${title ? ` title="${title.replace(/"/g, '&quot;')}"` : ''} aria-hidden="true"></i>`;
+  const id = live && key.startsWith('m:') ? key.slice(2) : '';
+  if (id) move(id);
+  return `<i class="ri"${id ? ` data-m="${id}"` : ''} style="background-position:${x.toFixed(4)}% 0"${title ? ` title="${title.replace(/"/g, '&quot;')}"` : ''} aria-hidden="true"></i>`;
 }
 
 /** The icon if there is one, else the emoji it replaces. */
 export const iconOr = (key: string, emoji: string) => icon(key) || emoji;
 /** Main-game relics and fusions, Abyss boons, Night Shift relics, fusions, blessings and pacts. */
-export const relicIcon = (id: string, emoji = '') => iconOr(`m:${id}`, emoji);
+/** (Main-game relics move; in long lists of small ones, `still` keeps them quiet.) */
+export const relicIcon = (id: string, emoji = '', still = false) => icon(`m:${id}`, '', !still) || emoji;
 export const boonIcon = (id: string, emoji = '') => iconOr(`b:${id}`, emoji);
 export const nightIcon = (id: string, emoji = '') => iconOr(`n:${id}`, emoji);
 export const nightFusionIcon = (id: string, emoji = '') => iconOr(`nf:${id}`, emoji);
@@ -70,6 +152,6 @@ export function iconsFromEmoji(text: string): string {
   const parts = Segmenter ? [...new Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment) : [...text];
   return parts.map((ch) => {
     const id = byEmoji.get(ch) ?? byEmoji.get(ch.replace(/️/g, ''));
-    return id ? relicIcon(id, ch) : ch.replace(/[<>&"]/g, '');
+    return id ? relicIcon(id, ch, true) : ch.replace(/[<>&"]/g, '');
   }).join('');
 }

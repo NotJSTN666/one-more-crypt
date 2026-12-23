@@ -1476,6 +1476,12 @@ export function fusionSound(ascended: boolean, impactAt = 1.9, into?: BaseAudioC
     hiss(hit, 1, 'lowpass', 6000, 0.5, 400);
   }
 
+  // The screen breaks: glass over the top of it. Then the name lands with a thud.
+  hiss(hit + 0.06, 0.45, 'highpass', 5200, 0.22, 3200);
+  for (let i = 0; i < 12; i++) ping('sine', 2300 + Math.random() * 4200, hit + 0.07 + Math.random() ** 2 * 0.5, 0.12 + Math.random() * 0.25, 0.018);
+  ping('sine', 130, hit + 0.73, 0.3, 0.4, 42);
+  hiss(hit + 0.73, 0.12, 'lowpass', 1400, 0.3, 300);
+
   // 3. The reveal: a chord blooming in the theme's harmony, and a few sparkles.
   const root = ascended ? 293.66 : 261.63;
   F.chord.forEach((m, i) => {
