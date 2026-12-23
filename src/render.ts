@@ -7,7 +7,7 @@ import { companionFrames } from './companion-art';
 import { ELITES, type HeroId } from './content';
 import { ENEMY_INFO, Game, H, HORDE_SPARK, ORBIT_RING, W, isBoss, type EnemyKind, type GameEvent, type MagnetPull, type Pos } from './game';
 import { hashSeed, mulberry32 } from './rng';
-import { heroSprite, relicColor } from './hero';
+import { heroSprite, relicColor, type HeroSprite } from './hero';
 import { LOOK_BY_ID, liveHead, seasonDress, type Outfit } from './progression';
 import { centralDate } from './daily';
 import { RELIC_BY_ID, MAUL_EVERY, type RelicId } from './relics';
@@ -131,6 +131,8 @@ function tileRng(g: Game, pass: string, x: number, y: number) {
 /** Each boss's colour: its light as it rises, its name across the board, and the light that breaks out of it. */
 const BOSS_LIGHT: Partial<Record<EnemyKind, string>> = { boss: '#f2e6c4', abbot: '#9be36a', lich: '#b98cff', guest: '#9fe8ff' };
 const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+/** How long the hero's weapon takes to come round. */
+const SWING = 0.24;
 /** A boss's entrance, in seconds: it has risen by `up`, the lights come back from `out`, and it's over at `end`. */
 const RISE = { from: 0.3, up: 0.95, out: 1.5, end: 2.1 };
 /** How long a slain boss cracks apart before it bursts. */
@@ -156,6 +158,12 @@ export class Renderer {
   private spot: { id?: number; x: number; y: number; name: string; t: number } | null = null;
   private flashes = new Map<number, number>();
   private lunges = new Map<number, Lunge>();
+  /** Seconds into the hero's weapon swing (past SWING: at rest), and left of the pose they take when hit. */
+  private swing = 9;
+  private ouch = 0;
+  /** Which foot the hero leads with, tile by tile. */
+  private step = 0;
+  private stepWas = 0;
   /** Knock-back: a struck body is shoved away from the blow and springs back. */
   private recoils = new Map<number, Lunge>();
   /** Seconds since Death's touch ended the run (-1 when it hasn't): his scythe sweeps and the colour drains away. */
@@ -395,6 +403,7 @@ export class Renderer {
           break;
         case 'pattack':
           this.lunges.set(PLAYER_ID, { dx: ev.dir.x, dy: ev.dir.y, t: 0 });
+          this.swing = 0;
           break;
         case 'crumble':
           this.shake = Math.max(this.shake, ev.open ? 6 : 3);
@@ -597,6 +606,7 @@ export class Renderer {
           break;
         case 'hurt':
           this.flashes.set(PLAYER_ID, 0.15);
+          this.ouch = 0.36;
           this.hurtFlash = 1;
           if (struck) this.recoils.set(PLAYER_ID, { dx: struck.x, dy: struck.y, t: 0 });
           // The world holds for a blink when you're hit, so you feel it.
@@ -2358,6 +2368,20 @@ export class Renderer {
 
   private drawSprite(id: number, sprite: { normal: HTMLCanvasElement; white: HTMLCanvasElement }, d: Pos, dt: number, alpha: number, bob = 0, outline = false) {
     const ctx = this.ctx;
+    // The hero has poses: a stride between tiles, a swing, and a flinch.
+    const hero = id === PLAYER_ID && 'pose' in sprite ? (sprite as HeroSprite) : null;
+    let swinging = false;
+    if (hero) {
+      this.swing += dt;
+      this.ouch = Math.max(0, this.ouch - dt);
+      const go = Math.min(1, this.remain.get(id) ?? 0);
+      if (go > this.stepWas + 0.2) this.step ^= 1;
+      this.stepWas = go;
+      swinging = this.swing < SWING && this.motion();
+      if (swinging) sprite = hero.pose('strike');
+      else if (this.ouch > 0) sprite = hero.pose('hurt');
+      else if (go > 0.02) sprite = hero.pose(go > 0.5 === (this.step === 0) ? 'a' : 'b');
+    }
     let ox = 0;
     let oy = 0;
     const lunge = this.lunges.get(id);
@@ -2396,7 +2420,7 @@ export class Renderer {
       else this.landing.set(id, land);
     }
     // The hero at rest breathes (the chest rises a pixel) and their cloak hem stirs; others squash.
-    const idleHero = id === PLAYER_ID && !hop && !tilt && land <= 0 && !recoil && !this.quiet && !this.contrast;
+    const idleHero = id === PLAYER_ID && !hop && !tilt && !swinging && this.ouch <= 0 && land <= 0 && !recoil && !this.quiet && !this.contrast;
     const breath = idleHero && Math.sin(this.time * 2.2) > 0.3 ? 1 : 0;
     const swayV = Math.sin(this.time * 1.4 + 0.6);
     const sway = idleHero ? (swayV > 0.75 ? 1 : swayV < -0.75 ? -1 : 0) : 0;
@@ -2442,6 +2466,22 @@ export class Renderer {
       } else ctx.drawImage(image, 0, sy, SPRITE_SIZE, sh, dx + ox3, dy + sy + oy3, SPRITE_SIZE, sh);
     };
     const put = (image: HTMLCanvasElement, ox2 = 0, oy2 = 0) => {
+      if (swinging && hero) {
+        // the body leans in; the weapon goes back over the shoulder, then sweeps through
+        const p = this.swing / SWING;
+        const turn = p < 0.2 ? -0.7 * (p / 0.2) : p < 0.6 ? -0.7 + 2.5 * ((p - 0.2) / 0.4) : 1.8 * (1 - (p - 0.6) / 0.4);
+        const arm = hero.weapon();
+        ctx.save();
+        ctx.translate(dx + w / 2 + ox2, dy + h + oy2);
+        ctx.rotate(tilt);
+        ctx.scale(face < 0 ? -1 : 1, 1);
+        ctx.drawImage(image, -w / 2, -h, w, h);
+        ctx.translate(10.5 - w / 2, 7.5 - h);
+        ctx.rotate(turn);
+        ctx.drawImage(image === sprite.white ? arm.white : arm.normal, -10.5, -7.5);
+        ctx.restore();
+        return;
+      }
       if (idleHero) {
         // feet still; cloak hem swaying; head and chest rising with the breath (the gap filled by the chest's last row)
         rows(image, 10, 2, ox2, oy2);
@@ -2492,9 +2532,9 @@ export class Renderer {
       ctx.restore();
     }
     // The hero blinks now and then (a hooded face with two bright eyes: they close for a moment).
-    if (id === PLAYER_ID && !tilt && !hop && w === SPRITE_SIZE && img === sprite.normal && (this.time + 0.4) % 3.7 < 0.13) {
+    if (id === PLAYER_ID && !tilt && !hop && !swinging && this.ouch <= 0 && w === SPRITE_SIZE && img === sprite.normal && (this.time + 0.4) % 3.7 < 0.13) {
       ctx.fillStyle = '#0d0812';
-      const ey = dy + (squash ? 3 : 4) - breath;
+      const ey = dy + (hero?.eyes ?? 4) - (squash ? 1 : 0) - breath;
       for (const ex of [5, 7]) ctx.fillRect(dx + (face < 0 ? SPRITE_SIZE - 1 - ex : ex), ey, 1, 1);
     }
     ctx.globalAlpha = 1;

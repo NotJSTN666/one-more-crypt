@@ -22,21 +22,151 @@ const COL = {
   bone: '#e8dcc4',
 };
 
-// Cloak and eye colours are swapped by relics; everything else is fixed.
-const BODY = [
+// Every hero has a body of their own. Cloak and eye colours (P, p, E) are swapped by relics and
+// looks; the rest is fixed. The head keeps to rows 0-5 with the eyes on row 4 and the weapon hand
+// is at (10, 7) for all of them, so hats, blinks and weapons fit anyone.
+const FIXED: Record<string, string> = {
+  k: COL.outline, s: COL.steel, S: COL.steelDark, h: '#f4f7ff', g: COL.gold, r: COL.red, D: COL.redDark,
+  w: COL.bone, W: '#a89a80', b: '#c98b62', B: '#8f5a3a', n: COL.wood, N: '#4a3220', z: '#c9a24a', Z: '#8a6a2a',
+};
+
+const HOOD = [
   '....kkkk....',
   '...kPPPPk...',
   '..kPPPPPPk..',
   '..kPkkkkPk..',
   '..kPkEkEPk..',
-  '...kPPPPk...',
-  '..kpPppPpk..',
-  '.kppPpppPpk.',
-  '.kpkpppppk..',
-  '..kkpPpPpk..',
-  '...kSk.kSk..',
-  '...kk...kk..',
 ];
+
+const BODIES: Record<HeroId, string[]> = {
+  // plate shoulders over the cloak
+  knight: [
+    ...HOOD,
+    '..kkPPPPkk..',
+    '.khskppkssk.',
+    '.kSSkppkSSk.',
+    '.kkpkppkpkk.',
+    '..kpPppPpk..',
+    '...kSk.kSk..',
+    '...kk...kk..',
+  ],
+  // slight, in a long red scarf
+  rogue: [
+    ...HOOD,
+    '..krrrrrrk..',
+    '.rDkpPppk...',
+    'rD.kpPPpkk..',
+    'D..knggnk...',
+    '...kpkkpk...',
+    '...kSkkSk...',
+    '...kk..kk...',
+  ],
+  // broad and bare-armed, in fur and a kilt
+  barbarian: [
+    ...HOOD,
+    '.kknwnwnwkk.',
+    'kbbknbbnkbbk',
+    'kbBkbBBbkBbk',
+    '.kkkbbbbkkk.',
+    '..kPpPPpPk..',
+    '..knnkknnk..',
+    '..kkk..kkk..',
+  ],
+  // a robe that sweeps the floor, under a tall hat (a hood when anything else is worn)
+  mage: [
+    ...HOOD,
+    '...kPPPPk...',
+    '..kpPggPpk..',
+    '.kppPppPppk.',
+    '.kpkpppPkpk.',
+    '..kpPppPpk..',
+    '.kppPpPpppk.',
+    '.kkkkkkkkkk.',
+  ],
+  // tall and thin, ribs showing, the hem in rags
+  necro: [
+    ...HOOD,
+    '..kPPkkPPk..',
+    '.kPkwWWwkPk.',
+    '.kPpkwwkpPk.',
+    '..kpwWWwpk..',
+    '..kPpkkpPk..',
+    '..kpPkpPkpk.',
+    '..k.kk.k.k..',
+  ],
+  // plate from the neck down, a tabard over it, gold on the shoulders
+  paladin: [
+    ...HOOD,
+    '.kkkPPPPkkk.',
+    'kggkppppkggk',
+    'kssSppppSssk',
+    '.kSkppppkSk.',
+    '..kpppppPk..',
+    '..kssk.kssk.',
+    '..kkk..kkk..',
+  ],
+  // a half cape down the back, leathers in front
+  ranger: [
+    ...HOOD,
+    '..kPPPPPPk..',
+    '.kPPpnnnpk..',
+    '.kPPnppnpkk.',
+    '.kPPkNNNNk..',
+    '.kPPkppPk...',
+    '.kPkNk.kNk..',
+    '..kkk...kk..',
+  ],
+  // bent under years of bells
+  bellringer: [
+    '............',
+    '....kkkkk...',
+    '..kkPPPPPk..',
+    '.kPPkkkkPk..',
+    'kPPPkEkEPk..',
+    'kpPpPPPPPk..',
+    'kppPppPppPk.',
+    'kpppPpppPpk.',
+    '.kpkppppkk..',
+    '.kppPpppPk..',
+    '..kNNkkNNk..',
+    '..kkk..kkk..',
+  ],
+};
+
+/** The Mage's hat and the Paladin's great-helm: rows 0-5, worn when nothing else is on the head. */
+const HATS: Partial<Record<HeroId, string[]>> = {
+  mage: [
+    '.....kkkk...',
+    '....kPPkk...',
+    '...kPPPPk...',
+    '.kkggggggkk.',
+    'kpppppppppPk',
+    '..kkkEkEkk..',
+  ],
+  paladin: [
+    '....kggk....',
+    '...khssSk...',
+    '..khsssSSk..',
+    '..kskkkkSk..',
+    '..kskEkESk..',
+    '...ksSSSk...',
+  ],
+};
+
+/** How the hero stands: at rest, mid-stride (a, b), swinging (the weapon is drawn apart), or just hit. */
+export type Pose = 'stand' | 'a' | 'b' | 'strike' | 'hurt';
+
+/** The last two rows of a hero on the move: a long step, then feet passing (a robe's hem swings instead). */
+function stride(rows: string[], hero: HeroId, pose: Pose): string[] {
+  if (pose !== 'a' && pose !== 'b' && pose !== 'strike') return rows;
+  if (hero === 'mage' || hero === 'necro') {
+    const swing = (r: string) => (pose === 'b' ? r.slice(1) + '.' : '.' + r.slice(0, -1));
+    return [...rows.slice(0, 10), swing(rows[10]), swing(rows[11])];
+  }
+  const L = { knight: 'S', rogue: 'S', barbarian: 'n', paladin: 's', ranger: 'N', bellringer: 'N' }[hero] ?? 'S';
+  const feet = pose === 'b' ? ['....kLkLk...', '....kkkkk...'] : ['..kLk...kLk.', '..kk....kk..'];
+  return [...rows.slice(0, 10), ...feet.map((r) => r.replace(/L/g, L))];
+}
 
 const CLOAKS = {
   default: { p: '#3b4f7d', P: '#22304f' },
@@ -65,7 +195,10 @@ function bladeColor(relics: Relics, log: RelicId[]): string {
   return relics.whetstone ? '#e8eef8' : COL.steel;
 }
 
-function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log: RelicId[], solid?: string, look = '', head = '', lowered = false) {
+/** Which layers to draw: a swing draws the body, then the weapon turned about the hand. */
+type Part = 'all' | 'body' | 'weapon';
+
+function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log: RelicId[], solid?: string, look = '', head = '', lowered = false, pose: Pose = 'stand', part: Part = 'all') {
   const all = withFusions(relics);
   const n = (id: RelicId) => all[id] ?? 0;
   const dot = (x: number, y: number, color: string) => {
@@ -77,13 +210,20 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
   // An equipped cosmetic look wins; otherwise some relics recolour the cloak.
   const cloak = LOOK_BY_ID[look]?.cloak ?? (n('pact') ? CLOAKS.pact : n('crown') ? CLOAKS.crown : n('dust') ? CLOAKS.dust : heroCloak);
   const eyes = n('fang') ? COL.red : n('frost') >= 2 ? COL.ice : hero === 'necro' || hero === 'mage' ? COL.ice : hero === 'barbarian' ? COL.red : COL.gold;
-  const palette: Record<string, string> = { k: COL.outline, P: cloak.P, p: cloak.p, S: COL.steelDark, E: eyes };
-  BODY.forEach((row, y) => {
+  const blade = bladeColor(relics, log);
+  if (part !== 'weapon') paintBody();
+  if (part !== 'body') paintWeapon();
+
+  function paintBody() {
+  // (an equipped look recolours the hood, so it isn't hidden under a helm)
+  const hat = !head && !n('crown') && !(hero === 'paladin' && LOOK_BY_ID[look]) ? HATS[hero] : undefined;
+  const body = stride(hat ? [...hat, ...BODIES[hero].slice(hat.length)] : BODIES[hero], hero, pose);
+  const palette: Record<string, string> = { ...FIXED, P: cloak.P, p: cloak.p, E: eyes };
+  body.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) if (row[x] !== '.') dot(x, y, palette[row[x]]);
   });
 
   // --- class details ---
-  if (hero === 'rogue') for (let x = 4; x <= 7; x++) dot(x, 5, COL.redDark); // scarf
   if (hero === 'paladin') {
     // gold cross on the tabard
     for (let y = 6; y <= 9; y++) dot(6, y, COL.gold);
@@ -91,10 +231,8 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
   }
   if (hero === 'mage') [[4, 7], [7, 9], [3, 9]].forEach(([x, y]) => dot(x, y, COL.gold)); // stars on the robe
   if (hero === 'barbarian') {
-    // horned helm and a bare, scarred chest
+    // horned helm
     [[2, 0], [2, 1], [9, 0], [9, 1]].forEach(([x, y]) => dot(x, y, COL.bone));
-    for (let x = 5; x <= 6; x++) dot(x, 7, '#c98b62');
-    dot(5, 8, '#c98b62');
   }
   if (hero === 'bellringer') for (let x = 3; x <= 8; x++) dot(x, 8, x % 2 ? '#c9a24a' : '#8a6a2a'); // bell-rope belt
   if (hero === 'ranger') [[1, 3], [1, 4], [1, 5], [1, 6]].forEach(([x, y], i) => dot(x, y, i ? COL.wood : COL.red)); // quiver
@@ -146,7 +284,6 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
   for (const [x, y, c] of HEAD_BY_ID[head]?.pixels ?? []) dot(x, y, c);
 
   // --- off hand ---
-  const blade = bladeColor(relics, log);
   if (n('whirl')) {
     for (let y = 2; y <= 5; y++) dot(0, y, blade);
     dot(0, 6, COL.gold);
@@ -159,7 +296,15 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
     dot(1, 9, rim);
   }
 
+  // the Rogue's second dagger
+  if (hero === 'rogue' && !n('harvest') && !n('pike') && !n('mirror') && !n('whirl')) {
+    for (let y = 5 - Math.min(2, n('whetstone')); y <= 6; y++) dot(0, y, blade);
+    dot(0, 7, COL.gold);
+  }
+  }
+
   // --- weapon hand: scythe > pike > the class weapon ---
+  function paintWeapon() {
   dot(10, 7, COL.outline); // gauntlet
   if (n('harvest')) {
     for (let y = 1; y <= 10; y++) dot(11, y, COL.wood);
@@ -176,10 +321,6 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
     const top = 5 - Math.min(2, n('whetstone'));
     for (let y = top; y <= 6; y++) dot(11, y, blade);
     dot(11, 7, COL.gold);
-    if (!n('mirror') && !n('whirl')) {
-      for (let y = top; y <= 6; y++) dot(0, y, blade);
-      dot(0, 7, COL.gold);
-    }
   } else if (hero === 'ranger' && lowered) {
     // The bow lowered: an empty hand, so it reads on the board that moving won't shoot.
   } else if (hero === 'ranger') {
@@ -222,27 +363,70 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
     dot(11, 7, COL.gold);
     if (n('whetstone') >= 3) dot(10, 6, COL.gold); // crossguard
   }
+  }
 }
 
-function bake(hero: HeroId, relics: Relics, log: RelicId[], solid?: string, look = '', head = '', lowered = false): HTMLCanvasElement {
+function bake(hero: HeroId, relics: Relics, log: RelicId[], solid?: string, look = '', head = '', lowered = false, pose: Pose = 'stand', part: Part = 'all'): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = SPRITE_SIZE;
   c.height = SPRITE_SIZE;
-  paint(c.getContext('2d')!, hero, relics, log, solid, look, head, lowered);
+  const ctx = c.getContext('2d')!;
+  if (pose !== 'hurt') {
+    paint(ctx, hero, relics, log, solid, look, head, lowered, pose, part);
+    return c;
+  }
+  // Just hit: head and shoulders thrown back a pixel, eyes shut.
+  const up = bake(hero, relics, log, solid, look, head, lowered, 'stand', 'body');
+  ctx.drawImage(up, 0, 0, SPRITE_SIZE, 6, -1, 0, SPRITE_SIZE, 6);
+  ctx.drawImage(up, 0, 6, SPRITE_SIZE, 6, 0, 6, SPRITE_SIZE, 6);
+  if (!solid) {
+    const ey = hero === 'mage' && !head && !withFusions(relics).crown ? 5 : 4;
+    ctx.fillStyle = COL.outline;
+    ctx.fillRect(4, ey, 1, 1);
+    ctx.fillRect(6, ey, 1, 1);
+  }
+  paint(ctx, hero, relics, log, solid, look, head, lowered, 'stand', 'weapon');
   return c;
+}
+
+/** A hero's sprite, with the poses it takes on the board (each drawn the first time it's needed). */
+export interface HeroSprite extends Sprite {
+  pose(p: Pose): Sprite;
+  /** The weapon alone, to be turned about the hand at (10.5, 7.5). */
+  weapon(): Sprite;
+  /** Row the eyes are on (the Mage's hat brim sits low). */
+  eyes: number;
 }
 
 // Recent sprites, rebuilt only when a hero's relics or look change. Several boards
 // (the game, the background ghosts, the Hall) draw heroes at once.
-const cache = new Map<string, Sprite>();
+const cache = new Map<string, HeroSprite>();
 onCanvasReset(() => cache.clear());
 
 /** Sprite for a hero's build and look (`lowered`: the Ranger with the bow lowered). */
-export function heroSprite(hero: HeroId, relics: Relics, log: RelicId[], look = '', head = '', lowered = false): Sprite {
+export function heroSprite(hero: HeroId, relics: Relics, log: RelicId[], look = '', head = '', lowered = false): HeroSprite {
   const key = `${hero}:${look}:${head}:${log.join(',')}:${lowered}`;
   let sprite = cache.get(key);
   if (!sprite) {
-    sprite = { normal: bake(hero, relics, log, undefined, look, head, lowered), white: bake(hero, relics, log, '#ffffff', look, head, lowered) };
+    // (the build as it is now: the game goes on changing its own copy)
+    const held = { ...relics };
+    const got = [...log];
+    const both = (pose: Pose, part: Part): Sprite => ({
+      normal: bake(hero, held, got, undefined, look, head, lowered, pose, part),
+      white: bake(hero, held, got, '#ffffff', look, head, lowered, pose, part),
+    });
+    const poses = new Map<string, Sprite>();
+    const once = (name: string, make: () => Sprite) => {
+      let s = poses.get(name);
+      if (!s) poses.set(name, (s = make()));
+      return s;
+    };
+    sprite = {
+      ...both('stand', 'all'),
+      pose: (p) => once(p, () => both(p, p === 'strike' ? 'body' : 'all')),
+      weapon: () => once('weapon', () => both('stand', 'weapon')),
+      eyes: hero === 'mage' && !head && !withFusions(relics).crown ? 5 : 4,
+    };
     if (cache.size > 40) cache.delete(cache.keys().next().value!);
     cache.set(key, sprite);
   }
