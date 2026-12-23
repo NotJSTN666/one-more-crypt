@@ -5,6 +5,8 @@ import { screenTip } from './screen-tips';
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export const overlay = $('overlay');
+// (scrolled: a strip fades in behind the Back button, so the page doesn't run through it)
+overlay.addEventListener('scroll', () => overlay.classList.toggle('scrolled', overlay.scrollTop > 20), { passive: true });
 
 /** Which overlay is showing, so background updates only redraw the screen they belong to. */
 export let screen = '';

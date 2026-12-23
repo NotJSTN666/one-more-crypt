@@ -2137,5 +2137,17 @@ const T: Record<string, string> = {
   "Thank you": "Terima kasih",
   "See the set": "Lihat koleksi",
   "Last week's spare grave goods": "Harta kubur cadangan minggu lalu",
+  "Best: floor {0}": "Terbaik: lantai {0}",
+  "Live, up to four": "Langsung, maks. empat",
+  "{0} waiting": "{0} menunggu",
+  "You're in the open race": "Kamu ada di balapan terbuka",
+  "Today's descent": "Penurunan hari ini",
+  "Gift {0} of 12 waiting: finish any run": "Hadiah {0} dari 12 menunggu: selesaikan satu permainan",
+  "All twelve gifts opened": "Kedua belas hadiah sudah dibuka",
+  "{0}/12 gifts": "{0}/12 hadiah",
+  "next one tomorrow": "berikutnya besok",
+  "Your deepest descent": "Penurunan terdalammu",
+  "Nobody's on today's board yet. Claim a name to take #1": "Belum ada siapa pun di papan hari ini. Pilih nama dan rebut peringkat 1",
+  "That blow was aimed a turn ahead: red or glowing tiles are struck next turn. Step off them.": "Serangan itu sudah terlihat satu giliran sebelumnya: petak merah atau menyala akan dihantam di giliran berikutnya. Menyingkirlah.",
 };
 export default T;

@@ -275,7 +275,7 @@ const cryptStep = async (i, gap = 9) => {
 
 let drive = async () => {};
 if (idea.scene === 'night') {
-  await click('#delve'); await tick(20);
+  
   await click('#nightshift'); await tick(20);
   await click('#ns-go'); await tick(30);
   await p.evaluate((s) => {
@@ -327,9 +327,9 @@ if (idea.scene === 'night') {
   if (idea.boss) await p.evaluate(() => { const n = window.night; n.t = 90 + n.bossesRisen * 120 - 0.4; });
 } else if (idea.scene === 'crypt' || idea.scene === 'horde' || idea.scene === 'daily') {
   if (idea.scene === 'daily') { await click('#daily'); await tick(60); }
-  else if (idea.scene === 'horde') { await click('#delve'); await tick(20); await click('#horde'); await tick(30); await click('.hero-card.selected'); await tick(60); }
+  else if (idea.scene === 'horde') { await click('#horde'); await tick(30); await click('.hero-card.selected'); await tick(60); }
   else {
-    await click('#delve'); await tick(20); await click('#endless'); await tick(30); await click('.hero-card.selected'); await tick(60);
+    await click('#endless'); await tick(30); await click('.hero-card.selected'); await tick(60);
     // `floor: 1` starts a fresh run as a player would, with no relics (and no relic pick before it)
     if ((idea.floor ?? 44) > 1) {
       await p.evaluate((floor) => { const g = window.cryptfall.game; g.floor = floor; g.player.maxHp = 80; g.player.hp = 80; g.relics = { ember: 2, storm: 1, fang: 1 }; g.enemies = []; g.checkCleared?.(); }, idea.floor ?? 44);

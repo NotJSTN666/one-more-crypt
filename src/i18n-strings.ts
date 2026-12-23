@@ -2186,4 +2186,17 @@ export const STRINGS: Record<string, Row> = {
   "Thank you": ["Gracias", "Obrigado", "Merci"],
   "See the set": ["Ver la colección", "Ver a coleção", "Voir la collection"],
   "Last week's spare grave goods": ["Ajuar repetido de la semana pasada", "Bens repetidos da semana passada", "Doubles des trésors de la semaine passée"],
+  // ---------- the tidied title ----------
+  "Best: floor {0}": ["Mejor: piso {0}", "Melhor: andar {0}", "Record : étage {0}"],
+  "Live, up to four": ["En vivo, hasta cuatro", "Ao vivo, até quatro", "En direct, à quatre max"],
+  "{0} waiting": ["{0} esperando", "{0} esperando", "{0} en attente"],
+  "You're in the open race": ["Estás en la carrera abierta", "Você está na corrida aberta", "Tu es dans la course ouverte"],
+  "Today's descent": ["El descenso de hoy", "A descida de hoje", "La descente du jour"],
+  "Gift {0} of 12 waiting: finish any run": ["Regalo {0} de 12 esperando: termina cualquier partida", "Presente {0} de 12 esperando: termine qualquer partida", "Cadeau {0} sur 12 en attente : finis une partie"],
+  "All twelve gifts opened": ["Los doce regalos abiertos", "Os doze presentes abertos", "Les douze cadeaux ouverts"],
+  "{0}/12 gifts": ["{0}/12 regalos", "{0}/12 presentes", "{0}/12 cadeaux"],
+  "next one tomorrow": ["el próximo mañana", "o próximo amanhã", "le prochain demain"],
+  "Your deepest descent": ["Tu descenso más profundo", "Sua descida mais funda", "Ta descente la plus profonde"],
+  "Nobody's on today's board yet. Claim a name to take #1": ["Aún no hay nadie en la tabla de hoy. Elige un nombre y toma el n.º 1", "Ainda não há ninguém no placar de hoje. Escolha um nome e pegue o 1º lugar", "Personne au classement du jour pour l'instant. Choisis un nom et prends la 1re place"],
+  "That blow was aimed a turn ahead: red or glowing tiles are struck next turn. Step off them.": ["Ese golpe se anunció un turno antes: las casillas rojas o brillantes reciben el golpe al turno siguiente. Apártate de ellas.", "Esse golpe foi anunciado um turno antes: casas vermelhas ou brilhantes são atingidas no turno seguinte. Saia delas.", "Ce coup était annoncé un tour à l'avance : les cases rouges ou lumineuses sont frappées au tour suivant. Quitte-les."],
 };

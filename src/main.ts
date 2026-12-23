@@ -2627,13 +2627,15 @@ function showTitle() {
   const resumable = savedRun();
   const raid = raidPhase();
   const heroToday = HERO_BY_ID[dailyHero(today)].name;
+  const fitToday = outfitFor(dailyHero(today));
+  const portraitToday = heroPortrait(dailyHero(today), {}, [], 5, fitToday.look, fitToday.head);
   // On a phone, a Message button opens the Messages app with the result and a link, to pick a friend.
   const textable = !PORTAL && canMessage();
   const dailyBlock = done
     ? `<div class="card daily-done">
-        <div>Daily #${today} conquered</div>
-        <canvas class="depth-col" id="title-depth" role="img" aria-label="Floor ${done.floor}, ${esc(depthAt(done.floor).name)}"></canvas>
-        <div class="sub" style="margin:0">Floor ${done.floor} · ${esc(depthAt(done.floor).name)} · ${done.kills} kills</div>
+        <div class="done-head"><img src="${portraitToday}" alt="" width="56" height="56" /><div>
+        <b>Daily #${today} conquered</b>
+        <div class="sub" style="margin:0">Floor ${done.floor} · ${esc(depthAt(done.floor).name)} · ${done.kills} kills</div></div></div>
         <div class="row ${textable ? 'grid3' : 'grid2'} share-row">
           ${textable ? `<a class="btn share-btn" id="text-daily" href="${esc(messageHref(messageText(done, true)))}">💬 Message</a>` : ''}
           <button class="btn share-btn" id="copy-daily">📋 Copy result</button>
@@ -2644,18 +2646,25 @@ function showTitle() {
       </div>`
     : resumable?.mode === 'daily'
       ? ''
-      : `<button class="btn primary" id="daily">Daily Descent #${today}<small>Today's hero: the ${heroToday}. One attempt.</small></button>${omenTitleHtml(today)}`;
+      : `<div class="today"><button class="btn primary daily-btn" id="daily"><img src="${portraitToday}" alt="" width="56" height="56" /><span>Daily Descent #${today}<small>Today's hero: the ${heroToday}. One attempt.</small></span></button>${omenTitleHtml(today)}</div>`;
   // Once today's daily is done (and nothing is waiting to be continued), Endless is the next step.
   const endlessNext = Boolean(done) && !resumable;
   const continueBlock = resumable
     ? `<button class="btn primary" id="continue">▶ ${resumable.mode !== 'daily' ? 'Continue Endless' : resumable.dailyNo === today ? `Continue Daily #${today}` : `Finish yesterday's Daily #${resumable.dailyNo}`}<small>${HERO_BY_ID[resumable.hero].name} · floor ${resumable.floor} · ${resumable.player.hp}/${resumable.player.maxHp} HP</small></button>`
     : '';
   const ns = (n: number) => n.toLocaleString();
-  // One thing to do, front and centre: today's crypt (or the run waiting), then a single
-  // "Delve deeper" for the other modes. Everything else waits in the More drawer.
-  const delveBtn = `<button class="btn ${endlessNext ? 'primary' : ''} delve-btn" id="delve">${pxi('sword')} Delve deeper<small>Endless · Horde · The Night Shift</small></button>`;
-  // Live races get their own door on the title, so nobody has to go looking for them.
-  const raceBtn = PORTAL || !ONLINE ? '' : '<button class="btn race-btn race-title-btn" id="race">' + pxi('swords') + ' Crypt Race<span class="new-tag">NEW</span><small id="race-waiting">Join a live race against other players</small></button>';
+  // Today's crypt (or the run waiting) leads. Under it: every other way to play, what's on this
+  // week, then the player's own crypt. What's rarely needed waits in the More drawer.
+  const horde = savedHorde();
+  const hordeBest = meta.horde.day === today ? meta.horde : null;
+  const modes = `<div class="tiles modes">
+      ${titleTile('endless', pxi('infinity'), 'Endless', resumable?.mode === 'endless' ? 'Continue' : save.bestEndless ? `Best: floor ${save.bestEndless}` : 'No limit', endlessNext ? 'lead' : '')}
+      ${titleTile('horde', pxi('shield'), 'Horde', horde ? `Continue: wave ${horde.game.horde.wave}` : hordeBest ? `Best today: wave ${hordeBest.wave}` : HERO_BY_ID[hordeHero(today)].name)}
+      ${titleTile('nightshift', pxi('moon'), 'Night Shift', 'Survive the night')}
+      ${PORTAL || !ONLINE ? '' : `<button class="tile" id="race"><span class="tile-icon">${pxi('swords')}</span><span class="tile-name">Crypt Race</span><small id="race-waiting">Live, up to four</small></button>`}
+      ${titleTile('story', pxi('book'), 'Story', storyProgress())}
+      ${titleTile('hollow', pxi('map'), 'The Hollow', 'Graveyard & your isle')}
+    </div>${horde ? '<button class="link-btn horde-new" id="horde-new">Start a new Horde run</button>' : ''}`;
   // The day's and week's goals fold away under Challenges, so the drawer opens on its doors.
   const bounties = bountyList(today);
   const bountiesDone = bounties.filter((b) => b.done).length;
@@ -2668,19 +2677,15 @@ function showTitle() {
     soulSurge(centralDate()) ? 'Soul Surge' : '',
   ].filter(Boolean);
   const challenges = `<details class="title-challenges" id="title-challenges"${challengesOpen() ? ' open' : ''}>
-      <summary>${gift || bountiesDone < bounties.length ? '<span class="drawer-dot"></span>' : ''}${pxi('swords')} Challenges<small>${challengeNotes.join(' · ')}</small></summary>
+      <summary class="t-row"><span class="t-row-icon">${pxi('target')}</span><span class="t-row-text"><b>Challenges</b><small>${challengeNotes.join(' · ')}</small></span>${gift ? '<span class="new-tag">GIFT</span>' : bountiesDone < bounties.length ? '<span class="row-dot"></span>' : ''}<i class="t-row-go" aria-hidden="true">›</i></summary>
       <div class="challenges-body">
         ${welcomeTitleHtml()}
         ${surgeHtml()}
         ${bountiesHtml(today)}
         ${trialHtml()}
-        ${raidFought(raid) ? raidCardHtml(raid) : ''}
         ${ONLINE ? '<div class="together" id="together" hidden></div><div class="rival-line" id="rival-line" hidden></div>' : ''}
       </div>
     </details>`;
-  const extras = keepNameHtml(false) + challenges;
-  // A gift to claim or a name to keep: worth a dot on the closed drawer.
-  const nudge = /gift waiting|keep-name/i.test(welcomeTitleHtml() + keepNameHtml(false));
   showOverlay('title', `
     ${installBannerHtml(today)}
     ${accountChip(streakChipHtml(today))}
@@ -2689,47 +2694,48 @@ function showTitle() {
     <canvas class="title-scene" id="title-scene" width="132" height="34" aria-hidden="true"></canvas>
     <div class="title-scene-name" id="title-scene-name" aria-hidden="true"></div>
     <p class="tagline">One crypt. One try a day. How deep can you go?</p>
-    <p class="title-live" id="title-live" aria-hidden="true"><i></i><span></span></p>
-    ${giveawayCardHtml()}
-    ${PORTAL || !ONLINE ? '' : '<div class="title-recap" id="title-recap" hidden></div>'}
     ${onlineCountHtml()}
     <div class="title-play">
     ${continueBlock}
     ${dailyBlock}
-    ${goodsTitleHtml(today)}
-    ${midwinterCardHtml()}
-    ${championHtml()}
-    ${raidFought(raid) ? '' : raidCardHtml(raid)}
-    ${delveBtn}
-    ${raceBtn}
-    <button class="btn story-btn" id="story">${pxi('book')} Story<small>${storyProgress()}</small></button>
     </div>
+    ${keepNameHtml(false)}
+    <h2 class="title-section">Play</h2>
+    ${modes}
+    <h2 class="title-section">This week</h2>
+    <div class="rows">
+      ${goodsTitleHtml(today)}
+      ${raidCardHtml(raid)}
+      ${midwinterCardHtml()}
+      ${giveawayCardHtml()}
+      ${PORTAL || !ONLINE ? '' : '<div class="title-recap" id="title-recap" hidden></div>'}
+      ${championHtml()}
+      ${challenges}
+    </div>
+    <h2 class="title-section">Your crypt</h2>
+    <div class="tiles own">
+      ${titleTile('hall', pxi('castle'), 'Crypt Hall', `<span style="color:${rankFor(meta.earned).color}"><span>Lv ${levelText(levelFor(meta.earned))}</span> · <span>${esc(rankFor(meta.earned).name)}</span></span>`)}
+      ${titleTile('ossuary', pxi('ossuary'), 'Ossuary', `<span>${ns(meta.souls)} Souls</span>${meta.bought.includes(marketPiece(today).id) ? '' : ` · <span>Today: ${esc(marketPiece(today).name)}</span>`}`)}
+      ${titleTile('wardrobe', pxi('cloak'), 'Wardrobe', 'Dress your heroes')}
+      ${titleTile('grimoire', pxi('book'), 'Grimoire', 'Relics, combos & achievements')}
+    </div>
+    <div class="rows">${titleDepthHtml(done)}</div>
     ${themeNudgeHtml()}
-    ${titleDepthHtml(done)}
     <details class="title-drawer" id="title-drawer"${drawerOpen() ? ' open' : ''}>
-      <summary>${nudge ? '<span class="drawer-dot"></span>' : ''}${pxi('menu')} More<small>Grimoire · Ossuary · your Hall · leaderboards · challenges</small></summary>
+      <summary>${pxi('menu')} More</summary>
       <div class="drawer-body">
-      ${extras}
-      <h2 class="title-section">Adventure</h2>
-      <div class="tiles">
-        ${titleTile('hollow', pxi('moon'), 'The Hollow', 'Graveyard & your isle')}
-        ${act3Open() ? titleTile('act3', pxi('snowflake'), 'Act III', 'The Long Night', 'act2-tile act3-tile') : titleTile('act2', pxi('bell'), 'Act II', act2Open() ? 'Part 1 open' : 'Opens Friday', 'act2-tile')}
-      </div>
-      <h2 class="title-section">Your crypt</h2>
-      <div class="tiles">
-        ${titleTile('hall', pxi('castle'), 'Crypt Hall', `<span style="color:${rankFor(meta.earned).color}"><span>Lv ${levelText(levelFor(meta.earned))}</span> · <span>${esc(rankFor(meta.earned).name)}</span></span>`)}
-        ${titleTile('wardrobe', pxi('cloak'), 'Wardrobe', 'Dress your heroes')}
-        ${titleTile('ossuary', pxi('ossuary'), 'Ossuary', `${pxi('skull')} ${ns(meta.souls)} Souls${meta.bought.includes(marketPiece(today).id) ? '' : ` · 🕯️ Today: ${esc(marketPiece(today).name)}`}`)}
-        ${titleTile('grimoire', pxi('book'), 'Grimoire', 'Relics, combos & achievements')}
+      <div class="tiles own">
         ${ONLINE ? titleTile('leaderboard', pxi('trophy'), 'Leaderboards', 'Daily & Endless') : ''}
         ${ONLINE ? titleTile('invite', pxi('friends'), 'Bring a friend', meta.invite.friends ? `${meta.invite.friends} brought` : `You both get ${INVITE_SOULS} Souls`) : ''}
-        ${titleTile('feedback', pxi('chat'), 'Feedback', 'Bugs & ideas')}
         ${titleTile('help', pxi('help'), 'How to play', 'The basics')}
-        ${PORTAL ? '' : titleTile('merch', pxi('shirt'), 'Merch', 'Embroidered tees, hoodies & hats', 'merch-tile')}
+        ${titleTile('feedback', pxi('chat'), 'Feedback', 'Bugs & ideas')}
+        ${act3Open() ? titleTile('act3', pxi('snowflake'), 'Act III', 'The Long Night') : titleTile('act2', pxi('bell'), 'Act II', act2Open() ? 'Part 1 open' : 'Opens Friday')}
+        ${PORTAL ? '' : titleTile('merch', pxi('shirt'), 'Merch', 'Embroidered tees, hoodies & hats')}
       </div>
       </div>
     </details>
     <div class="foot-links">${followXHtml}${followTikTokHtml}${discordHtml}${kofiHtml}${merchHtml}${PORTAL ? '' : `<a class="follow-x" href="./guide/" target="_blank" rel="noopener">${pxi('book')} Guide</a>`}<a class="follow-x privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener">${pxi('lock')} Privacy</a></div>
+    <p class="title-live" id="title-live" aria-hidden="true"><i></i><span></span></p>
     ${playOffer(PORTAL) ? `<a class="follow-x testers-link play-link" href="${PLAY_URL}" target="_blank" rel="noopener">${pxi('phone')} Get it on Google Play</a>` : ''}
     ${testerOffer(PORTAL) ? '<button type="button" class="follow-x testers-link" id="title-testers">' + pxi('phone') + ' Android testers needed</button>' : ''}
   `);
@@ -2742,19 +2748,19 @@ function showTitle() {
       /* starts closed next time */
     }
   });
-  on('#delve', () => showDelve());
+  on('#endless', () => (resumable?.mode === 'endless' ? resumeRun(resumable) : withTutorialOffer(() => showHeroSelect(() => startRun('endless'), showTitle))));
   on('#race', showRaceMenu);
   // How many are standing in the open lobby right now, on the race button (while the title is up).
   const waitingEl = overlay.querySelector<HTMLElement>('#race-waiting');
   // (waiting in it already: the lobby's own line is what's heard, and a second one would cut it)
   if (waitingEl && raceWaiting()) {
-    waitingEl.textContent = 'You\'re in the open race · tap to see who\'s there';
+    waitingEl.textContent = 'You\'re in the open race';
     waitingEl.classList.add('hot');
   } else if (waitingEl) {
     stopLobbyWatch();
     stopLobbyWatch = watchLobby((n) => {
       if (!waitingEl.isConnected) return stopLobbyWatch();
-      waitingEl.textContent = n ? `${n} ${n === 1 ? 'player' : 'players'} waiting · jump in` : 'Join a live race against other players';
+      waitingEl.textContent = n ? `${n} waiting` : 'Live, up to four';
       waitingEl.classList.toggle('hot', n > 0);
     });
   }
@@ -2903,16 +2909,13 @@ function championHtml(): string {
   const look = r.outfit_look && LOOK_BY_ID[r.outfit_look] ? r.outfit_look : '';
   const head = r.outfit_head && HEAD_BY_ID[r.outfit_head] ? r.outfit_head : '';
   const aura = auraClass(r.outfit_aura);
-  const title = titleName(r.title);
-  return `<button class="champion-card ${champion.me ? 'me' : ''}" id="champion-line" data-champ="${esc(r.name)}" aria-label="Yesterday's champion ${esc(r.name)}, floor ${r.floor}. Visit their Hall">
-    <span class="champ-stage"><img class="champ-hero ${aura.cls}" style="${aura.style}" src="${heroPortrait(hero, {}, [], 6, look, head)}" alt="" width="72" height="72" /></span>
-    <span class="champ-info">
-      <small>👑 ${champion.me ? 'You won yesterday\'s crypt' : `Yesterday's champion · Daily #${today - 1}`}</small>
-      <span class="champ-name" data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span>${levelBadgeHtml(r.earned)}
-      ${title ? `<em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}
-      <span class="champ-run">Floor ${r.floor} · ${esc(depthAt(r.floor).name)} · the ${esc(HERO_BY_ID[hero].name)}</span>
-      <span class="champ-cta">${champion.me ? 'Every player sees you here today' : 'Can you go deeper today?'}</span>
+  return `<button class="t-row champion-card ${champion.me ? 'me' : ''}" id="champion-line" data-champ="${esc(r.name)}" aria-label="Yesterday's champion ${esc(r.name)}, floor ${r.floor}. Visit their Hall">
+    <span class="t-row-icon"><img class="champ-hero ${aura.cls}" style="${aura.style}" src="${heroPortrait(hero, {}, [], 5, look, head)}" alt="" width="40" height="40" /></span>
+    <span class="t-row-text">
+      <small>${champion.me ? 'You won yesterday\'s crypt' : 'Yesterday\'s champion'}</small>
+      <b><span class="champ-name" data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span></b>
     </span>
+    <span class="t-row-end">Floor ${r.floor}</span><i class="t-row-go" aria-hidden="true">›</i>
   </button>`;
 }
 
@@ -4134,40 +4137,44 @@ function showDeath(r: RunResult, best: boolean) {
         <p class="sub">${lastLabel} · slain by ${r.killedBy}</p>
       </div>
     </div>
-    ${fellHtml(r)}
-    <canvas class="depth-col" id="depth-col" role="img" aria-label="Floor ${r.floor}, ${esc(depthAt(r.floor).name)}"></canvas>
     <div class="big-stats">
       <div><b data-n="${r.floor}">${r.floor}</b>FLOOR</div>
       <div><b data-n="${r.kills}">${r.kills}</b>KILLS</div>
       <div><b data-n="${r.turns}">${r.turns}</b>TURNS</div>
       ${r.seconds ? `<div><b>${playTime(r.seconds)}</b>TIME</div>` : ''}
     </div>
+    ${best ? '<p class="streak">New deepest descent!</p>' : ''}
     <div class="row ${!PORTAL && canMessage() ? 'grid3' : 'grid2'} share-row">
       ${!PORTAL && canMessage() ? `<a class="btn share-btn" id="text-result" href="${esc(messageHref(messageText(r, daily)))}">💬 Message</a>` : ''}
       <button class="btn share-btn" id="copy">📋 Copy result</button>
       ${PORTAL ? '' : '<button class="btn share-btn" id="share-img">📷 Share image</button>'}
     </div>
-    ${best ? '<p class="streak">New deepest descent!</p>' : ''}
     ${ONLINE && !ch ? `<p class="rank-line ${daily ? 'daily-rank' : ''}" id="rank">${signedIn() ? 'Carving your name into the crypt…' : daily ? 'Counting the fallen…' : ''}</p>` : ''}
-    ${lastReward ? `<p class="earned-line"><b>+${lastReward.souls.toLocaleString()} Souls</b><span>💀 ${meta.souls.toLocaleString()} to spend</span></p>` : ''}
-    ${lastReward?.level ? levelResultHtml(lastReward.level.before, lastReward.level.after) : ''}
-    ${lastReward ? unlockHintHtml() : ''}
-    ${earned.length ? `<p class="earned-feats">${earned.slice(0, 3).map((e) => `<span>${e}</span>`).join('')}${earned.length > 3 ? `<span>+${earned.length - 3} more</span>` : ''}</p>` : ''}
+    ${fellHtml(r)}
+    ${daily ? '' : ch ? '<button class="btn primary retry-btn" id="retry-challenge">↻ Retry<small>Same crypt, same hero</small></button>' : `<button class="btn primary retry-btn" id="again">↻ Retry<small>Straight back in as the ${esc(HERO_BY_ID[game.hero].name)}<span class="keys-hint"> · Enter or R</span></small></button>${remindAsk}`}
+    ${lastReward ? `<div class="earned-box">
+      <p class="earned-line"><b>+${lastReward.souls.toLocaleString()} Souls</b><span>💀 ${meta.souls.toLocaleString()} to spend</span></p>
+      ${lastReward.level ? levelResultHtml(lastReward.level.before, lastReward.level.after) : ''}
+      ${earned.length ? `<p class="earned-feats">${earned.slice(0, 3).map((e) => `<span>${e}</span>`).join('')}${earned.length > 3 ? `<span>+${earned.length - 3} more</span>` : ''}</p>` : ''}
+      ${unlockHintHtml()}
+    </div>` : ''}
     ${digHtml(lastDig, r.floor)}
     ${daily ? giveawayResultHtml() : ''}
     ${lastWelcome ? seven : ''}
     ${lastMidwinter ? midwinterTrackHtml() : ''}
     ${ch || remindAsk ? '' : tipMomentHtml(r, daily)}
     ${ch ? challengeResultHtml(r, ch) : ''}
-    ${daily ? `${tomorrowHtml()}${omenVoteHtml()}${remindAsk || reminderPromptHtml()}${keepGoingHtml()}` : ch ? '<button class="btn primary retry-btn" id="retry-challenge">↻ Retry<small>Same crypt, same hero</small></button>' : `<button class="btn primary retry-btn" id="again">↻ Retry<small>Straight back in as the ${esc(HERO_BY_ID[game.hero].name)}<span class="keys-hint"> · Enter or R</span></small></button>${remindAsk}`}
+    ${daily ? keepGoingHtml() : ''}
+    <canvas class="depth-col" id="depth-col" role="img" aria-label="Floor ${r.floor}, ${esc(depthAt(r.floor).name)}"></canvas>
+    ${daily ? `${tomorrowHtml()}${omenVoteHtml()}${remindAsk || reminderPromptHtml()}` : ''}
     ${askName ? claimInlineHtml(claimText) : ''}
     ${keepNameHtml()}
     ${ch ? (PORTAL ? '' : '<button class="btn" id="pass-challenge">' + pxi('letter') + ' Pass it on</button>') : ONLINE && !PORTAL ? '<button class="btn challenge-btn" id="challenge">' + pxi('sword') + ' Challenge a friend</button>' : ''}
-    <div class="row grid2 nav-row">
-      ${ONLINE ? '<button class="btn" id="leaderboard">' + pxi('trophy') + ' Leaderboard</button>' : ''}
-      <button class="btn" id="hall">🏰 Hall</button>
-      <button class="btn" id="ossuary">🏛️ Ossuary</button>
-      <button class="btn" id="title">Title</button>
+    <div class="nav-row">
+      ${ONLINE ? '<button class="btn" id="leaderboard">' + pxi('trophy') + '<span>Leaderboard</span></button>' : ''}
+      <button class="btn" id="hall">${pxi('castle')}<span>Hall</span></button>
+      <button class="btn" id="ossuary">${pxi('ossuary')}<span>Ossuary</span></button>
+      <button class="btn" id="title">${pxi('menu')}<span>Title</span></button>
     </div>
     <details class="more-run" id="more-run">
       <summary>More from this run</summary>
@@ -4346,15 +4353,13 @@ function fetchDeepest(key: string, load: () => Promise<{ rows: { floor: number }
 
 /** The title screen's column: today's Daily once it's done, or else your deepest descent. Empty before a first run. */
 function titleDepthHtml(done: RunResult | undefined): string {
-  // (once today's Daily is done, its card carries the column instead)
-  if (done) return '';
-  const floor = deepestFloor();
+  const floor = done ? done.floor : deepestFloor();
   if (floor < 1) return '';
   const d = depthAt(floor);
-  return `<div class="title-depth">
+  return `<details class="title-depth">
+    <summary class="t-row"><span class="t-row-icon">${pxi('stairs')}</span><span class="t-row-text"><b>${done ? "Today's descent" : 'Your deepest descent'}</b><small>Floor ${floor} · ${esc(d.name)}</small></span><i class="t-row-go" aria-hidden="true">›</i></summary>
     <canvas class="depth-col" id="title-depth" role="img" aria-label="Floor ${floor}, ${esc(d.name)}"></canvas>
-    <p class="fine">${done ? `Today's descent: floor ${floor}, ${esc(d.name)}` : `Your deepest descent: floor ${floor}, ${esc(d.name)}. How deep today?`}</p>
-  </div>`;
+  </details>`;
 }
 
 function drawTitleDepth(done: RunResult | undefined, today: number): (() => ColumnRun) | null {
@@ -4393,8 +4398,17 @@ function depthColumn(r: RunResult, daily: boolean): () => ColumnRun {
   if (!cv) return () => run;
   const key = daily ? `daily:${game.dailyNo}` : `endless:${dailyNumber()}`;
   if (todayDeepest?.key === key) run.deepest = todayDeepest.floor;
-  const update = showColumn(cv, run, depthShown !== r && !calmMotion());
-  depthShown = r;
+  // (it sits below the fold: the fall plays once it scrolls into view)
+  let update = showColumn(cv, run, false);
+  if (depthShown !== r && !calmMotion() && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((seen) => {
+      if (!seen.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      depthShown = r;
+      update = showColumn(cv, run, true);
+    }, { threshold: 0.5 });
+    io.observe(cv);
+  }
   const dailyNo = game.dailyNo;
   fetchDeepest(key, () => (daily ? dailyBoard(dailyNo, null, 1) : endlessBoard(null, 1, 'day')), (floor) => {
     run = { ...run, deepest: Math.max(floor, r.floor) };
@@ -4887,10 +4901,9 @@ function midwinterCardHtml(): string {
   const opened = midwinterOpened();
   const waiting = midwinterWaiting(dailyNumber());
   const gift = waiting
-    ? `🎁 Gift ${waiting.n} of 12 waiting: finish any run`
-    : opened >= MIDWINTER_GIFTS.length ? '🎁 All twelve gifts opened' : `🎁 ${opened}/12 gifts · next one tomorrow`;
-  const story = act3Open() ? ' · 📖 Act III: The Long Night' : '';
-  return `<button class="btn midwinter-btn" id="midwinter">${pxi('snowflake')} Midwinter${waiting ? '<span class="new-tag">GIFT</span>' : ''}<small>${gift}${story}</small></button>`;
+    ? `Gift ${waiting.n} of 12 waiting: finish any run`
+    : opened >= MIDWINTER_GIFTS.length ? 'All twelve gifts opened' : `${opened}/12 gifts · next one tomorrow`;
+  return titleRow('midwinter', pxi('snowflake'), 'Midwinter', gift, waiting ? '<span class="new-tag">GIFT</span>' : '', '#9fd8ff');
 }
 
 /** Midwinter: the Twelve Gifts in full, and the way into Act III. */
@@ -5119,7 +5132,7 @@ function raidCardHtml(p: RaidPhase): string {
   const line = felled
     ? fought ? 'Fallen. Your reward is yours.' : 'Fallen! Fight it today to share the reward'
     : `<span data-raid-players>${raidPlayersText(st)}</span> · leaves in <span data-raid-clock>${raidClockText(p)}</span>`;
-  return `<button class="btn raid-btn${fought || felled ? '' : ' live'}" id="raid">🔔 ${felled ? `${name} has fallen!` : `World Boss: ${name}`}<small>${line}</small><span class="raid-mini"><span data-raid-fill style="width:${raidPct(st)}%"></span></span></button>`;
+  return titleRow('raid', pxi('bell'), felled ? `${name} has fallen!` : `World Boss: ${name}`, line, `<span class="raid-mini"><span data-raid-fill style="width:${raidPct(st)}%"></span></span>`, '#ff6a5e', fought || felled ? '' : 'live');
 }
 
 function raidFeedHtml(st: RaidState | null): string {
@@ -5668,13 +5681,13 @@ function keepGoingHtml(): string {
   const h = meta.horde.day === n ? meta.horde : null;
   const horde = saved
     ? `Continue: wave ${saved.game.horde.wave}`
-    : h ? `Best today: wave ${h.wave}` : `As the ${HERO_BY_ID[hordeHero(n)].name}`;
+    : h ? `Best today: wave ${h.wave}` : HERO_BY_ID[hordeHero(n)].name;
   return `<div class="keep-going">
       <p class="endless-tease">Daily done. Keep going?${save.bestEndless ? ` Your Endless best: <b>floor ${save.bestEndless}</b>` : ''}<span class="endless-record"></span></p>
       <div class="keep-row">
         <button class="btn primary keep-btn" id="again">${pxi('infinity')} Endless<small>No limit<span class="keys-hint"> · Enter</span></small></button>
         <button class="btn keep-btn horde-btn" id="horde">${pxi('shield')} Horde #${n}<small>${horde}</small></button>
-        <button class="btn keep-btn night-btn" id="keep-night">🌙 Night Shift<small>Survive the night</small></button>
+        <button class="btn keep-btn night-btn" id="keep-night">${pxi('moon')} Night Shift<small>Survive the night</small></button>
       </div>
     </div>`;
 }
@@ -6125,6 +6138,11 @@ function showStoryNews() {
 /** A compact square on the title screen: an icon, a name and one short line. */
 function titleTile(id: string, icon: string, name: string, sub: string, cls = ''): string {
   return `<button class="tile ${cls}" id="${id}"><span class="tile-icon">${icon}</span><span class="tile-name">${name}</span><small>${sub}</small></button>`;
+}
+
+/** A slim row of the title's "This week": what it is, one line on it, and a small mark at the end. */
+function titleRow(id: string, icon: string, name: string, sub: string, mark = '', tint = 'var(--gold)', cls = ''): string {
+  return `<button class="t-row ${cls}" id="${id}" style="--tint:${tint}"><span class="t-row-icon">${icon}</span><span class="t-row-text"><b>${name}</b><small>${sub}</small></span>${mark}<i class="t-row-go" aria-hidden="true">›</i></button>`;
 }
 
 /** The Night Shift's button wears a NEW badge for its first weeks. */

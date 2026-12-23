@@ -84,11 +84,10 @@ export function goodsTitleHtml(today: number): string {
   if (!w) return '';
   const n = collected(meta.goods, w.set);
   const left = w.daysLeft === 1 ? 'last day' : `${w.daysLeft} days left`;
-  const state = n >= w.set.pieces.length ? 'set complete' : digsLeft(meta.goods, today) === DIGS_A_DAY ? 'finish a run to dig' : nextLine(w.set);
-  return `<button class="btn goods-btn" id="goods" style="--tint:${w.set.tint}">
-      <span class="goods-btn-head">Grave Goods<em>${esc(w.set.name)}</em></span>
-      ${slots(w.set)}
-      <small>${line(`${n}/${w.set.pieces.length}`, state, left)}</small>
+  return `<button class="t-row goods-btn" id="goods" style="--tint:${w.set.tint}">
+      <span class="t-row-icon">${art(w.set.pieces[2])}</span>
+      <span class="t-row-text"><b>Grave Goods</b><small>${line(esc(w.set.name), n >= w.set.pieces.length ? 'set complete' : left)}</small></span>
+      <span class="goods-pips" aria-label="${n}/${w.set.pieces.length}">${w.set.pieces.map((p) => `<i class="${held(meta.goods, w.set, p.id) ? 'on' : ''}"></i>`).join('')}</span><i class="t-row-go" aria-hidden="true">›</i>
     </button>`;
 }
 

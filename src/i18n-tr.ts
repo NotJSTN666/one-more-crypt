@@ -2137,5 +2137,17 @@ const T: Record<string, string> = {
   "Thank you": "Teşekkürler",
   "See the set": "Koleksiyonu gör",
   "Last week's spare grave goods": "Geçen haftanın fazla mezar eşyaları",
+  "Best: floor {0}": "En iyi: {0}. kat",
+  "Live, up to four": "Canlı, en çok dört kişi",
+  "{0} waiting": "{0} kişi bekliyor",
+  "You're in the open race": "Açık yarıştasın",
+  "Today's descent": "Bugünün inişi",
+  "Gift {0} of 12 waiting: finish any run": "12 hediyeden {0}. bekliyor: bir oyun bitir",
+  "All twelve gifts opened": "On iki hediyenin hepsi açıldı",
+  "{0}/12 gifts": "{0}/12 hediye",
+  "next one tomorrow": "sıradaki yarın",
+  "Your deepest descent": "En derin inişin",
+  "Nobody's on today's board yet. Claim a name to take #1": "Bugünün tablosunda henüz kimse yok. Bir ad seç ve 1. sırayı al",
+  "That blow was aimed a turn ahead: red or glowing tiles are struck next turn. Step off them.": "O darbe bir tur önceden belliydi: kırmızı ya da parlayan karelere sonraki turda vurulur. Üzerlerinden çekil.",
 };
 export default T;

@@ -2137,5 +2137,17 @@ const T: Record<string, string> = {
   "Thank you": "Grazie",
   "See the set": "Vedi la collezione",
   "Last week's spare grave goods": "Doppioni del corredo della settimana scorsa",
+  "Best: floor {0}": "Record: piano {0}",
+  "Live, up to four": "Dal vivo, fino a quattro",
+  "{0} waiting": "{0} in attesa",
+  "You're in the open race": "Sei nella gara aperta",
+  "Today's descent": "La discesa di oggi",
+  "Gift {0} of 12 waiting: finish any run": "Regalo {0} di 12 in attesa: finisci una partita",
+  "All twelve gifts opened": "Tutti e dodici i regali aperti",
+  "{0}/12 gifts": "{0}/12 regali",
+  "next one tomorrow": "il prossimo domani",
+  "Your deepest descent": "La tua discesa più profonda",
+  "Nobody's on today's board yet. Claim a name to take #1": "Oggi in classifica non c'è ancora nessuno. Scegli un nome e prendi il 1º posto",
+  "That blow was aimed a turn ahead: red or glowing tiles are struck next turn. Step off them.": "Quel colpo era annunciato un turno prima: le caselle rosse o luminose vengono colpite al turno dopo. Spostati da lì.",
 };
 export default T;

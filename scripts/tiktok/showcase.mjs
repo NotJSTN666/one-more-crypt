@@ -235,7 +235,7 @@ const move = async (goal) => {
 /** Play on for a while, a step every 0.3s. */
 const play = async (s, goal) => { for (let i = 0; i < Math.round(s * FPS); i++) { if (i % GAP === 0) await move(goal && (await goal())); await shot(); } };
 const startEndless = async (hero = 'knight') => {
-  await click('#delve'); await tick(20);
+  
   await press('#endless'); await tick(30);
   await p.evaluate(() => { window.__was = window.cryptfall.game; });
   await p.evaluate((hero) => document.querySelector(`.hero-card[data-hero="${hero}"]`)?.click(), hero); await tick(90);
@@ -419,7 +419,7 @@ if (want('death')) {
 // 8. Horde
 if (want('horde')) {
   await stage({ hero: 'barbarian' });
-  await click('#delve'); await tick(20);
+  
   await press('#horde'); await tick(120);
   await sure(() => window.cryptfall.game?.mode === 'horde' && document.querySelector('#overlay')?.hidden, 'the Horde');
   for (let i = 0; i < 20; i++) { await move(); await tick(9); }
@@ -431,7 +431,7 @@ if (want('horde')) {
 // 9. the Night Shift: a graveyard full of the dead, relics doing the fighting, then the ultimate
 if (want('night')) {
   await stage({ hero: 'mage' });
-  await click('#delve'); await tick(20);
+  
   await press('#nightshift'); await tick(20);
   await press('#ns-go'); await tick(30);
   const s = { t: 900, level: 44, kills: 4200, relics: { spade: 3, orb: 5, storm: 5, ember: 4, frost: 3, lens: 3, skulls: 5, scythe: 5, wisps: 5 }, fused: { halo: true, tempest: true } };
@@ -497,7 +497,7 @@ if (want('story')) {
 // 11. the heroes
 if (want('heroes')) {
   await stage({ hero: 'knight' });
-  await click('#delve'); await tick(20);
+  
   await press('#endless'); await tick(40);
   await clip('<b>8 heroes</b>, and hundreds of ways to dress them.');
   const heroes = ['knight', 'rogue', 'necro', 'paladin', 'ranger', 'mage', 'barbarian', 'bellringer'];
