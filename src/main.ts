@@ -21,6 +21,7 @@ import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, ty
 import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, acceptPiece, digGoods, settleGoods, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, RETUNE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { zoneLook } from './zones';
+import { newLook } from './new-look';
 import { setRunStone } from './run-stone';
 import { ChoiceScene, RARITY_LIGHT, type SceneFocus, type SceneItem, type SceneOptions } from './choice-scene';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
@@ -1248,7 +1249,7 @@ function playSounds(events: GameEvent[]) {
   if (has('shot')) sfx.shot();
   if (has('missile')) sfx.zap();
   // (the crash comes as the boss bursts, a moment after the blow)
-  if (events.some((e) => e.t === 'kill' && !e.ally && isBoss(e))) window.setTimeout(sfx.bossDown, calmMotion() ? 0 : BOSS_FALL * 1000);
+  if (newLook() && events.some((e) => e.t === 'kill' && !e.ally && isBoss(e))) window.setTimeout(sfx.bossDown, calmMotion() ? 0 : BOSS_FALL * 1000);
   if (has('dart')) sfx.shot();
   if (has('hurt')) sfx.hurt();
   if (has('block') || has('dodge')) sfx.block();
@@ -3578,6 +3579,7 @@ function showHelp(back: () => void) {
 
 /** The stage at the top of a run's choice screens (see choice-scene.ts), and what each card shows on it. */
 const SCENE = '<canvas class="choice-scene" aria-hidden="true"></canvas>';
+const stage = () => (newLook() ? SCENE : '');
 let scene: ChoiceScene | null = null;
 let sceneFocus: (b: HTMLButtonElement) => SceneFocus = () => ({});
 /** Where the relic just taken stood, so it flies from its plinth to the relic row. */
@@ -3626,7 +3628,7 @@ function showChoice() {
     ? `<button class="btn reroll-btn" id="reroll" ${meta.souls >= price || deathTest() ? '' : 'disabled'}>🎲 Reroll these relics<small>💀 ${price.toLocaleString()} Souls · you have ${meta.souls.toLocaleString()} · the price doubles each time this run</small></button>`
     : '';
   showOverlay('choose', `
-    ${SCENE}
+    ${stage()}
     <h2>${surge ? '⚡ Power surge!' : game.mode === 'horde' ? `Wave ${game.horde.wave} held` : `Floor ${game.floor} cleared`}</h2>
     <p class="sub">${surge ? 'The souls of the slain gather. Claim a relic' : 'Claim a relic from the dead'}<span class="keys-hint"> · ↑↓ to choose, Enter to take, 1-${offer.relics.length + offer.boons.length} to pick, R to rest${canForge ? ', F for the forge' : ''}, Y for your relics</span></p>
     <p class="choice-hp ${low ? 'low' : ''}">❤ ${game.player.hp}/${game.player.maxHp} HP${low && game.canRest() ? ' · Low on health. Resting may be the smart pick.' : ''}</p>
@@ -3762,7 +3764,7 @@ function showForge(): void {
     })
     .join('');
   showOverlay('event', `
-    ${SCENE}
+    ${stage()}
     <h2>Soul Forge</h2>
     <p class="sub">${FEATURES.forge.text}</p>
     ${deep ? '<p class="fine ascend-note">✨ This deep, the forge burns white-hot: two fused relics can <b>ascend</b> into one.</p>' : ''}
@@ -3823,7 +3825,7 @@ function showMeltPick(): void {
     .map((c) => c.html)
     .join('');
   showOverlay('event', `
-    ${SCENE}
+    ${stage()}
     <h2>Melt a relic</h2>
     <p class="sub">The fire takes one relic for good, then offers you up to three of the same kind. You can keep none of them.</p>
     <button class="btn" id="leave-top">↩️ Back to the forge<small>Melt nothing</small></button>
@@ -3870,7 +3872,7 @@ function showMeltOffer(): void {
     })
     .join('');
   showOverlay('event', `
-    ${SCENE}
+    ${stage()}
     <h2>From the ashes</h2>
     <p class="sub">Take one relic in its place, or keep nothing.</p>
     <div class="offer event-offer">
@@ -4014,7 +4016,7 @@ function showEvent() {
             ? 'Your Skeleton Key opens it cleanly, and it holds two relics.'
             : '';
   showOverlay('event', `
-    ${SCENE}
+    ${stage()}
     <h2>${f.name}</h2>
     <p class="sub">${f.text}</p>
     ${note ? `<p class="fine">${note}</p>` : ''}
@@ -4028,11 +4030,11 @@ function showEvent() {
   on('#accept', () => {
     if (taken || game.phase !== 'event') return;
     taken = true;
+    if (!scene) return resolveEvent(true);
     overlay.querySelector('.panel')?.classList.add('taking');
     if (kind === 'chest') sfx.hit();
     else sfx.relic();
-    if (scene) scene.accept(() => overlay.querySelector('.taking') && resolveEvent(true));
-    else resolveEvent(true);
+    scene.accept(() => overlay.querySelector('.taking') && resolveEvent(true));
   });
   on('#leave', () => !taken && resolveEvent(false));
   (document.activeElement as HTMLElement | null)?.blur();

@@ -1626,8 +1626,8 @@ html.calm .online-dot {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  /* Gone during a run (plain stone takes their place), so ghost monsters never read as real ones. */
-  opacity: 0;
+  /* Fainter during a run so ghost monsters never read as real ones. */
+  opacity: 0.25;
   transition: opacity 0.4s;
   pointer-events: none;
   z-index: 0;
@@ -8556,7 +8556,7 @@ html:not([lang^='en']) [data-screen='title'] .tile-name, html:not([lang^='en']) 
   background-size: 240px 240px;
   background-position: 50% 0;
   image-rendering: pixelated;
-  opacity: 0.5;
+  opacity: 0;
   transition: opacity 0.4s;
 }
 #run-stone::after {
@@ -8565,5 +8565,6 @@ html:not([lang^='en']) [data-screen='title'] .tile-name, html:not([lang^='en']) 
   inset: 0;
   background: radial-gradient(ellipse 80% 60% at 50% 34%, color-mix(in srgb, var(--bg) 20%, transparent), color-mix(in srgb, var(--bg) 82%, transparent) 100%);
 }
-body.menu #run-stone { opacity: 0; }
-html.pad-editing body.menu #run-stone { opacity: 0.5; }
+body.stone:not(.menu) #run-stone, html.pad-editing body.stone #run-stone { opacity: 0.5; }
+/* (the ghost runs are gone while it's up) */
+body.stone:not(.menu) #ghosts { opacity: 0; }

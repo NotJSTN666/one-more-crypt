@@ -2,6 +2,7 @@
 // short-lived effects (damage numbers, particles, screen shake).
 
 import { t as tr } from './i18n';
+import { newLook } from './new-look';
 import { drawAura as drawAuraFx } from './aura';
 import { companionFrames } from './companion-art';
 import { ELITES, type HeroId } from './content';
@@ -388,7 +389,7 @@ export class Renderer {
             const boss = g.enemies.find((e) => isBoss(e));
             const title = boss ? ENEMY_INFO[boss.kind].name.replace(/^The /, '').toUpperCase() : `FLOOR ${ev.floor}`;
             this.bossFalls = [];
-            this.bossIntro = boss && !this.quiet && g.mode !== 'horde' ? { id: boss.id, kind: boss.kind, t: -0.3 } : null;
+            this.bossIntro = newLook() && boss && !this.quiet && g.mode !== 'horde' ? { id: boss.id, kind: boss.kind, t: -0.3 } : null;
             // The Horde has its own title card and wave banners, and a boss its own entrance.
             if (g.mode !== 'horde' && !this.bossIntro) this.say(this.floater(3, 3, title, '#f2c14e', 1.6));
             // Crossing into a new depth zone gets its name across the board.
@@ -504,7 +505,7 @@ export class Renderer {
         case 'kill': {
           const d = this.disp.get(ev.id) ?? { x: ev.x, y: ev.y };
           // A boss cracks apart first, then bursts; everything else is gone at once.
-          const slow = isBoss(ev) && !ev.ally && !this.quiet && this.motion();
+          const slow = newLook() && isBoss(ev) && !ev.ally && !this.quiet && this.motion();
           const gone = () => {
             this.corpses.push({ kind: ev.kind, x: d.x, y: d.y, t: 0 });
             this.dieFx(ev.kind, d, face, isBoss(ev));
@@ -572,7 +573,10 @@ export class Renderer {
                     }
                   },
                 });
-              } else burst();
+              } else {
+                burst();
+                if (this.motion()) this.slowmo = 0.8;
+              }
             } else if (!busy || kills <= 3) {
               this.flare(d.x, d.y, ev.elite ? 40 : 28, '255,225,180', 0.3);
               this.debris(ev.kind, d, (ev.elite ? 14 : 8) * this.fx);
@@ -2369,7 +2373,7 @@ export class Renderer {
   private drawSprite(id: number, sprite: { normal: HTMLCanvasElement; white: HTMLCanvasElement }, d: Pos, dt: number, alpha: number, bob = 0, outline = false) {
     const ctx = this.ctx;
     // The hero has poses: a stride between tiles, a swing, and a flinch.
-    const hero = id === PLAYER_ID && 'pose' in sprite ? (sprite as HeroSprite) : null;
+    const hero = newLook() && id === PLAYER_ID && 'pose' in sprite ? (sprite as HeroSprite) : null;
     let swinging = false;
     if (hero) {
       this.swing += dt;
@@ -4465,7 +4469,7 @@ export class Renderer {
     this.deepDetail(ctx, g, wallAt);
     if (this.harvest) this.harvestDetail(ctx, g, wallAt);
     // (nothing stays frozen over lava)
-    if (this.midwinter && g.zone.def.id !== 'burning') this.winterDetail(ctx, g, wallAt);
+    if (this.midwinter && !(newLook() && g.zone.def.id === 'burning')) this.winterDetail(ctx, g, wallAt);
     return c;
   }
 
@@ -4785,7 +4789,7 @@ export class Renderer {
   private drawWeather(g: Game, dt: number) {
     if (this.quiet || this.contrast) return;
     // (no snow or leaves over lava: the Burning Depths have embers of their own)
-    const season = this.seasonWeather && g.zone.def.id === 'burning' ? 'embers' : this.seasonWeather;
+    const season = newLook() && this.seasonWeather && g.zone.def.id === 'burning' ? 'embers' : this.seasonWeather;
     const kind = deepLook(g.zone)?.weather ?? season ?? theme().weather ?? null;
     if (!kind) {
       this.weather = [];

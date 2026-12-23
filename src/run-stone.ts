@@ -2,6 +2,7 @@
 // reached. (The runs playing behind the menus are hidden here, so no ghostly foe ever sits
 // behind the arrow buttons.)
 
+import { newLook } from './new-look';
 import type { ZoneDef } from './zones';
 
 const SIZE = 80;
@@ -43,10 +44,12 @@ function paint(z: ZoneDef): string {
 
 /** Show this zone's stone behind the board (does nothing while it's already up). */
 export function setRunStone(z: ZoneDef) {
+  if (!newLook()) return;
   const key = z.wall.front + z.wall.moss;
   if (key === shown) return;
   const el = document.getElementById('run-stone');
   if (!el) return;
   shown = key;
+  document.body.classList.add('stone');
   el.style.backgroundImage = `url(${paint(z)})`;
 }

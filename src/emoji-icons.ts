@@ -4,6 +4,7 @@
 // Text people wrote themselves (chat, names) and form fields keep their emoji, and anything
 // copied or shared is built as text and never passes through here.
 
+import { newLook } from './new-look';
 import { pxi, type PixelIcon } from './pixel-icons';
 
 /** Emoji (without the variation selector) and the pixel icon drawn in their place. */
@@ -137,13 +138,18 @@ export const EMOJI_ICON: Record<string, PixelIcon> = {
 };
 
 const VS = /\uFE0F/g;
-const ANY = new RegExp(`(${Object.keys(EMOJI_ICON).join('|')})\\uFE0F?`, 'gu');
+const finder = (list: string[]) => new RegExp(`(${list.join('|')})\\uFE0F?`, 'gu');
+/** Icons that arrive with the new look (see new-look.ts); until then these stay emoji. */
+const WITH_NEW_LOOK = new Set(['🤝', '💪', '🚶', '👣', '🧰', '⛲', '🫗', '🚫', '↩', '📳', '🔲', '🌓', '🎮', '🕹', '↔', '✋', '🖐', '🌀', '🔢', '🟢', '💨', '💥', '☄', '🪤', '😷', '🌹', '🔗', '🔓', '🪜', '⭐', '🌟', '🖼', '⚖', '💚', '💔', '🐕', '🐶', '🌫', '☁', '💰', '🚪', '🌿', '🌱', '🌍', '❗', '⚠', '⬆', '✍', '🖋', '🔨', '💤', '📯', '🎺']);
+const ALL = finder(Object.keys(EMOJI_ICON));
+const BEFORE = finder(Object.keys(EMOJI_ICON).filter((e) => !WITH_NEW_LOOK.has(e)));
 /** Where emoji stay as they are: what players typed, and form fields. */
 const KEEP = 'textarea, input, select, option, pre, code, svg, .chat-list, [data-pname], [data-keep-emoji]';
 
 /** Swap every known emoji under `root` for its pixel icon. */
 export function pixelizeEmoji(root: Node) {
   if (typeof document === 'undefined') return;
+  const ANY = newLook() ? ALL : BEFORE;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const hits: Text[] = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {

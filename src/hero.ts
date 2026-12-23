@@ -2,6 +2,7 @@
 // are collected: weapons swap, armour and trinkets appear, the cloak changes colour.
 
 import type { HeroId } from './content';
+import { newLook } from './new-look';
 import { withFusions, type RelicId } from './relics';
 import { SPRITE_SIZE, onCanvasReset, type Sprite } from './sprites';
 import { HEAD_BY_ID, LOOK_BY_ID } from './progression';
@@ -20,6 +21,7 @@ const COL = {
   thorn: '#7f9a52',
   rot: '#43572f',
   bone: '#e8dcc4',
+  skin: '#c98b62',
 };
 
 // Every hero has a body of their own. Cloak and eye colours (P, p, E) are swapped by relics and
@@ -27,7 +29,7 @@ const COL = {
 // is at (10, 7) for all of them, so hats, blinks and weapons fit anyone.
 const FIXED: Record<string, string> = {
   k: COL.outline, s: COL.steel, S: COL.steelDark, h: '#f4f7ff', g: COL.gold, r: COL.red, D: COL.redDark,
-  w: COL.bone, W: '#a89a80', b: '#c98b62', B: '#8f5a3a', n: COL.wood, N: '#4a3220', z: '#c9a24a', Z: '#8a6a2a',
+  w: COL.bone, W: '#a89a80', b: COL.skin, B: '#8f5a3a', n: COL.wood, N: '#4a3220', z: '#c9a24a', Z: '#8a6a2a',
 };
 
 const HOOD = [
@@ -36,6 +38,18 @@ const HOOD = [
   '..kPPPPPPk..',
   '..kPkkkkPk..',
   '..kPkEkEPk..',
+];
+
+/** The one body every hero shared before the new look (new-look.ts). */
+const OLD_BODY = [
+  ...HOOD,
+  '...kPPPPk...',
+  '..kpPppPpk..',
+  '.kppPpppPpk.',
+  '.kpkpppppk..',
+  '..kkpPpPpk..',
+  '...kSk.kSk..',
+  '...kk...kk..',
 ];
 
 const BODIES: Record<HeroId, string[]> = {
@@ -216,14 +230,15 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
 
   function paintBody() {
   // (an equipped look recolours the hood, so it isn't hidden under a helm)
-  const hat = !head && !n('crown') && !(hero === 'paladin' && LOOK_BY_ID[look]) ? HATS[hero] : undefined;
-  const body = stride(hat ? [...hat, ...BODIES[hero].slice(hat.length)] : BODIES[hero], hero, pose);
+  const hat = newLook() && !head && !n('crown') && !(hero === 'paladin' && LOOK_BY_ID[look]) ? HATS[hero] : undefined;
+  const body = !newLook() ? OLD_BODY : stride(hat ? [...hat, ...BODIES[hero].slice(hat.length)] : BODIES[hero], hero, pose);
   const palette: Record<string, string> = { ...FIXED, P: cloak.P, p: cloak.p, E: eyes };
   body.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) if (row[x] !== '.') dot(x, y, palette[row[x]]);
   });
 
   // --- class details ---
+  if (hero === 'rogue' && !newLook()) for (let x = 4; x <= 7; x++) dot(x, 5, COL.redDark); // scarf
   if (hero === 'paladin') {
     // gold cross on the tabard
     for (let y = 6; y <= 9; y++) dot(6, y, COL.gold);
@@ -233,6 +248,7 @@ function paint(ctx: CanvasRenderingContext2D, hero: HeroId, relics: Relics, log:
   if (hero === 'barbarian') {
     // horned helm
     [[2, 0], [2, 1], [9, 0], [9, 1]].forEach(([x, y]) => dot(x, y, COL.bone));
+    if (!newLook()) [[5, 7], [6, 7], [5, 8]].forEach(([x, y]) => dot(x, y, COL.skin));
   }
   if (hero === 'bellringer') for (let x = 3; x <= 8; x++) dot(x, 8, x % 2 ? '#c9a24a' : '#8a6a2a'); // bell-rope belt
   if (hero === 'ranger') [[1, 3], [1, 4], [1, 5], [1, 6]].forEach(([x, y], i) => dot(x, y, i ? COL.wood : COL.red)); // quiver
@@ -405,7 +421,7 @@ onCanvasReset(() => cache.clear());
 
 /** Sprite for a hero's build and look (`lowered`: the Ranger with the bow lowered). */
 export function heroSprite(hero: HeroId, relics: Relics, log: RelicId[], look = '', head = '', lowered = false): HeroSprite {
-  const key = `${hero}:${look}:${head}:${log.join(',')}:${lowered}`;
+  const key = `${newLook()}:${hero}:${look}:${head}:${log.join(',')}:${lowered}`;
   let sprite = cache.get(key);
   if (!sprite) {
     // (the build as it is now: the game goes on changing its own copy)
