@@ -1065,6 +1065,15 @@ RECIPES.hex = { name: 'Hex Doll', old: '🪆', s: [
   { t: 'line', x1: 3, y1: 19, x2: 9, y2: 15, w: 1, m: 'steel', seam: false },
   { t: 'circle', x: 3, y: 19, r: 1.4, m: 'blood', seam: false },
 ] };
+// The Night Shift's Doom Doll: the Hex Doll gone black and red, full of pins.
+RECIPES.doomdoll = { name: 'Doom Doll', old: '🪆', s: [
+  { t: 'line', x1: 3, y1: 12, x2: 21, y2: 12, w: 2.8, m: 'blood', dark: 1 },
+  { t: 'poly', pts: [[8, 11], [16, 11], [18.5, 21.5], [5.5, 21.5]], m: 'blood', dark: 1 },
+  { t: 'circle', x: 12, y: 7, r: 5, m: 'blood', dark: 0.5, hi: 1 },
+  { t: 'px', pts: [[9, 6, 'y'], [10, 6, 'g'], [10, 7, 'y'], [13, 7, 'y'], [13, 6, 'g'], [14, 6, 'y'], [10, 9, 'k'], [11, 9, 'k'], [12, 9, 'k'], [13, 9, 'k']] },
+  ...[[22, 3, 15, 9], [2, 4, 9, 9], [22, 20, 14, 15], [2, 19, 9, 15]].map(([x1, y1, x2, y2]) => ({ t: 'line', x1, y1, x2, y2, w: 1.1, m: 'steel', hi: 1, seam: false })),
+  ...[[22, 3], [2, 4], [22, 20], [2, 19]].map(([x, y]) => ({ t: 'circle', x, y, r: 1.5, m: 'gold', seam: false })),
+] };
 RECIPES.banner = { name: 'Legion Banner', old: '🏴', s: [
   { t: 'poly', pts: [[6, 3], [21.5, 4], [18, 9.5], [21.5, 15], [6, 15]], m: 'violet', dark: 1 },
   { t: 'sprite', x: 10, y: 6, rows: SKULL_S },

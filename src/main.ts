@@ -47,7 +47,7 @@ import { auraClass, drawAura } from './aura';
 import { islePerks, type IsleState } from './isle';
 import { FARM_SPAWN } from './graveshift';
 import { showGraveRequests, showGraveShop } from './graveshift-ui';
-import { dmgNumbers, nightPresence, setDmgNumbers, showNightShift } from './nightshift-ui';
+import { dmgNumbers, nightPresence, setDmgNumbers, showNightShift } from './night';
 import { showWardrobe } from './wardrobe';
 import { IMPACT, animateReveal, playFusion, tintOf } from './fusefx';
 import { howToHtml, startHowTo } from './howto';

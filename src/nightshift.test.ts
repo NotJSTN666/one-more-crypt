@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanGraveState, newGraveState } from './graveshift';
-import { NIGHT_FUSIONS, DAWN, MOTHER_AT, banish, chooseDawn, reroll, skipLevel, ASCEND_LEVEL, ELITE_LEVEL, FIRST_EVENT, NO_PACT, dashDamage, isAscend, isPact, DASH_COOLDOWN, FIELD, FIRST_BOSS, NIGHT_RELICS, POTION_HEAL, dash, dashCooldown, isBlessing, lateNight, MAX_LEVEL, chooseRelic, nightFeats, isFusion, levelChoices, newNight, nightSouls, step, wardMul, xpToLevel, ALLY_PICK, COMPANION_IDS, nightRank, companionOpen, MAX_NIGHT_RANK, ultimate } from './nightshift';
+import { NIGHT_FUSIONS, DAWN, MOTHER_AT, banish, chooseDawn, reroll, skipLevel, ASCEND_LEVEL, ELITE_LEVEL, FIRST_EVENT, NO_PACT, dashDamage, isAscend, isPact, DASH_COOLDOWN, FIELD, FIRST_BOSS, NIGHT_RELICS, POTION_HEAL, dash, dashCooldown, isBlessing, lateNight, MAX_LEVEL, chooseRelic, nightFeats, isFusion, levelChoices, newNight, nightSouls, step, wardMul, xpToLevel, ALLY_PICK, COMPANION_IDS, nightRank, companionOpen, MAX_NIGHT_RANK, ultimate, bloomChance, forgesWith, harvestStacks, type Foe, type Night } from './nightshift';
 
 /** A small fixed random source, so every run of a test is the same night. */
 function seeded(seed: number) {
@@ -702,5 +702,96 @@ describe('Bone Legion and Spirit Legion (BoneCrow420: a Necromancer run stuck at
     expect(n.relics.legion).toBe(before + 1);
     expect(n.pendingLevels).toBe(0);
     expect(n.forgeOffers).toBe(0);
+  });
+});
+
+describe('the relics brought over from the crypt', () => {
+  /** A night that sends nothing of its own, with the foes given standing round you. */
+  function quiet(relics: Partial<Night['relics']>, foes: [number, number, number?][], rand = seeded(5)) {
+    const n = newNight(rand, true, { hero: 'rogue' });
+    while (!n.foes.length) step(n, 1 / 60, 0, 0);
+    const one = n.foes[0];
+    n.relics = { ...relics };
+    n.foes = foes.map(([dx, dy, hp = 50], i) => ({ ...one, id: 1000 + i, kind: 'ghoul', x: n.x + dx, y: n.y + dy, hp, maxHp: hp, speed: 0, kx: 0, ky: 0 }) as Foe);
+    n.hp = n.maxHp = 1000;
+    n.graspAt = 1e9;
+    return n;
+  }
+  const run = (n: Night, secs: number) => {
+    for (let k = 0; k < secs * 60; k++) step(n, 1 / 60, 0, 0);
+  };
+
+  it('Iron Conductor: leaps from foe to foe, past its own reach', () => {
+    const n = quiet({ conductor: 1 }, [[4, 0], [7, 0], [10, 0], [13, 0]]);
+    run(n, 0.2);
+    const hurt = [1000, 1001, 1002, 1003].map((id) => (n.foes.find((f) => f.id === id)?.hp ?? 0) < 50);
+    expect(hurt).toEqual([true, true, true, false]);
+  });
+
+  it('Hellfire: lands a moment after it is thrown, and leaves fire behind', () => {
+    const n = quiet({ hellfire: 1 }, [[5, 0], [5.3, 0.3], [5.2, -0.3]]);
+    run(n, 0.2);
+    expect(n.fireballs).toHaveLength(1);
+    expect(n.foes.find((f) => f.id === 1000)?.hp).toBe(50);
+    run(n, 0.5);
+    expect(n.fireballs).toHaveLength(0);
+    expect(n.foes.find((f) => f.id === 1000)?.hp ?? 0).toBeLessThan(50);
+    expect(n.flames.length).toBeGreaterThan(0);
+  });
+
+  it('Miasma: a sick foe passes the rot on when it dies', () => {
+    const n = quiet({ miasma: 1 }, [[1.4, 0, 1], [2.9, 0]]);
+    run(n, 1.2);
+    expect(n.foes.some((f) => f.id === 1000)).toBe(false);
+    expect(n.foes.find((f) => f.id === 1001)!.hp).toBeLessThan(50);
+  });
+
+  it('Hex Doll: goes for the toughest', () => {
+    const n = quiet({ hex: 1 }, [[4, 0, 40], [5, 0, 400], [4, 2, 60]]);
+    run(n, 1);
+    const hp = (id: number) => n.foes.find((f) => f.id === id)!.hp;
+    expect(hp(1001)).toBeLessThan(400);
+    expect(hp(1000)).toBe(40);
+    expect(hp(1002)).toBe(60);
+  });
+
+  it('Phylactery: turns one killing blow, once', () => {
+    const n = quiet({ phylactery: 1 }, [[0.2, 0, 1e6]]);
+    n.hp = 1;
+    n.hurtUntil = 0;
+    for (let k = 0; k < 60 * 3 && !n.risen; k++) step(n, 1 / 60, 0, 0);
+    expect(n.risen).toBe(true);
+    expect(n.over).toBe(false);
+    expect(n.hp).toBe(300);
+    n.hp = 1;
+    for (let k = 0; k < 60 * 8 && !n.over; k++) step(n, 1 / 60, 0, 0);
+    expect(n.over).toBe(true);
+  });
+
+  it('Grim Harvest: builds with kills, and a hit halves the run', () => {
+    const n = quiet({ harvest: 1 }, [[0.2, 0, 1e6]]);
+    n.streak = 100;
+    expect(harvestStacks(n)).toBe(4);
+    n.hurtUntil = 0;
+    run(n, 0.5);
+    expect(n.streak).toBe(50);
+    expect(harvestStacks(n)).toBe(2);
+  });
+
+  it('Corpse Bloom: one burst can set off the next, but never the whole field at once', () => {
+    const line = Array.from({ length: 30 }, (_, k) => [1 + k * 0.8, 0, 1] as [number, number, number]);
+    const n = quiet({ spade: 1, bloom: 5 }, line, () => 0.01);
+    run(n, 1.5);
+    expect(bloomChance(5)).toBe(26);
+    expect(n.kills).toBeGreaterThan(2);
+    expect(n.kills).toBeLessThan(30);
+  });
+
+  it('a card says what it would forge with', () => {
+    const n = quiet({ conductor: 2 }, []);
+    expect(forgesWith(n, 'dice')?.id).toBe('thunderhead');
+    expect(forgesWith(n, 'coin')).toBe(null);
+    n.fused.thunderhead = true;
+    expect(forgesWith(n, 'dice')).toBe(null);
   });
 });

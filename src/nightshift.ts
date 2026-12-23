@@ -163,6 +163,9 @@ export interface Foe {
   /** When the Bulwark may bash this one again, and stunned (by the Great Toll) until. */
   bashAt?: number;
   stunUntil?: number;
+  /** Sick with the Miasma until, and hexed by the Hex Doll until. */
+  sickUntil?: number;
+  hexUntil?: number;
 }
 
 /** Elite foes, from level ELITE_LEVEL: tougher, glowing, and each with a gift. */
@@ -175,7 +178,7 @@ export const ELITES: Record<EliteKind, { name: string; text: string; color: stri
 };
 export const ELITE_LEVEL = 55;
 
-/** Night events: one every two minutes, a minute after each boss, from the fourth minute or so. */
+/** Night events: one between every two bosses, from the fifth minute or so. */
 export type NightEventKind = 'bloodmoon' | 'swarm' | 'fog' | 'treasure';
 export const NIGHT_EVENTS: Record<NightEventKind, { name: string; emoji: string; text: string; secs: number }> = {
   bloodmoon: { name: 'Blood Moon', emoji: '🩸', text: 'The dead run faster and come thicker. Souls count double.', secs: 25 },
@@ -183,9 +186,9 @@ export const NIGHT_EVENTS: Record<NightEventKind, { name: string; emoji: string;
   fog: { name: 'Grave Fog', emoji: '🌫️', text: 'You can barely see. Souls count half again.', secs: 20 },
   treasure: { name: 'Treasure Ghoul', emoji: '💰', text: 'A golden ghoul flees with a chest. Catch it!', secs: 20 },
 };
-/** The first event, and the gap between them. */
-export const FIRST_EVENT = 270;
-export const EVENT_EVERY = 120;
+/** The first event, and the gap between them: halfway between one boss and the next. */
+export const FIRST_EVENT = 315;
+export const EVENT_EVERY = 90;
 
 /**
  * Night Pacts, offered when a boss falls: take a curse on the night for a boon. Each can be
@@ -209,6 +212,7 @@ export const ASCENDED: Record<FusionId, string> = {
   glacier: 'Endless Winter', requiem: 'Doom Choir', eclipse: 'Black Sun', spirits: 'Host of Souls', ossuary: 'Charnel Field', judgement: 'Last Judgement',
   barrow: 'Barrow King', wildhunt: 'Hounds of the Grave', revenant: 'Deathless Guard',
   aegis: 'Unbroken Wall', nightblades: 'Thousand Cuts', deathmarch: 'Army of the Dead', sanctum: 'Dawn Incarnate', starfall: 'Sky of Arrows', singularity: 'Event Horizon', earthshatter: 'World Breaker', deathknell: 'Last Toll',
+  thunderhead: 'Storm Without End', pyre: 'The Burning Sky', plague: 'The Great Dying', doom: 'Every Pin at Once',
 };
 export const ASCEND_LEVEL = 40;
 export const ASCEND_TEXT = 'Ascended: hits 75% harder and comes round 20% sooner.';
@@ -230,6 +234,8 @@ export interface Dart {
   kind: 'dart' | 'scythe' | 'wisp' | 'missile' | 'knife' | 'orb';
 }
 export interface Flame { x: number; y: number; until: number; r: number; dps: number }
+/** A fireball lobbed by Hellfire: from, to, thrown at and landing at. */
+export interface Fireball { x: number; y: number; tx: number; ty: number; from: number; at: number; r: number; dmg: number }
 /** A boss's bolt, flying at you. */
 export interface Shot { x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number }
 /**
@@ -238,14 +244,15 @@ export interface Shot { x: number; y: number; vx: number; vy: number; r: number;
  */
 export interface Lane { x: number; y: number; ang: number; len: number; w: number; at: number; dmg: number; charge?: number; grasp?: boolean; blast?: boolean; quiet?: boolean }
 /** Things to draw for a moment: a spade swing, a lightning strike, a bell's ring, spikes, a lance, a lane bursting. */
-export interface Flash { kind: 'swing' | 'bolt' | 'ring' | 'spike' | 'beam' | 'lane' | 'grasp' | 'blast' | 'blink' | 'nova' | 'rain' | 'slam' | 'toll' | 'ult'; x: number; y: number; at: number; ang?: number; r?: number; asc?: boolean }
+export interface Flash { kind: 'swing' | 'bolt' | 'ring' | 'spike' | 'beam' | 'lane' | 'grasp' | 'blast' | 'blink' | 'nova' | 'rain' | 'slam' | 'toll' | 'ult' | 'chain' | 'burst' | 'fireburst' | 'hexburst'; x: number; y: number; at: number; ang?: number; r?: number; asc?: boolean; path?: { x: number; y: number }[] }
 
 /** Relics in the Night Shift: weapons that fight on their own, and charms that help. */
 export type RelicKind =
   | 'spade' | 'skulls' | 'quiver' | 'ember' | 'storm' | 'frost' | 'bell' | 'scythe' | 'wisps' | 'spikes' | 'lance'
   | 'totem' | 'hound' | 'spectre'
+  | 'conductor' | 'hellfire' | 'miasma' | 'hex'
   | 'bulwark' | 'knives' | 'legion' | 'nova' | 'arrowrain' | 'orb' | 'slam' | 'toll'
-  | 'heart' | 'boots' | 'magnet' | 'fang' | 'whetstone' | 'hourglass' | 'moss' | 'thorns' | 'lens' | 'coin' | 'cloak';
+  | 'heart' | 'boots' | 'magnet' | 'fang' | 'whetstone' | 'hourglass' | 'moss' | 'thorns' | 'lens' | 'coin' | 'cloak' | 'bloom' | 'dice' | 'harvest' | 'phylactery';
 
 export interface NightRelic {
   id: RelicKind;
@@ -277,6 +284,11 @@ export const NIGHT_RELICS: NightRelic[] = [
   { id: 'totem', name: 'Thrall Totem', emoji: '🗿', weapon: true, text: (l) => (l === 1 ? 'Now and then raises thralls from the earth to fight for you a while.' : 'More thralls, lasting longer and biting harder.') },
   { id: 'hound', name: 'Crypt Hound', emoji: '🐕', weapon: true, text: (l) => (l === 1 ? 'A hound that runs down the nearest of the dead and bites.' : l === 4 ? 'A second hound joins the hunt.' : 'Faster, harder bites.') },
   { id: 'spectre', name: 'Spectral Knight', emoji: '👤', weapon: true, text: (l) => (l === 1 ? 'A ghostly knight walks with you, cutting down whatever comes close.' : l === 3 || l === 5 ? 'Another knight answers the call.' : 'Harder, quicker swings.') },
+  // From the crypt itself, each turned into something that fights on its own.
+  { id: 'conductor', name: 'Iron Conductor', emoji: '⛓️', weapon: true, text: (l) => (l === 1 ? 'Lightning leaps from foe to foe, three at a time.' : 'It leaps to one more foe, and hits harder.') },
+  { id: 'hellfire', name: 'Hellfire', emoji: '☄️', weapon: true, text: (l) => (l === 1 ? 'Lobs a fireball into the thickest crowd. It bursts and sets the ground alight.' : 'A bigger, hotter burst, more often.') },
+  { id: 'miasma', name: 'Miasma', emoji: '☁️', weapon: true, text: (l) => (l === 1 ? 'Foes near you fall sick. When a sick foe dies, the rot jumps to the ones around it.' : 'It reaches further and rots them faster.') },
+  { id: 'hex', name: 'Hex Doll', emoji: '🪆', weapon: true, text: (l) => (l === 1 ? 'Curses the toughest foe near you: it takes damage every moment, and more from everything else. Made for bosses.' : l === 3 || l === 5 ? 'Curses one more foe at once.' : 'The curse bites harder.') },
   { id: 'bulwark', name: 'Bulwark', emoji: '🛡️', weapon: true, hero: 'knight', text: (l) => (l === 1 ? 'A shield circles close round you, bashing the dead and blocking bolts.' : 'One more shield now and then, and they bash harder.') },
   { id: 'knives', name: 'Shadow Knives', emoji: '🔪', weapon: true, hero: 'rogue', text: (l) => (l === 1 ? 'A fan of knives, thrown the way you move.' : 'More knives, thrown sooner, and they cut through.') },
   { id: 'legion', name: 'Bone Legion', emoji: '🧟', weapon: true, hero: 'necro', text: (l) => (l === 1 ? 'Some of the dead you put down rise again to fight for you.' : 'More of them rise, and they bite harder.') },
@@ -296,12 +308,20 @@ export const NIGHT_RELICS: NightRelic[] = [
   { id: 'lens', name: "Seer's Lens", emoji: '🔮', weapon: false, text: () => 'A violet ring round you: your spade, bell, frost, flames and spikes all reach 15% further.' },
   { id: 'coin', name: "Reaper's Coin", emoji: '🪙', weapon: false, text: () => 'Souls count 15% more.' },
   { id: 'cloak', name: 'Shade Cloak', emoji: '🦇', weapon: false, text: () => 'Your dash comes back 10% sooner.' },
+  { id: 'bloom', name: 'Corpse Bloom', emoji: '💥', weapon: false, text: (l) => `Whatever you put down has a ${bloomChance(l)}% chance to burst, hurting everything around it.` },
+  { id: 'dice', name: 'Bone Dice', emoji: '🎲', weapon: false, text: (l) => `A ${5 * l}% chance for a hit to deal triple damage.` },
+  { id: 'harvest', name: 'Grim Harvest', emoji: '🪓', weapon: false, text: (l) => `Every 25 kills without being hit, everything hits ${2 * l}% harder, up to ten times. Being hit halves it.` },
+  { id: 'phylactery', name: 'Phylactery', emoji: '⚱️', weapon: false, text: (l) => (l === 1 ? 'Once a night, rise from a killing blow with 30% of your health.' : `Rise with ${15 + 15 * l}% of your health instead.`) },
 ];
+/** The Corpse Bloom's chance, in a hundred, at each level. */
+export function bloomChance(level: number): number {
+  return 6 + 4 * level;
+}
 /**
  * The Soul Forge: a weapon at its top level fuses with its partner charm (any level) into
  * something stronger. A fusion is offered as one of the level-up choices once it's ready.
  */
-export type FusionId = 'cleaver' | 'halo' | 'barrage' | 'hellwalk' | 'tempest' | 'glacier' | 'requiem' | 'eclipse' | 'spirits' | 'ossuary' | 'judgement' | 'barrow' | 'wildhunt' | 'revenant' | 'aegis' | 'nightblades' | 'deathmarch' | 'sanctum' | 'starfall' | 'singularity' | 'earthshatter' | 'deathknell';
+export type FusionId = 'cleaver' | 'halo' | 'barrage' | 'hellwalk' | 'tempest' | 'glacier' | 'requiem' | 'eclipse' | 'spirits' | 'ossuary' | 'judgement' | 'barrow' | 'wildhunt' | 'revenant' | 'aegis' | 'nightblades' | 'deathmarch' | 'sanctum' | 'starfall' | 'singularity' | 'earthshatter' | 'deathknell' | 'thunderhead' | 'pyre' | 'plague' | 'doom';
 export interface NightFusion { id: FusionId; name: string; emoji: string; weapon: RelicKind; charm: RelicKind; text: string }
 export const NIGHT_FUSIONS: NightFusion[] = [
   { id: 'cleaver', name: 'Grave Cleaver', emoji: '🪓', weapon: 'spade', charm: 'lens', text: 'The spade swings all the way round, twice as hard.' },
@@ -325,6 +345,10 @@ export const NIGHT_FUSIONS: NightFusion[] = [
   { id: 'singularity', name: 'Singularity', emoji: '🕳️', weapon: 'orb', charm: 'lens', text: 'The orb drags the dead into it, and burns twice as hard.' },
   { id: 'earthshatter', name: 'Earthshatter', emoji: '⛰️', weapon: 'slam', charm: 'whetstone', text: 'A slam half again as wide, hitting twice as hard.' },
   { id: 'deathknell', name: 'Death Knell', emoji: '🔕', weapon: 'toll', charm: 'coin', text: 'Tolls twice as often, hitting twice as hard.' },
+  { id: 'thunderhead', name: 'Thunderhead', emoji: '🌩️', weapon: 'conductor', charm: 'dice', text: 'The lightning leaps to twice as many, and bursts on the last one it reaches.' },
+  { id: 'pyre', name: 'Funeral Pyre', emoji: '🎆', weapon: 'hellfire', charm: 'bloom', text: 'Three fireballs at once, each bursting wider.' },
+  { id: 'plague', name: 'Black Plague', emoji: '🎭', weapon: 'miasma', charm: 'harvest', text: 'The rot jumps twice as far and bites twice as hard.' },
+  { id: 'doom', name: 'Doom Doll', emoji: '🪆', weapon: 'hex', charm: 'phylactery', text: 'Curses twice as many, and a cursed foe bursts when it dies.' },
   { id: 'revenant', name: 'Revenant Guard', emoji: '⚔️', weapon: 'spectre', charm: 'thorns', text: 'Twice the knights, and they cut twice as deep.' },
 ];
 export const NIGHT_FUSION = Object.fromEntries(NIGHT_FUSIONS.map((f) => [f.id, f])) as Record<FusionId, NightFusion>;
@@ -489,9 +513,17 @@ export interface Night {
   ultPath?: { x: number; y: number }[];
   ultUntil: number;
   ultsUsed: number;
+  /** Kills since you were last hit (halved by a hit), and the most this night: the Grim Harvest feeds on it. */
+  streak: number;
+  bestStreak: number;
+  /** The Phylactery has been spent, and when. */
+  risen: boolean;
+  risenAt: number;
+  /** Hellfire's fireballs, in the air until they land. */
+  fireballs: Fireball[];
   /** Recent kills and hits, for the drawing (kept short). */
-  deaths: { x: number; y: number; kind: FoeKind; at: number }[];
-  hits: { x: number; y: number; amt: number; at: number }[];
+  deaths: { x: number; y: number; kind: FoeKind; at: number; elite?: boolean }[];
+  hits: { x: number; y: number; amt: number; at: number; crit?: boolean }[];
 }
 
 const MAX_NIGHT_RANK_ALL = 20;
@@ -606,6 +638,11 @@ function baseNight(rand: () => number, v2: boolean): Night {
     ultAt: -1,
     ultUntil: 0,
     ultsUsed: 0,
+    streak: 0,
+    bestStreak: 0,
+    risen: false,
+    risenAt: -10,
+    fireballs: [],
     deaths: [],
     hits: [],
   };
@@ -617,7 +654,9 @@ export const xpToLevel = (level: number) => 2 + level * 2 + Math.floor((level * 
 /** How many times a blessing has been taken. */
 export const bl = (n: Night, b: BlessingId) => n.blessings?.[b] ?? 0;
 const berserk = (n: Night) => n.t < (n.ultUntil ?? 0) && ultHero(n) === 'barbarian';
-const dmgMul = (n: Night) => (berserk(n) ? 2 : 1) * (1 + 0.12 * lv(n, 'whetstone')) * (1 + 0.06 * bl(n, 'might')) * (n.pacts?.blood ? 1.2 : 1) * (n.hero === 'barbarian' ? 1 + 0.4 * (1 - Math.max(0, n.hp) / n.maxHp) : 1);
+/** How many times the Grim Harvest has built up (0 to 10). */
+export const harvestStacks = (n: Night) => (lv(n, 'harvest') ? Math.min(10, Math.floor((n.streak ?? 0) / 25)) : 0);
+const dmgMul = (n: Night) => (1 + 0.02 * lv(n, 'harvest') * harvestStacks(n)) * (berserk(n) ? 2 : 1) * (1 + 0.12 * lv(n, 'whetstone')) * (1 + 0.06 * bl(n, 'might')) * (n.pacts?.blood ? 1.2 : 1) * (n.hero === 'barbarian' ? 1 + 0.4 * (1 - Math.max(0, n.hp) / n.maxHp) : 1);
 // Quickening and warding shrink by a share each time, so they never reach nothing.
 const cdMul = (n: Night) => (berserk(n) ? 0.65 : 1) * (1 - 0.08 * lv(n, 'hourglass')) * 0.96 ** bl(n, 'quickening') * (n.pacts?.haste ? 0.9 : 1);
 /** A weapon whose fusion has ascended: how much harder it hits, and how much sooner it comes round. */
@@ -715,11 +754,24 @@ function relicChoices(n: Night): NightPick[] {
   }
   // Now and then, one choice sharpens your companion.
   if (n.ally && n.ally.level < (n.allyMax ?? MAX_LEVEL) && out.length < 3 && n.rand() < 0.3) out.push(ALLY_PICK);
-  while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(n.rand() * pool.length), 1)[0].id);
+  // A charm that would forge with a weapon you carry comes up twice as often, so a build can come together.
+  const wanted = (r: NightRelic) => !r.weapon && !lv(n, r.id) && NIGHT_FUSIONS.some((f) => f.charm === r.id && lv(n, f.weapon) >= 2 && !n.fused[f.id]);
+  const weights = new Map(pool.map((r) => [r.id, wanted(r) ? 2 : 1]));
+  while (out.length < 3 && pool.length) {
+    let at = n.rand() * pool.reduce((a, r) => a + (weights.get(r.id) ?? 1), 0);
+    let i = pool.findIndex((r) => (at -= weights.get(r.id) ?? 1) < 0);
+    if (i < 0) i = pool.length - 1;
+    out.push(pool.splice(i, 1)[0].id);
+  }
   // Running out of relics: blessings fill the rest, so there's always something to take.
   const blessings = [...NIGHT_BLESSINGS];
   while (out.length < 3) out.push(blessings.splice(Math.floor(n.rand() * blessings.length), 1)[0].id);
   return out;
+}
+
+/** What a relic on offer would forge with something you already carry, for a hint on its card. */
+export function forgesWith(n: Night, id: RelicKind): NightFusion | null {
+  return NIGHT_FUSIONS.find((f) => !n.fused[f.id] && ((f.charm === id && lv(n, f.weapon) > 0) || (f.weapon === id && lv(n, f.charm) > 0))) ?? null;
 }
 
 /** Whether the choice on offer is an ordinary level (where reroll, banish and skip work). */
@@ -821,6 +873,12 @@ function edgeSpot(n: Night): { x: number; y: number } {
   return { x: Math.max(1, Math.min(FIELD - 1, n.x + Math.cos(ang) * d)), y: Math.max(1, Math.min(FIELD - 1, n.y + Math.sin(ang) * d)) };
 }
 
+/**
+ * How much health the Nth boss has, as a share of its kind's own. The second and third used to
+ * jump straight to 1.7 and 2.4, and most first nights ended on one or the other: they climb to
+ * the same line by the fourth now.
+ */
+const BOSS_HP = (n: Night, tier: number) => (tier === 0 ? 0.65 : n.v2 && tier === 1 ? 1.1 : n.v2 && tier === 2 ? 1.9 : 1 + 0.7 * tier);
 function spawn(n: Night, kind: FoeKind, at?: { x: number; y: number }, elite?: EliteKind | 'treasure') {
   const s = STATS[kind];
   const { x, y } = at ?? edgeSpot(n);
@@ -831,8 +889,8 @@ function spawn(n: Night, kind: FoeKind, at?: { x: number; y: number }, elite?: E
   // Past ten minutes the dead harden every minute, so even a finished build can't stand forever.
   const late = lateNight(n);
   const nm = n.nightmare ? 1.5 : 1;
-  const hp = Math.round(s.hp * (boss ? (tier === 0 ? 0.65 : 1 + 0.7 * tier) : 1 + n.t / 120 + (n.t / 300) ** 2) * LATE_HP ** late * nm);
-  const dmg = s.dmg + Math.floor(n.t / (boss ? 240 : 180)) - (boss && tier === 0 ? 2 : 0) + Math.floor(late / 1.5) + (n.nightmare ? 2 : 0);
+  const hp = Math.round(s.hp * (boss ? BOSS_HP(n, tier) : 1 + n.t / 120 + (n.t / 300) ** 2) * LATE_HP ** late * nm);
+  const dmg = s.dmg + Math.floor(n.t / (boss ? 240 : 180)) - (boss && tier < (n.v2 ? 3 : 1) ? (tier === 0 ? 2 : tier === 1 ? 2 : 1) : 0) + Math.floor(late / 1.5) + (n.nightmare ? 2 : 0);
   // Pacts: hungrier, faster, harder-biting dead.
   const hunger = !boss && n.pacts?.hunger ? 1.3 : 1;
   const haste = !boss && n.pacts?.haste ? 1.15 : 1;
@@ -899,17 +957,24 @@ function hurtFoe(n: Night, f: Foe, amount: number, dashHit = false) {
     if (dashHit) f.cracked = true;
     else amount *= 0.25;
   }
-  const dealt = amount * dmgMul(n) * (f.boss && n.hero === 'paladin' && n.v2 ? 1.4 : 1);
+  // The Bone Dice: a strike (not a burn or a chill, which bite every moment) may land three times as hard.
+  const crit = amount >= 1 && lv(n, 'dice') > 0 && n.rand() < 0.05 * lv(n, 'dice');
+  const hexed = (f.hexUntil ?? 0) > n.t ? 1.15 + 0.03 * lv(n, 'hex') : 1;
+  const dealt = amount * (crit ? 3 : 1) * hexed * dmgMul(n) * (f.boss && n.hero === 'paladin' && n.v2 ? 1.4 : 1);
   f.hp -= dealt;
-  f.hitAt = n.t;
+  // Only a real strike makes it flinch: burning ground would otherwise leave it flashing without end.
+  if (dealt >= 1) f.hitAt = n.t;
   if (dealt >= 1) {
-    n.hits.push({ x: f.x, y: f.y, amt: Math.round(dealt), at: n.t });
+    n.hits.push({ x: f.x, y: f.y, amt: Math.round(dealt), at: n.t, ...(crit ? { crit: true } : {}) });
     if (n.hits.length > 40) n.hits.splice(0, n.hits.length - 40);
   }
   if (f.hp <= 0) {
     n.kills++;
+    n.streak = (n.streak ?? 0) + 1;
+    n.bestStreak = Math.max(n.bestStreak ?? 0, n.streak);
+    fallen(n, f);
     if (n.v2 && n.t >= (n.ultUntil ?? 0)) n.ult = Math.min(1, (n.ult ?? 0) + (f.boss ? 25 : 1) / ULT_KILLS);
-    n.deaths.push({ x: f.x, y: f.y, kind: f.kind, at: n.t });
+    n.deaths.push({ x: f.x, y: f.y, kind: f.kind, at: n.t, ...(f.elite || f.treasure ? { elite: true } : {}) });
     if (n.deaths.length > 60) n.deaths.splice(0, n.deaths.length - 60);
     if (f.kind === 'mother') n.motherFelled = true;
     // the Bone Legion: some of the fallen rise again on your side
@@ -960,6 +1025,32 @@ function hurtFoe(n: Night, f: Foe, amount: number, dashHit = false) {
   }
 }
 
+/** Bursts set off by the fallen, one inside the next: kept shallow, so one death can't empty the field. */
+let burstDepth = 0;
+/** What a foe's death sets off: the Corpse Bloom, the Miasma's leap, and the Doom Doll's burst. */
+function fallen(n: Night, f: Foe) {
+  if (lv(n, 'miasma') && (f.sickUntil ?? 0) > n.t) {
+    const reach = (n.fused.plague ? 3 : 1.6) * area(n);
+    let left = 2 + Math.floor(lv(n, 'miasma') / 2) + (n.fused.plague ? 3 : 0);
+    for (const o of n.foes) {
+      if (left <= 0) break;
+      if (o.hp <= 0 || (o.sickUntil ?? 0) > n.t || near(f, o) > reach + o.r) continue;
+      o.sickUntil = n.t + 4;
+      left--;
+    }
+  }
+  if (burstDepth >= 3) return;
+  const doomed = n.fused.doom && (f.hexUntil ?? 0) > n.t;
+  const blooms = lv(n, 'bloom') > 0 && n.rand() * 100 < bloomChance(lv(n, 'bloom'));
+  if (!doomed && !blooms) return;
+  burstDepth++;
+  const r = (doomed ? 2.2 : 1.1 + 0.1 * lv(n, 'bloom')) * area(n);
+  const dmg = doomed ? (8 + 3 * lv(n, 'hex')) * pw(n, 'hex') * (1 + n.t / 240) : (4 + 3 * lv(n, 'bloom')) * (1 + n.t / 240);
+  n.flashes.push({ kind: doomed ? 'hexburst' : 'burst', x: f.x, y: f.y, at: n.t, r });
+  for (const o of n.foes) if (o.hp > 0 && near(f, o) < r + o.r) hurtFoe(n, o, dmg);
+  burstDepth--;
+}
+
 /** You take a hit, unless you've just been hit. */
 function hurtYou(n: Night, dmg: number, from?: Foe) {
   if (n.t < n.hurtUntil || n.t < n.dashUntil) return;
@@ -967,6 +1058,21 @@ function hurtYou(n: Night, dmg: number, from?: Foe) {
   if (n.firstHitAt < 0) n.firstHitAt = n.t;
   n.hp -= dmg * wardMul(n);
   n.hurtUntil = n.t + 0.75;
+  n.streak = Math.floor((n.streak ?? 0) / 2);
+  // The Phylactery: once a night, a killing blow isn't.
+  if (n.hp <= 0 && lv(n, 'phylactery') && !n.risen) {
+    n.risen = true;
+    n.risenAt = n.t;
+    n.hp = Math.ceil(n.maxHp * (0.15 + 0.15 * lv(n, 'phylactery')));
+    n.hurtUntil = n.t + 2.5;
+    n.flashes.push({ kind: 'ult', x: n.x, y: n.y, at: n.t, r: 4 });
+    for (const f of n.foes) {
+      const d = near(n, f) || 1;
+      if (f.hp <= 0 || f.boss || d > 4) continue;
+      f.kx += ((f.x - n.x) / d) * 3;
+      f.ky += ((f.y - n.y) / d) * 3;
+    }
+  }
   if (from && lv(n, 'thorns')) hurtFoe(n, from, 5 * lv(n, 'thorns'));
 }
 
@@ -1449,6 +1555,7 @@ export function step(n: Night, dt: number, dx: number, dy: number) {
       }
     }
   }
+  fromTheCrypt(n, dt);
   signatures(n, dt);
   helpers(n, dt);
   n.flashes = n.flashes.filter((fl) => n.t - fl.at < 0.4);
@@ -1735,6 +1842,120 @@ export function ultimate(n: Night): boolean {
   }
   return true;
 }
+
+/** The weapons brought over from the crypt: the Iron Conductor, Hellfire, the Miasma and the Hex Doll. */
+function fromTheCrypt(n: Night, dt: number) {
+  const cd = cdMul(n);
+  const ready = (r: RelicKind, every: number) => {
+    if (!lv(n, r) || (n.next[r] ?? 0) > n.t) return false;
+    n.next[r] = n.t + every * cd * (ascOf(n, r) ? 0.8 : 1);
+    return true;
+  };
+  // Iron Conductor: a bolt that leaps along the crowd, a little weaker at each foe.
+  const cl = lv(n, 'conductor');
+  if (cl && ready('conductor', Math.max(0.9, 1.9 - 0.18 * cl))) {
+    const leaps = (2 + cl) * (n.fused.thunderhead ? 2 : 1);
+    const hit = new Set<number>();
+    const path = [{ x: n.x, y: n.y }];
+    let at: { x: number; y: number } = n;
+    let dmg = (8 + 5 * cl) * pw(n, 'conductor');
+    for (let k = 0; k < leaps; k++) {
+      let best: Foe | null = null;
+      let bd = k ? 3.4 : 6;
+      for (const f of n.foes) {
+        if (f.hp <= 0 || hit.has(f.id)) continue;
+        const d = near(at, f);
+        if (d < bd) {
+          bd = d;
+          best = f;
+        }
+      }
+      if (!best) break;
+      hit.add(best.id);
+      at = { x: best.x, y: best.y };
+      path.push(at);
+      hurtFoe(n, best, dmg);
+      dmg *= 0.93;
+    }
+    if (path.length > 1) {
+      n.flashes.push({ kind: 'chain', x: at.x, y: at.y, at: n.t, path, asc: ascOf(n, 'conductor') });
+      if (n.fused.thunderhead) {
+        const r = 1.8 * area(n);
+        n.flashes.push({ kind: 'burst', x: at.x, y: at.y, at: n.t, r });
+        for (const f of n.foes) if (f.hp > 0 && near(at, f) < r + f.r) hurtFoe(n, f, 24 * pw(n, 'conductor'));
+      }
+    } else n.next.conductor = n.t + 0.2;
+  }
+  // Hellfire: lobbed into the thickest crowd, landing a moment later.
+  const hf = lv(n, 'hellfire');
+  if (hf && ready('hellfire', Math.max(1.5, 3 - 0.28 * hf))) {
+    const close = n.foes.filter((f) => f.hp > 0 && near(n, f) < 7.5);
+    const r = (1.2 + 0.12 * hf) * area(n) * (n.fused.pyre ? 1.35 : 1);
+    const aimed: { x: number; y: number }[] = [];
+    for (let k = 0; k < (n.fused.pyre ? 3 : 1) && close.length; k++) {
+      let best: Foe | null = null;
+      let most = -1;
+      for (const c of close.slice(0, 40)) {
+        if (aimed.some((a) => near(a, c) < r)) continue;
+        const crowd = close.filter((o) => near(o, c) < r).length;
+        if (crowd > most) {
+          most = crowd;
+          best = c;
+        }
+      }
+      if (!best) break;
+      // led a little toward you, since that's where they're walking
+      const d = near(n, best) || 1;
+      const lead = Math.min(d * 0.5, best.speed * 0.45);
+      const to = { x: best.x + ((n.x - best.x) / d) * lead, y: best.y + ((n.y - best.y) / d) * lead };
+      aimed.push({ x: best.x, y: best.y });
+      n.fireballs.push({ x: n.x, y: n.y, tx: to.x, ty: to.y, from: n.t, at: n.t + 0.5, r, dmg: (8 + 4.4 * hf) * pw(n, 'hellfire') });
+    }
+    if (!aimed.length) n.next.hellfire = n.t + 0.3;
+  }
+  if (n.fireballs?.length) {
+    for (const b of n.fireballs) {
+      if (n.t < b.at) continue;
+      const at = { x: b.tx, y: b.ty };
+      n.flashes.push({ kind: 'fireburst', x: at.x, y: at.y, at: n.t, r: b.r, asc: ascOf(n, 'hellfire') });
+      for (const f of n.foes) if (f.hp > 0 && near(at, f) < b.r + f.r) hurtFoe(n, f, b.dmg);
+      n.flames.push({ x: at.x, y: at.y, until: n.t + 1.5 + 0.2 * hf, r: b.r * 0.7, dps: (1.6 + 1.1 * hf) * pw(n, 'hellfire') });
+    }
+    n.fireballs = n.fireballs.filter((b) => n.t < b.at);
+  }
+  // Miasma: whatever comes close falls sick, and the sick rot wherever they go.
+  const ml = lv(n, 'miasma');
+  if (ml) {
+    const r = miasmaRadius(n);
+    const dps = (1 + 0.85 * ml) * (n.fused.plague ? 2 : 1) * pw(n, 'miasma');
+    for (const f of n.foes) {
+      if (f.hp <= 0) continue;
+      if (near(n, f) < r + f.r) f.sickUntil = n.t + 2.5;
+      if ((f.sickUntil ?? 0) > n.t) hurtFoe(n, f, dps * dt);
+    }
+  }
+  // Hex Doll: the toughest foes about, cursed until they fall or it wears off.
+  const xl = lv(n, 'hex');
+  if (xl) {
+    const count = (1 + (xl >= 3 ? 1 : 0) + (xl >= 5 ? 1 : 0)) * (n.fused.doom ? 2 : 1);
+    const dps = (12 + 7 * xl) * pw(n, 'hex');
+    let held = 0;
+    for (const f of n.foes) {
+      if (f.hp <= 0 || (f.hexUntil ?? 0) <= n.t) continue;
+      held++;
+      // a boss's curse holds as long as it's about
+      if (f.boss) f.hexUntil = n.t + 1;
+      hurtFoe(n, f, dps * dt);
+    }
+    if (held < count && ready('hex', 0.4)) {
+      let best: Foe | null = null;
+      for (const f of n.foes) if (f.hp > 0 && (f.hexUntil ?? 0) <= n.t && near(n, f) < 8 && (!best || f.hp > best.hp)) best = f;
+      if (best) best.hexUntil = n.t + 6;
+    }
+  }
+}
+/** How far the Miasma hangs about you. */
+export const miasmaRadius = (n: Night) => (lv(n, 'miasma') ? (1.55 + 0.13 * lv(n, 'miasma')) * area(n) : 0);
 
 /** The heroes' own weapons. */
 function signatures(n: Night, dt: number) {

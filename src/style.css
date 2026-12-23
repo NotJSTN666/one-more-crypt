@@ -8610,3 +8610,55 @@ body.stone:not(.menu) #ghosts { opacity: 0; }
 .remind-pop .remind-pop-text { margin: 0 0 14px; font-family: var(--read); font-size: 16px; line-height: 1.45; letter-spacing: 0; text-transform: none; color: var(--text); }
 .remind-pop .btn { text-align: center; }
 .remind-pop .fine { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+
+/* The Night Shift: kills since you were last hit, warming as the run grows. */
+.ns-streak {
+  position: absolute;
+  top: 30px;
+  right: 10px;
+  display: grid;
+  justify-items: end;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 1px 0 #000, 0 0 6px #000;
+}
+
+.ns-streak[hidden] { display: none; }
+
+.ns-streak b {
+  font-family: var(--pixel);
+  font-size: 20px;
+  font-weight: 400;
+  color: color-mix(in srgb, #ff7a3a calc(var(--heat, 0) * 100%), #ffe9b8);
+}
+
+.ns-streak small {
+  margin-top: 3px;
+  font-family: var(--pixel);
+  font-size: 9px;
+  color: #d8d0bd;
+}
+
+.ns-streak.up b { animation: ns-streak-up 0.45s ease-out; transform-origin: right top; }
+
+@keyframes ns-streak-up {
+  30% { transform: scale(1.55); color: #fff; }
+  100% { transform: none; }
+}
+
+html.calm .ns-streak.up b { animation: none; }
+
+.ns-forgehint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #ffb26b;
+}
+
+.ns-results.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (min-width: 640px) {
+  .ns-results.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

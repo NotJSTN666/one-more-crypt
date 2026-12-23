@@ -307,6 +307,47 @@ export const sfx = {
     [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.6, 'triangle', 0.075, undefined, 0.35 + i * 0.08));
     tone(1568, 1.2, 'sine', 0.04, undefined, 0.75);
   },
+  // The Night Shift's relics, each with a voice of its own. They strike all night long, so
+  // they're kept quiet and short, under the music.
+  nsSwing: () => varied(0.12, () => noiseAt(0, 0.13, 0.05, 'bandpass', 900, 2600, 1.2)),
+  nsSlam: () =>
+    varied(0.06, () => {
+      tone(92, 0.32, 'sine', 0.14, 34);
+      noiseAt(0, 0.18, 0.09, 'lowpass', 700, 160);
+    }),
+  nsNova: () => varied(0.04, () => [659, 988].forEach((f, i) => tone(f, 0.35, 'sine', 0.028, f * 1.02, i * 0.03))),
+  nsBell: () =>
+    varied(0.03, () => {
+      tone(262, 0.9, 'sine', 0.05);
+      tone(262 * 2.76, 0.45, 'sine', 0.016);
+    }),
+  nsRain: () => varied(0.1, () => [0, 0.05, 0.11].forEach((d) => noiseAt(d, 0.06, 0.03, 'highpass', 2600, 1400))),
+  nsBeam: () => varied(0.05, () => tone(740, 0.26, 'triangle', 0.035, 1480)),
+  nsSpike: () => varied(0.1, () => noiseAt(0, 0.1, 0.06, 'bandpass', 420, 1500, 2)),
+  nsChain: () =>
+    varied(0.1, () => {
+      [0, 0.04, 0.08].forEach((d, i) => tone(1500 - i * 280, 0.06, 'sawtooth', 0.018, 500, d));
+      noiseAt(0, 0.1, 0.04, 'highpass', 4000, 7000);
+    }),
+  nsFire: () =>
+    varied(0.08, () => {
+      noiseAt(0, 0.4, 0.12, 'lowpass', 1100, 140);
+      tone(74, 0.3, 'sine', 0.1, 32);
+    }),
+  nsBurst: () => varied(0.12, () => noiseAt(0, 0.12, 0.06, 'bandpass', 500, 180, 1.4)),
+  nsHex: () => varied(0.05, () => tone(196, 0.4, 'triangle', 0.05, 98)),
+  /** Souls gathered in a run ring up a pentatonic scale. */
+  nsSoul: (run = 0) => {
+    const step = [0, 2, 4, 7, 9][run % 5] + 12 * Math.min(1, Math.floor(run / 5));
+    tone(784 * 2 ** (step / 12), 0.08, 'sine', 0.018);
+  },
+  /** A long run of kills without being hit: a short rising call, brighter the longer it is. */
+  nsStreak: (n = 0) => [392, 494, 587, 784].forEach((f, i) => tone(f * 2 ** (Math.min(n, 5) / 12), 0.22, 'triangle', 0.045, undefined, i * 0.055)),
+  /** Your own heart, when there's little of it left. */
+  nsHeart: () => {
+    tone(58, 0.14, 'sine', 0.16, 40);
+    tone(54, 0.18, 'sine', 0.12, 36, 0.2);
+  },
 };
 
 // ---------- music ----------
