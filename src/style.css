@@ -8568,3 +8568,45 @@ html:not([lang^='en']) [data-screen='title'] .tile-name, html:not([lang^='en']) 
 body.stone:not(.menu) #run-stone, html.pad-editing body.stone #run-stone { opacity: 0.5; }
 /* (the ghost runs are gone while it's up) */
 body.stone:not(.menu) #ghosts { opacity: 0; }
+
+/* The Google Play app's offer of reminders: a pop-up over the title, with one as it will look. */
+.remind-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgba(4, 2, 8, 0.78);
+  animation: remind-pop-in 0.2s ease-out both;
+}
+@keyframes remind-pop-in { from { opacity: 0; } }
+.remind-pop-card {
+  width: min(380px, 100%);
+  padding: 18px 16px 12px;
+  background: #140d1c;
+  border: 1px solid var(--gold-dim);
+  box-shadow: 0 14px 50px rgba(0, 0, 0, 0.8), 0 0 26px color-mix(in srgb, var(--gold) 16%, transparent);
+  text-align: center;
+}
+.remind-pop-note {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  margin: 0 0 16px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: #2b2433;
+  text-align: left;
+  font: 13px/1.35 system-ui, Roboto, sans-serif;
+  color: #d9d0e2;
+}
+.remind-pop-note img { border-radius: 50%; }
+.remind-pop-note b { display: block; font-weight: 600; font-size: 14px; color: #fff; }
+.remind-pop-note time { font-size: 11px; color: #a79bb3; }
+.remind-pop h3 { margin: 0 0 8px; font-family: var(--gothic); font-weight: normal; font-size: 27px; line-height: 1.15; color: var(--gold); }
+.remind-pop .remind-pop-text { margin: 0 0 14px; font-family: var(--read); font-size: 16px; line-height: 1.45; letter-spacing: 0; text-transform: none; color: var(--text); }
+.remind-pop .btn { text-align: center; }
+.remind-pop .fine { margin: 8px 0 0; font-size: 12px; color: var(--muted); }

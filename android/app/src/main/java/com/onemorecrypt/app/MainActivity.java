@@ -4,10 +4,13 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -29,7 +32,13 @@ import android.widget.FrameLayout;
  */
 public class MainActivity extends Activity {
     private static final String HOME = "https://onemorecrypt.com/?source=android";
+    private static final int ASK_NOTIFY = 7;
+    /** Whether the game is on screen (no reminder needs to show over it). */
+    static volatile boolean showing = false;
+    /** Whether the page showing is the game's own, not a sign-in page. */
+    volatile boolean onGame = false;
     private WebView web;
+    private boolean pendingMorning, pendingEvening;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -70,7 +79,14 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new GameBridge(this), "OMCApp");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap icon) {
+                Uri u = Uri.parse(url);
+                onGame = "https".equals(u.getScheme()) && "onemorecrypt.com".equals(u.getHost());
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -92,8 +108,11 @@ public class MainActivity extends Activity {
         }
 
         Uri link = getIntent() != null ? getIntent().getData() : null;
+        // (a visit that began from a reminder is counted apart from the others)
+        boolean reminded = getIntent() != null && getIntent().getBooleanExtra(Reminders.FROM_REMINDER, false);
         if (state != null) web.restoreState(state);
-        else web.loadUrl(link != null && stayInApp(link) ? link.toString() : HOME);
+        else web.loadUrl(link != null && stayInApp(link) ? link.toString() : reminded ? HOME + "&ref=app-reminder" : HOME);
+        Reminders.schedule(this);
     }
 
     /** The game, its sign-in pages and the offline page stay in the app; everything else goes to the browser. */
@@ -111,6 +130,58 @@ public class MainActivity extends Activity {
         } catch (ActivityNotFoundException ignored) {
             // no app can open it
         }
+    }
+
+    // ---------- reminders (see GameBridge) ----------
+
+    boolean canNotify() {
+        return Reminders.allowed(this)
+            && (Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    void setReminders(boolean morning, boolean evening) {
+        pendingMorning = morning;
+        pendingEvening = evening;
+        if ((morning || evening) && Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFY);
+            return;
+        }
+        saveReminders();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == ASK_NOTIFY) saveReminders();
+    }
+
+    /** Keep the choice, unless the phone says no: then the switches stay as they were. */
+    private void saveReminders() {
+        boolean on = pendingMorning || pendingEvening;
+        if (!on || canNotify()) {
+            Reminders.prefs(this).edit().putBoolean(Reminders.MORNING, pendingMorning).putBoolean(Reminders.EVENING, pendingEvening).apply();
+            if (on) Reminders.channel(this);
+            else Reminders.clear(this);
+            Reminders.schedule(this);
+        }
+        tellGame("set");
+    }
+
+    void openNotificationSettings() {
+        Intent i = Build.VERSION.SDK_INT >= 26
+            ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+            : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException ignored) {
+            // no such page on this phone
+        }
+    }
+
+    /** Let the page know to read state() again: after a choice ("set"), or on coming back ("back"). */
+    private void tellGame(String why) {
+        if (onGame) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('omc-app',{detail:'" + why + "'}))", null);
     }
 
     @Override
@@ -156,6 +227,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        showing = false;
         web.onPause();
         CookieManager.getInstance().flush();
     }
@@ -163,7 +235,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        showing = true;
         web.onResume();
+        tellGame("back");
     }
 
     @Override

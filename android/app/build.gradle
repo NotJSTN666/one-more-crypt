@@ -10,8 +10,8 @@ android {
         applicationId 'com.onemorecrypt.app'
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 3
-        versionName '1.0.2'
+        versionCode 4
+        versionName '1.1.0'
     }
 
     buildTypes {
@@ -24,4 +24,14 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+}
+
+dependencies {
+    // tests only: nothing here ships in the app
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
 }

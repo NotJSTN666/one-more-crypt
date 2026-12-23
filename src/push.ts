@@ -1,6 +1,8 @@
 // Daily reminders: a notification at 8 AM local time when a new crypt is open, and at 7 PM
 // if the player hasn't descended yet. The browser signs up here; the hourly job in
-// .github/workflows/reminders.yml sends them (scripts/reminders.mjs).
+// .github/workflows/reminders.yml sends them (scripts/reminders.mjs). In the Google Play app they
+// come from the app itself instead (app-reminders.ts), and are only about the Daily.
+import { appReminders, setAppReminders } from './app-reminders';
 import { framed, installMode } from './install';
 import { ONLINE, dropPush, pushPublicKey, savePush } from './online';
 
@@ -33,7 +35,7 @@ function supported(): boolean {
 
 /** Whether this browser can get reminders right now (iPhone needs the installed app). */
 export function remindersAvailable(): boolean {
-  return supported() && publicKey !== null;
+  return appReminders() !== null || (supported() && publicKey !== null);
 }
 
 /** iPhone and iPad in Safari: reminders only work once the game is on the home screen. */
@@ -43,6 +45,8 @@ export function remindersNeedInstall(): boolean {
 
 /** The player's reminder choices on this device, or null when reminders are off. */
 export function reminderPrefs(): ReminderPrefs | null {
+  const app = appReminders();
+  if (app) return app.allowed && (app.morning || app.evening) ? { morning: app.morning, evening: app.evening, rivals: false, mentions: false, races: false } : null;
   if (!remindersAvailable() || Notification.permission !== 'granted') return null;
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as ReminderPrefs | null;
@@ -101,6 +105,7 @@ async function subscribe(prefs: ReminderPrefs): Promise<void> {
 
 /** Turn reminders on (or change which ones). Must be called from a tap. */
 export async function enableReminders(prefs: ReminderPrefs = { morning: true, evening: true, rivals: true, mentions: true, races: false }): Promise<void> {
+  if (appReminders()) return setAppReminders(prefs.morning, prefs.evening);
   if (!remindersAvailable()) throw new Error('This browser cannot show reminders.');
   if (!prefs.morning && !prefs.evening && !prefs.rivals && !prefs.mentions && !prefs.races) return disableReminders();
   const permission = await Notification.requestPermission();
@@ -110,6 +115,8 @@ export async function enableReminders(prefs: ReminderPrefs = { morning: true, ev
 }
 
 export async function disableReminders(): Promise<void> {
+  // (the app's belong to the phone, not the account, so signing out leaves them)
+  if (appReminders()) return;
   storePrefs(null);
   if (!remindersAvailable()) return;
   const reg = await registration().catch(() => null);
@@ -128,7 +135,7 @@ export async function loadReminders(): Promise<void> {
 /** After sign-in: keep the sign-up current (time zone, account, a renewed subscription). */
 export function refreshReminders() {
   void loadReminders().then(() => {
-    const prefs = reminderPrefs();
+    const prefs = appReminders() ? null : reminderPrefs();
     if (prefs) return subscribe(prefs);
   }).catch(() => undefined);
 }

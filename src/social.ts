@@ -3,6 +3,7 @@ import { PORTAL } from './portal';
 // Sign-in, profile and leaderboard screens, plus keeping local progress in sync
 // with the server.
 
+import { appReminders } from './app-reminders';
 import { disableReminders, enableReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, refreshReminders, timeZone } from './push';
 import { playTime } from './share';
 import { sendRuns } from './run-queue';
@@ -908,13 +909,15 @@ function remindersCard(): string {
   }
   if (!remindersAvailable()) return '';
   const p = reminderPrefs();
+  // The Play app keeps its own, about the Daily only.
+  const inApp = appReminders() !== null;
   return `<div class="card reminders">
       <div>🔔 Daily reminders</div>
       <label class="check"><input type="checkbox" id="rem-morning" ${p?.morning ? 'checked' : ''} /> 8 AM: a new crypt is open</label>
       <label class="check"><input type="checkbox" id="rem-evening" ${p?.evening ? 'checked' : ''} /> 7 PM: if you haven't descended yet</label>
-      <label class="check"><input type="checkbox" id="rem-rivals" ${p?.rivals ? 'checked' : ''} /> Rivals: when someone passes you on a leaderboard</label>
+      ${inApp ? '' : `<label class="check"><input type="checkbox" id="rem-rivals" ${p?.rivals ? 'checked' : ''} /> Rivals: when someone passes you on a leaderboard</label>
       <label class="check"><input type="checkbox" id="rem-mentions" ${p?.mentions ? 'checked' : ''} /> Chat: when someone @mentions you</label>
-      <label class="check"><input type="checkbox" id="rem-races" ${p?.races ? 'checked' : ''} /> Races: when someone is waiting for a live race (not before 9 AM or after 10 PM)</label>
+      <label class="check"><input type="checkbox" id="rem-races" ${p?.races ? 'checked' : ''} /> Races: when someone is waiting for a live race (not before 9 AM or after 10 PM)</label>`}
       <p class="fine" id="rem-status" role="status">Your local time. Skipped on days you've already played.</p>
     </div>`;
 }
@@ -926,21 +929,21 @@ function wireReminders() {
   const mentions = document.querySelector<HTMLInputElement>('#rem-mentions');
   const races = document.querySelector<HTMLInputElement>('#rem-races');
   const status = document.querySelector<HTMLElement>('#rem-status');
-  if (!morning || !evening || !rivals || !mentions || !races || !status) return;
-  const boxes = [morning, evening, rivals, mentions, races];
+  if (!morning || !evening || !status) return;
+  const boxes = [morning, evening, rivals, mentions, races].filter((b) => b !== null);
   const change = async () => {
     boxes.forEach((b) => (b.disabled = true));
     status.textContent = 'Saving…';
     try {
-      await enableReminders({ morning: morning.checked, evening: evening.checked, rivals: rivals.checked, mentions: mentions.checked, races: races.checked });
+      await enableReminders({ morning: morning.checked, evening: evening.checked, rivals: Boolean(rivals?.checked), mentions: Boolean(mentions?.checked), races: Boolean(races?.checked) });
       status.textContent = boxes.some((b) => b.checked) ? 'Notifications on. Your local time.' : 'Notifications off.';
     } catch (e) {
       const p = reminderPrefs();
       morning.checked = Boolean(p?.morning);
       evening.checked = Boolean(p?.evening);
-      rivals.checked = Boolean(p?.rivals);
-      mentions.checked = Boolean(p?.mentions);
-      races.checked = Boolean(p?.races);
+      if (rivals) rivals.checked = Boolean(p?.rivals);
+      if (mentions) mentions.checked = Boolean(p?.mentions);
+      if (races) races.checked = Boolean(p?.races);
       status.textContent = (e as Error).message;
     }
     boxes.forEach((b) => (b.disabled = false));
@@ -1023,7 +1026,7 @@ export function showProfile(back: () => void) {
           </div>`
         : ''
     }
-    ${acc ? remindersCard() : ''}
+    ${acc || appReminders() ? remindersCard() : ''}
     ${acc?.email ? emailRemindersCard() : ''}
     <button class="btn primary" id="back">Back</button>
     ${acc ? '<button class="link-btn" id="signout">Sign out</button>' : ''}`);

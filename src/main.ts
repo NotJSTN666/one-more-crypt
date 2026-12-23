@@ -56,6 +56,7 @@ import { boxesMeet, padBox, padShape, padSizes, placePad, spotOf, stepAside, typ
 import { DISCORD_URL, KOFI_URL, canMessage, copyText, messageHref, messageText, discordHtml, followXHtml, followTikTokHtml, kofiHtml, merchHtml, SHOP_URL, PROMO, playTime, shareText, siteUrl } from './share';
 import { bannerDone, bannerDue, installMode, onInstallChange, promptInstall, setupInstall, snoozeBanner } from './install';
 import { bountiesHtml, bountyList, progressBounties } from './bounties';
+import { appReminderAskDue, appReminders, setAppReminders, showAppReminderAsk, tellAppPlayed } from './app-reminders';
 import { enableReminders, loadReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, timeZone } from './push';
 import { onAccountSynced, claimHeatWeekly, claimPodiums, claimWeekly, clearBeat, lastBeat, type PodiumFinish, type WeeklyFinish } from './social';
 import { paintBoardNames, claimInlineHtml, wireClaimInline, keepNameHtml, wireKeepName, endlessRecord, ensureGuest, initSocial, needsName, unclaimed, playerName, rankLine, recordRun, session, showLeaderboard, onlineCountHtml, showLogin, showProfile, signedIn, syncNow } from './social';
@@ -1599,6 +1600,9 @@ function showSettings(back: () => void, openThemes = false) {
   noteThemesSeen();
   const row = (id: string, icon: string, name: string, on: boolean, note: string) =>
     `<button class="btn setting-row ${on ? 'on' : ''}" id="${id}" aria-pressed="${on}"><span>${icon} ${name}</span><b>${on ? 'On' : 'Off'}</b><small>${note}</small></button>`;
+  // In the Google Play app: its reminders of the Daily, which need no account.
+  const reminders = appReminders();
+  const remindOn = (kind: 'morning' | 'evening') => Boolean(reminders?.allowed && reminders[kind]);
   showOverlay('settings', `
     <h2>⚙️ Settings</h2>
     <p class="sub">Saved on this device.</p>
@@ -1623,6 +1627,9 @@ ${touchScreen() ? `
     <button class="btn setting-row" id="set-pad-move"><span>✋ Move the controls</span><small>Drag the arrows and WAIT anywhere on the screen</small></button>` : ''}
     ${row('set-calm', '🌀', 'Calm motion', calmChosen(), 'Skip the Soul Forge\'s fusion and soften movement')}
     ${row('set-dmg', '🔢', 'Damage numbers', dmgNumbers(), 'Show the damage over each hit in the Night Shift')}
+    ${reminders ? `<h3 class="shop-head">Notifications</h3>
+    ${row('set-rem-morning', '🔔', 'New Daily', remindOn('morning'), 'At 8 AM, when a new crypt is open')}
+    ${row('set-rem-evening', '🌙', 'Evening reminder', remindOn('evening'), 'At 7 PM, if you haven\'t played the Daily yet')}` : ''}
     ${ONLINE ? `<h3 class="shop-head">Online</h3>
     ${row('set-online', '🟢', 'Show when I\'m online', showOnline(), 'A green dot by your name on the leaderboards while you play')}
     ${PORTAL ? '' : row('set-race-calls', '⚔️', 'Race calls', raceCallsOn(), 'A pop-up when someone is waiting for a live race, or invites you to one')}` : ''}
@@ -1679,6 +1686,14 @@ ${touchScreen() ? `
     setDmgNumbers(!dmgNumbers());
     again();
   });
+  const setReminders = (morning: boolean, evening: boolean) =>
+    void setAppReminders(morning, evening)
+      .catch((e) => toast((e as Error).message))
+      .then(() => {
+        if (screen === 'settings') again();
+      });
+  on('#set-rem-morning', () => setReminders(!remindOn('morning'), remindOn('evening')));
+  on('#set-rem-evening', () => setReminders(remindOn('morning'), !remindOn('evening')));
   on('#set-online', () => {
     setShowOnline(!showOnline());
     again();
@@ -2622,6 +2637,16 @@ function showDelve() {
   wireDelveOptions();
 }
 
+/** In the Google Play app: keep its reminders up to date, and offer them in a pop-up over the title. */
+function offerAppReminders(today: number, playedToday: boolean) {
+  tellAppPlayed(Math.max(0, ...Object.keys(save.daily).map(Number)));
+  if (!appReminderAskDue(save.totals.runs, today)) return;
+  const shownAt = overlayShownAt;
+  window.setTimeout(() => {
+    if (screen === 'title' && overlayShownAt === shownAt && !overlay.hidden && appReminderAskDue(save.totals.runs, today)) showAppReminderAsk(today, playedToday, toast);
+  }, 1200);
+}
+
 function showTitle() {
   delete document.body.dataset.dying;
   // (a race room left open is closed by going back to the title, but not the open race a
@@ -2776,6 +2801,7 @@ function showTitle() {
     });
   }
   titleScene();
+  offerAppReminders(today, Boolean(done));
   const flameCanvas = overlay.querySelector<HTMLCanvasElement>('#streak-flame');
   const flame = flameView(streakStats(save, today), today);
   if (flameCanvas && flame) runStreakFlame(flameCanvas, flame, calmMotion(), () => screen === 'title');
@@ -4183,7 +4209,9 @@ function showDeath(r: RunResult, best: boolean) {
   // Guests are asked for a name when it means something: a personal best, or a challenge board.
   const guest = ONLINE && (!signedIn() || unclaimed());
   const askName = guest && (Boolean(ch) || lastPersonalBest);
-  const remindAsk = ch ? '' : reminderAskHtml(r, daily);
+  if (daily) tellAppPlayed(Math.max(0, ...Object.keys(save.daily).map(Number)));
+  // (the Play app asks in a pop-up of its own, on the title)
+  const remindAsk = ch || appReminders() ? '' : reminderAskHtml(r, daily);
   const claimText = ch ? 'Pick a name to post your run to the challenge board. No email needed.' : `${lastPersonalBest ? 'A new best! ' : ''}You're on ${daily ? "today's" : 'the'} board as ${unclaimed() ? esc(playerName()) : 'a guest'}. Type a name and your runs show under it. No email needed.`;
   // What this run earned, said once here instead of in banners over the result.
   const earned = lastReward
@@ -4342,9 +4370,11 @@ function showDeath(r: RunResult, best: boolean) {
   on('#remind', async () => {
     const btn = $('remind') as HTMLButtonElement;
     btn.disabled = true;
-    const on = '<p class="fine reminder-on">🔔 Reminders on: 8 AM when a new crypt opens, 7 PM if you haven\'t played, when a rival passes you, and when someone @mentions you in the chat. Change them in your profile.</p>';
+    const on = appReminders()
+      ? '<p class="fine reminder-on">🔔 Reminders on: 8 AM when a new crypt opens, and 7 PM if you haven\'t played. Change them in Settings.</p>'
+      : '<p class="fine reminder-on">🔔 Reminders on: 8 AM when a new crypt opens, 7 PM if you haven\'t played, when a rival passes you, and when someone @mentions you in the chat. Change them in your profile.</p>';
     try {
-      if (!signedIn()) {
+      if (!signedIn() && !appReminders()) {
         // Ask while we still have the tap, then make the account the reminders belong to.
         if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked. Allow them for this site in your browser settings.');
         return showLogin(() => {
