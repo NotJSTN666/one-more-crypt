@@ -2,6 +2,8 @@
 // The outfit is worn in every run, on Hall statues and next to your name on the
 // leaderboards.
 
+import { dailyNumber } from './daily';
+import { goodsWeek } from './goods';
 import { sfx } from './audio';
 import { HEROES, HERO_BY_ID, type HeroId } from './content';
 import { heroPortrait } from './hero';
@@ -77,8 +79,11 @@ export function showWardrobe(back: () => void, hero: HeroId = meta.hero, changed
   const fit = outfitFor(hero);
   // This hero's own pieces first, then the ones every hero can wear.
   const ownCloaks = HERO_CLOAKS.filter((c) => c.hero === hero);
-  const allCloaks = [...ownCloaks, ...LOOKS];
-  const allHeads = [...HEADS.filter((h) => h.hero === hero), ...HEADS.filter((h) => !h.hero)];
+  // (Grave Goods pieces stay out of sight until its first week begins.)
+  const begun = goodsWeek(dailyNumber()) !== null;
+  const shown = (u: object | undefined) => begun || !(u && 'gift' in u && String(u.gift).startsWith('goods:'));
+  const allCloaks = [...ownCloaks, ...LOOKS.filter((l) => shown(l.unlock))];
+  const allHeads = [...HEADS.filter((h) => h.hero === hero), ...HEADS.filter((h) => !h.hero && shown(h.unlock))];
   const cloaks = allCloaks.filter((l) => lookUnlocked(l)).length;
   const heads = allHeads.filter((h) => headUnlocked(h)).length;
   const heroName = HERO_BY_ID[hero].name;

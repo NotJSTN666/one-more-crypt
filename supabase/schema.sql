@@ -901,6 +901,89 @@ create or replace function public.send_gift(p_to text, p_item text) returns text
 revoke all on function public.send_gift(text, text) from public;
 grant execute on function public.send_gift(text, text) to authenticated;
 
+-- ---------- Grave Goods (src/goods.ts) ----------
+-- A player gives another a spare piece (item 'g:<set>:<piece>'). It waits in public.gifts like any
+-- gift, and shares the five a day; the same piece can be sent more than once.
+create or replace function public.send_goods(p_to text, p_item text) returns text
+language plpgsql security definer set search_path = public as $$
+declare target uuid; target_name text; me text;
+begin
+  if auth.uid() is null then raise exception 'Sign in to give a piece.'; end if;
+  if p_item is null or p_item !~ '^g:[a-z]{1,24}:[a-z]{1,24}$' then raise exception 'That cannot be given.'; end if;
+  select name into me from public.profiles where id = auth.uid();
+  if me is null then raise exception 'Pick a name before giving a piece.'; end if;
+  select id, name into target, target_name from public.profiles where lower(name) = lower(trim(p_to));
+  if target is null then raise exception 'No player goes by that name.'; end if;
+  if target = auth.uid() then raise exception 'That is you.'; end if;
+  if (select count(*) from public.gifts where from_user = auth.uid() and created_at > now() - interval '1 day') >= 5 then
+    raise exception 'Five gifts a day is the limit. Try again tomorrow.';
+  end if;
+  insert into public.gifts (user_id, item, from_name, from_user) values (target, p_item, me, auth.uid());
+  return target_name;
+end $$;
+revoke all on function public.send_goods(text, text) from public, anon;
+grant execute on function public.send_goods(text, text) to authenticated;
+
+-- ---------- Omens (src/omens.ts) ----------
+-- From Daily #75 on, the players choose each Daily's omen the day before, out of two (0 or 1; the
+-- game knows which two). A day's result is fixed the first time anyone asks for it, so a late vote
+-- or a deleted account can never change the omen of a Daily people are playing.
+create table if not exists public.omen_votes (
+  daily_no int not null,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  pick smallint not null check (pick in (0, 1)),
+  voted_at timestamptz not null default now(),
+  primary key (daily_no, user_id)
+);
+alter table public.omen_votes enable row level security;
+create table if not exists public.omen_days (daily_no int primary key, pick smallint not null, a int not null, b int not null);
+alter table public.omen_days enable row level security;
+
+-- Which of its two omens a Daily has, and the votes. Nothing for a Daily that hasn't opened.
+create or replace function public.daily_omen(p_no int) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_a int; v_b int;
+begin
+  if p_no is null or p_no < 74 or p_no > public.current_daily_no() then return null; end if;
+  if not exists (select 1 from omen_days where daily_no = p_no) then
+    select count(*) filter (where pick = 0), count(*) filter (where pick = 1) into v_a, v_b from omen_votes where daily_no = p_no;
+    insert into omen_days values (p_no, case when v_b > v_a then 1 else 0 end, v_a, v_b) on conflict (daily_no) do nothing;
+  end if;
+  return (select json_build_object('pick', d.pick, 'a', d.a, 'b', d.b) from omen_days d where d.daily_no = p_no);
+end $$;
+
+-- Your vote on a Daily's omen, and the count so far once you've cast it.
+create or replace function public.omen_tally(p_no int) returns json
+language sql stable security definer set search_path = public as $$
+  select case when m.pick is null then json_build_object('mine', null)
+    else json_build_object('mine', m.pick,
+      'a', (select count(*) from omen_votes where daily_no = p_no and pick = 0),
+      'b', (select count(*) from omen_votes where daily_no = p_no and pick = 1)) end
+  from (select (select pick from omen_votes where daily_no = p_no and user_id = auth.uid()) as pick) m
+$$;
+
+-- Vote on tomorrow's omen, for players who have finished today's Daily (or yesterday's, for a run
+-- that crossed midnight). A vote can be changed until midnight Central.
+create or replace function public.vote_omen(p_no int, p_pick int) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in to vote.'; end if;
+  if p_pick is null or p_pick not in (0, 1) then raise exception 'That is not one of the two.'; end if;
+  if p_no is distinct from public.current_daily_no() + 1 or p_no < 75 then raise exception 'That vote has closed.'; end if;
+  if not exists (select 1 from runs where user_id = auth.uid() and mode = 'daily' and daily_no between p_no - 2 and p_no - 1) then
+    raise exception 'Finish the Daily to vote.';
+  end if;
+  insert into omen_votes (daily_no, user_id, pick) values (p_no, auth.uid(), p_pick)
+    on conflict (daily_no, user_id) do update set pick = excluded.pick, voted_at = now();
+  return public.omen_tally(p_no);
+end $$;
+revoke all on function public.daily_omen(int) from public;
+revoke all on function public.omen_tally(int) from public;
+revoke all on function public.vote_omen(int, int) from public;
+grant execute on function public.daily_omen(int) to anon, authenticated;
+grant execute on function public.omen_tally(int) to anon, authenticated;
+grant execute on function public.vote_omen(int, int) to anon, authenticated;
+
 -- The Soul Pyre: everyone pours Souls toward one shared goal each month (event 'YYYY-MM').
 -- player is the account id, or 'd:<device>' for a guest (as in The Bell Tolls).
 create table if not exists public.soul_pyre (event text not null, player text not null, name text not null default '', souls bigint not null default 0, updated_at timestamptz not null default now(), primary key (event, player));

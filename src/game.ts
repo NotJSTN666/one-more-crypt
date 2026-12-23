@@ -7,6 +7,7 @@ import {
   ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, LEGACY_RELICS, RELICS, RELIC_BY_ID, RARITY_WEIGHT, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type FusedId, type FusionDef, type RelicDef, type RelicId, withFusions,
   magnetRange, SHROUD_TOLL, SCHOOL_OF, MAX_SCHOOLS, MAUL_EVERY, BANNER_THRALLS, sigilEvery, type School,
 } from './relics';
+import { isOmen, type OmenId } from './omens';
 import { hashSeed, mulberry32, randInt, weightedPick, type Rng } from './rng';
 import { ZONES, zoneAt, type ZoneAt, type ZoneId } from './zones';
 
@@ -308,6 +309,8 @@ export interface RunConfig {
   drop?: boolean;
   /** The Hellfire Pact also burns a share of each foe's max health (log version 33 and later; Daily, Endless and the story): see SCORCH_LOG_VERSION. */
   scorch?: boolean;
+  /** The Daily's omen: one twist for everyone (log version 34 and later, the Daily from #74): see omens.ts. */
+  omen?: OmenId;
 }
 
 // ---------- Heat ----------
@@ -624,6 +627,13 @@ export const DROP_LOG_VERSION = 32;
 export const SCORCH_LOG_VERSION = 33;
 /** The most of a foe's max health the Hellfire Pact's sting can take (in percent). */
 export const SCORCH_CAP = 25;
+/**
+ * Omens: the Daily's one twist, named in the log after the Heat level, so a run replays under the
+ * omen it was played with (see omens.ts). Only the Daily; always comes with version 33.
+ */
+export const OMEN_LOG_VERSION = 34;
+/** How long First Frost holds a floor's foes. */
+const FROST_TURNS = 2;
 /** Each Bone Dice adds this much to the chance of a triple hit. */
 export const DICE_CHANCE = 0.15;
 export const LATE_FROM = 60;
@@ -847,7 +857,7 @@ export class Game {
     const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late) && (!RELIC_BY_ID[id]?.shroud || config.shroud) && (!RELIC_BY_ID[id]?.paths || config.paths));
     this.config = pool.length === config.pool.length ? config : { ...config, pool };
     this.combat = mulberry32(hashSeed(seed, 'combat'));
-    const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0) + (config.story?.level?.hp ?? 0);
+    const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0) + (config.story?.level?.hp ?? 0) + (config.omen === 'cursedbargains' ? 5 : 0);
     this.player.hp = this.player.maxHp = hp;
     const story = config.story;
     if (story) {
@@ -899,7 +909,7 @@ export class Game {
   }
 
   get atk(): number {
-    let atk = 1 + (this.config.story?.level?.atk ?? 0) + this.r('whetstone') + 2 * this.r('crown') + 4 * this.r('glass') + this.harvestBonus + this.boons.edge;
+    let atk = 1 + (this.config.story?.level?.atk ?? 0) + (this.config.omen === 'bloodmoon' ? 1 : 0) + this.r('whetstone') + 2 * this.r('crown') + 4 * this.r('glass') + this.harvestBonus + this.boons.edge;
     const missing = this.player.maxHp - this.player.hp;
     if (this.hero === 'barbarian') atk += this.rage(atk, missing);
     if (this.hero === 'mage') atk += 2;
@@ -1003,6 +1013,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.omen && this.config.scorch) return `#${OMEN_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|${this.config.omen}|`;
     if (this.config.scorch && this.config.drop && this.config.dicecap) return `#${SCORCH_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.drop && this.config.dicecap) return `#${DROP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.dicecap) return `#${DICECAP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1062,17 +1073,20 @@ export class Game {
     this.vault = null;
     this.spawnEnemies(rng);
     this.placeTraps(rng);
-    if (!this.isBossFloor() && floor > 1 && rng() < 0.4) {
+    if (!this.isBossFloor() && floor > 1 && rng() < 0.4 && this.config.omen !== 'drywells') {
       const spot = this.randomFreeTile(rng, 2);
       if (spot) this.potion = spot;
     }
-    if (!this.isBossFloor() && floor > 1 && rng() < 0.35) {
-      const kind = weightedPick(rng, ['shrine', 'chest', 'fountain'] as FeatureKind[], (k) => (k === 'fountain' ? 2 : 4));
+    // (Dry Wells: more floors have something on them, and it's a chest twice as often)
+    const dry = this.config.omen === 'drywells';
+    if (!this.isBossFloor() && floor > 1 && rng() < (dry ? 0.5 : 0.35)) {
+      const kind = weightedPick(rng, ['shrine', 'chest', 'fountain'] as FeatureKind[], (k) => (k === 'fountain' ? 2 : k === 'chest' && dry ? 8 : 4));
       const spot = this.randomFreeTile(rng, 2);
       if (spot) this.feature = { ...spot, kind, used: false };
     }
     // The Soul Forge waits on the floor after each boss, in place of any other feature.
-    if (this.config.forge && floor > 5 && floor % 5 === 1) {
+    // (Hot Forge: and again two floors later, from floor 3)
+    if (this.config.forge && ((floor > 5 && floor % 5 === 1) || (this.config.omen === 'hotforge' && floor % 5 === 3))) {
       this.feature = null;
       const spot = this.randomFreeTile(mulberry32(hashSeed(this.seed, 'forge', floor)), 2);
       if (spot) this.feature = { ...spot, kind: 'forge', used: false };
@@ -1092,6 +1106,7 @@ export class Game {
       for (const e of this.enemies) if (!e.ally) e.asleep = true;
       this.stairsOpen = true;
     }
+    if (this.config.omen === 'firstfrost') for (const e of this.alive) e.frozen = Math.max(e.frozen, FROST_TURNS);
     this.harvestBonus = 0;
     this.hurtThisFloor = false;
     this.shieldCharges = this.r('mirror') + this.boons.ward;
@@ -1214,8 +1229,8 @@ export class Game {
       if (story?.boss?.hp) boss.maxHp = boss.hp = story.boss.hp;
       if (story?.boss?.dmg) boss.dmg = story.boss.dmg;
       // Heat 1 and 4 reach the bosses too.
-      if (this.heatAt(1)) boss.maxHp = boss.hp += Math.floor(boss.hp / 4);
-      if (this.heatAt(4)) boss.dmg += 1;
+      if (this.heatAt(1) || this.config.omen === 'firstfrost') boss.maxHp = boss.hp += Math.floor(boss.hp / 4);
+      if (this.heatAt(4) || this.config.omen === 'bloodmoon') boss.dmg += 1;
       for (let i = 0; i < Math.min(tier, 4); i++) {
         const s = this.randomFreeTile(rng, 3);
         if (s) this.makeEnemy(i % 2 ? 'archer' : 'ghoul', s.x, s.y);
@@ -1237,11 +1252,13 @@ export class Game {
     }
     if (this.config.story?.monks) roster.push({ kind: 'monk', from: 1, w: 14 });
     const pool = roster.filter((p) => f >= p.from);
-    const count = Math.min(MAX_ENEMIES - 1, 2 + Math.floor(f / 2));
+    // (Crowded Graves: one more from the start, two from floor 4, and room for more of them)
+    const count = this.config.omen === 'crowdedgraves' ? Math.min(MAX_ENEMIES + 1, (f >= 4 ? 4 : 3) + Math.floor(f / 2)) : Math.min(MAX_ENEMIES - 1, 2 + Math.floor(f / 2));
     // In the Hunt, past floor 30 more and more of them are elites.
     let eliteChance = this.config.hunt && f > HUNT_FROM ? Math.min(0.8, 0.35 + 0.015 * (f - HUNT_FROM)) : f >= 3 ? Math.min(0.35, 0.06 + 0.025 * f) : 0;
     // Heat 3: far more of them are elites.
     if (this.heatAt(3) && f >= 3) eliteChance = Math.min(0.65, eliteChance + 0.15);
+    if (this.config.omen === 'elitecourt') eliteChance = Math.min(0.9, eliteChance * 2);
     for (let i = 0; i < count; i++) {
       const spot = this.randomFreeTile(rng, 3);
       if (!spot) break;
@@ -1333,7 +1350,7 @@ export class Game {
   private placeSecret() {
     if (this.floor < 2 || this.isBossFloor() || this.config.story) return;
     const rng = mulberry32(hashSeed(this.seed, 'secret', this.floor));
-    if (rng() >= 0.3) return;
+    if (rng() >= (this.config.omen === 'crackedhalls' ? 0.75 : 0.3)) return;
     const spots: Pos[] = [];
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
@@ -1354,7 +1371,7 @@ export class Game {
       this.terrain++;
       this.events.push({ t: 'crumble', x, y, what: 'bones' });
       // Some piles hide a potion.
-      if (!this.potion && mulberry32(hashSeed(this.seed, 'bones', this.floor, i))() < 0.3) this.potion = { x, y };
+      if (!this.potion && this.config.omen !== 'drywells' && mulberry32(hashSeed(this.seed, 'bones', this.floor, i))() < 0.3) this.potion = { x, y };
       return true;
     }
     const s = this.secret;
@@ -1422,8 +1439,10 @@ export class Game {
       : Math.floor(((info.hp + hpBonus) * DEEP_FOES_HP * deeper) / 100);
     const deepDmg = Math.floor(((info.dmg + dmgBonus) * DEEP_FOES_HP * deeper) / 200) + Math.floor(((info.dmg + dmgBonus) * LATE_HUNT_DMG * lateHunt) / 100);
     // Heat 1: a quarter more health on every foe (bosses too); Heat 4: they hit 1 harder.
-    const hide = this.heatAt(1) && kind !== 'thrall' && kind !== 'hound' ? Math.floor((info.hp + hpBonus) / 4) : 0;
-    const teeth = this.heatAt(4) && kind !== 'thrall' && kind !== 'hound' ? 1 : 0;
+    // (First Frost gives the same health, Blood Moon the same bite; a run never has both Heat and an omen)
+    const omen = this.config.omen;
+    const hide = (this.heatAt(1) || omen === 'firstfrost') && kind !== 'thrall' && kind !== 'hound' ? Math.floor((info.hp + hpBonus) / 4) : 0;
+    const teeth = (this.heatAt(4) || omen === 'bloodmoon') && kind !== 'thrall' && kind !== 'hound' ? 1 : 0;
     const e: Enemy = {
       id: this.nextId++,
       kind,
@@ -2004,8 +2023,18 @@ export class Game {
     }
     // Stacking, past every relic's old limit: the last place is an Abyss boon, so Abyssal Edge and Soul Tithe stay on offer.
     const boonPlace = Boolean(this.config.stack && this.config.boons && this.pastLimits() && this.openBoons().length);
-    const n = 3 + this.r('coin') - (boonPlace ? 1 : 0);
+    const omen = this.config.omen;
+    const n = 3 + this.r('coin') - (boonPlace ? 1 : 0) + (omen === 'crowdedgraves' ? 1 : omen === 'crackedhalls' ? -1 : 0);
     const picks: RelicDef[] = [];
+    // Cursed Bargains: one of them is always a cursed relic (while there are any left to find).
+    if (omen === 'cursedbargains') {
+      const dark = pool.filter((r) => r.rarity === 'cursed');
+      if (dark.length) {
+        const curse = dark[Math.floor(rng() * dark.length)];
+        picks.push(curse);
+        pool.splice(pool.indexOf(curse), 1);
+      }
+    }
     while (picks.length < n && pool.length) {
       const choice = weightedPick(rng, pool, (r) => RARITY_WEIGHT[r.rarity]);
       picks.push(choice);
@@ -2013,7 +2042,8 @@ export class Game {
     }
     // Out of relics: the empty places go to Abyss boons.
     const boons: BoonId[] = [];
-    const places = boonPlace ? picks.length + 1 : 3;
+    // (Cracked Halls: two places, not a boon standing in for the third relic)
+    const places = boonPlace ? picks.length + 1 : omen === 'crackedhalls' ? Math.min(3, n) : 3;
     if (this.config.boons && picks.length < places) {
       const open = this.openBoons();
       while (picks.length + boons.length < places && open.length) boons.push(open.splice(Math.floor(rng() * open.length), 1)[0]);
@@ -2086,10 +2116,16 @@ export class Game {
     return true;
   }
 
+  /** Whether resting is allowed instead of a relic: not under Hot Forge, unless there's nothing to take. */
+  canRest(): boolean {
+    return this.config.omen !== 'hotforge' || !this.offer || this.offer.relics.length + this.offer.boons.length === 0;
+  }
+
   /** Take a relic from the offer (index), or rest when index is -1. */
   choose(index: number) {
     if (this.phase !== 'choose' || !this.offer) return;
     if (index < 0) {
+      if (!this.canRest()) return;
       this.heal(this.offer.restHeal);
       this.log += 'r';
     } else {
@@ -2289,7 +2325,7 @@ export class Game {
             this.events.push({ t: 'hurt', amount: cut, src: 'the chest' });
           }
         }
-        const gifts = this.r('key') ? 2 : 1;
+        const gifts = (this.r('key') ? 2 : 1) + (this.config.omen === 'drywells' ? 1 : 0);
         for (let i = 0; i < gifts; i++) {
           const gift = this.randomRelic(rng, () => true);
           if (gift) this.addRelic(gift.id);
@@ -2429,6 +2465,8 @@ export class Game {
     this.stats.kinds[e.kind] = (this.stats.kinds[e.kind] ?? 0) + 1;
     this.stats.maxKillsInTurn = Math.max(this.stats.maxKillsInTurn, this.killsThisTurn);
     if (e.elite) this.stats.elites++;
+    // Elite Court: an elite leaves a potion where it fell, if there isn't one on the floor already.
+    if (e.elite && this.config.omen === 'elitecourt' && !this.potion && !this.isWall(e.x, e.y) && !this.isLava(e.x, e.y) && !(e.x === this.stairs.x && e.y === this.stairs.y) && !(this.feature && !this.feature.used && this.feature.x === e.x && this.feature.y === e.y)) this.potion = { x: e.x, y: e.y };
     if (isBoss(e)) {
       this.stats.bosses[e.kind] = (this.stats.bosses[e.kind] ?? 0) + 1;
       if (this.player.hp === 1) this.stats.bossAtOneHp = true;
@@ -3765,6 +3803,12 @@ export class Game {
       const level = Math.min(HEAT_MAX, Number(heat[1]));
       if (level > 0) config.heat = level;
       rest = rest.slice(heat[0].length);
+    }
+    // Version 34 adds the Daily's omen after that.
+    const omen = Number(m[1]) >= OMEN_LOG_VERSION ? /^([a-z]*)\|/.exec(rest) : null;
+    if (omen) {
+      if (isOmen(omen[1])) config.omen = omen[1];
+      rest = rest.slice(omen[0].length);
     }
     return { config, inputs: rest };
   }

@@ -14,7 +14,8 @@ const RECIPES = vm.runInContext('RECIPES', ctx);
 const render = vm.runInContext('render', ctx);
 
 // Which icon each thing in the game uses. m: main relics and fusions, b: Abyss boons,
-// n: Night Shift relics, nf: Night Shift fusions, bl: blessings, p: pacts.
+// n: Night Shift relics, nf: Night Shift fusions, bl: blessings, p: pacts,
+// o: omens, g: grave goods.
 const MAP = {
   m: ['fang', 'heart', 'whetstone', 'thorns', 'ember', 'frost', 'storm', 'bloom', 'dust', 'mark', 'lantern', 'crown', 'pact', 'whirl', 'pike', 'candle', 'hellfire', 'coin', 'dice', 'wildfire', 'shatter', 'conductor', 'mirror', 'phylactery', 'flask', 'harvest', 'echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'rosary', 'idol', 'hourglass', 'chalice', 'scale', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass', 'magnet', 'drum', 'spade', 'invitation', 'orbit', 'quiver',
     'plasma', 'zero', 'vheart', 'aegis', 'reaper', 'pyre', 'eternal', 'fate', 'oath', 'lichbook', 'dragon', 'twinblade', 'suneater', 'bastion', 'immortal', 'wager', 'thousand', 'dracolich', 'sanguine', 'miasma', 'shroud',
@@ -24,6 +25,8 @@ const MAP = {
   nf: { cleaver: 'cleaver', halo: 'halo', barrage: 'barrage', hellwalk: 'hellwalk', tempest: 'tempest', glacier: 'glacier', requiem: 'requiem', eclipse: 'eclipse', spirits: 'slegion', ossuary: 'ossuary', judgement: 'judgement', barrow: 'barrow', wildhunt: 'wildhunt', aegis: 'aegisns', nightblades: 'nightblades', deathmarch: 'deathmarch', sanctum: 'sanctum', starfall: 'starfall', singularity: 'singularity', earthshatter: 'earthshatter', deathknell: 'deathknell', revenant: 'revenant' },
   bl: { might: 'might', quickening: 'quickening', vigor: 'bvigor', reach: 'reach', warding: 'warding', fleet: 'fleet', greed: 'greed' },
   p: { hunger: 'hunger', haste: 'haste', throng: 'throng', blood: 'bloodpact', fangs: 'fangs' },
+  o: Object.fromEntries(['drywells', 'bloodmoon', 'crackedhalls', 'hotforge', 'crowdedgraves', 'elitecourt', 'cursedbargains', 'firstfrost'].map((id) => [id, `o_${id}`])),
+  g: Object.fromEntries(['spyglass', 'compass', 'tricorn', 'bottle', 'cutlass', 'pearl', 'capbells', 'marotte', 'ball', 'mask', 'lute', 'card', 'watch', 'gear', 'windkey', 'loupe', 'bird', 'sandglass'].map((id) => [id, `g_${id}`])),
 };
 
 const cells = []; // recipe ids, in atlas order

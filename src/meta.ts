@@ -11,6 +11,8 @@ import { ISLE_ITEM, LAND, cleanIsle, emptyIsle, fits, homeKey, homeOf, islePerks
 import { centralDate, dailyNumber } from './daily';
 import { TRIAL_FEATS, TRIAL_SOULS, advanceTrial, type TrialEvent, type TrialState } from './trials';
 import { ACT1_QUESTS } from './story';
+import { omenFor } from './omens';
+import { SPARE_SOULS, cleanGoods, dig, emptyGoods, goodsEarned, mergeGoods, receivePiece, settleSpares, type Dig, type GoodsPiece, type GoodsSet, type GoodsState } from './goods';
 import { FUSIONS, RELICS, UNLOCKABLE_RELICS, type FusedId, type RelicDef, type RelicId } from './relics';
 import {
   AURAS, AURA_BY_ID, DUNCE_AT, SHAME, BESTIARY_KINDS, BESTIARY_TITLES, DECOR_BY_ID, beastPlural, HEADS, HEAD_BY_ID, HERO_CLOAKS, HERO_COSTUMES, LOOKS, LOOK_BY_ID, SEASONS, SOUL_RANKS, TIER_SOULS, TITLES, TITLE_BY_ID, TITLE_TIER, WELCOME, MIDWINTER_GIFTS, STORY_ALL, RAID_REWARDS,
@@ -121,6 +123,8 @@ export interface Meta {
   race: { laurels: number; races: number; wins: number; trail: string; finisher: string; best: number };
   /** Rare items the Crypt Keeper (the developer) gifted this player by hand. */
   gifts: string[];
+  /** Grave Goods: the pieces dug up and given away (goods.ts). */
+  goods: GoodsState;
   /** Hall decorations you own but took down. Still yours; put them back up any time. */
   hallHidden: string[];
   /** The Night Shrine: permanent Night Shift upgrades bought with Souls. */
@@ -226,7 +230,7 @@ function empty(): Meta {
     podiums: {}, podiumChecked: 0, bought: [], streak: { best: 0, count: 0, last: 0 },
     bounties: { day: 0, ids: [], progress: [], done: [] },
     weekly: {}, weeklyChecked: '',
-    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '', best: 0 }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [], heat: cleanHeat(undefined), tops: {}, heatWeekly: {}, heatWeeklyChecked: '',
+    story: emptyStory(), pet: '', pets: [], summonsSeen: '', summonsTotal: 0, patron: false, vault: false, welcome: { claimed: 0, last: 0 }, midwinter: { year: 0, opened: 0, last: 0, best: 0 }, goods: emptyGoods(), isle: emptyIsle(), seasons: [], deepest: 0, shame: {}, duels: [], challengeSeen: '', grave: null, raid: { joined: [], won: [], lost: [] }, invite: { from: '', claimed: false, friends: 0 }, pyre: {}, race: { laurels: 0, races: 0, wins: 0, trail: '', finisher: '', best: 0 }, horde: { day: 0, best: 0, wave: 0 }, gifts: [], hallHidden: [], nightShrine: { vigor: 0, reroll: 0, banish: 0, arsenal: false, start: '' }, dailyTotal: 0, nameStyle: { ink: '', fx: '' }, runsToday: { day: 0, n: 0 }, trialsDone: 0, rival: '', playedMonths: [], heat: cleanHeat(undefined), tops: {}, heatWeekly: {}, heatWeeklyChecked: '',
   };
 }
 
@@ -286,6 +290,7 @@ function load(): Meta {
     m.raid = cleanRaid(m.raid);
     m.invite = cleanInvite(m.invite);
     m.gifts = ids(m.gifts);
+    m.goods = cleanGoods(m.goods);
     m.pyre = cleanPyre(m.pyre);
     m.race = cleanRace(m.race);
     m.pets = ids(m.pets).filter((p) => Boolean(COMPANION_BY_ID[p]));
@@ -385,6 +390,7 @@ export function mergeMeta(other: Partial<Meta> | null | undefined): boolean {
   meta.raid = cleanRaid({ joined: [...meta.raid.joined, ...or.joined], won: [...meta.raid.won, ...or.won], lost: [...meta.raid.lost, ...or.lost] });
   meta.shame = { ...(other.shame ?? {}), ...meta.shame };
   meta.gifts = [...new Set([...meta.gifts, ...ids(other.gifts)])];
+  meta.goods = mergeGoods(meta.goods, cleanGoods(other.goods));
   meta.pets = [...new Set([...meta.pets, ...ids(other.pets)])].filter((p) => Boolean(COMPANION_BY_ID[p]));
   // How the Hall is decorated is a choice: keep this device's, unless it hasn't made one.
   if (!meta.hallHidden.length) meta.hallHidden = ids(other.hallHidden);
@@ -752,6 +758,9 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
     if (dailyNo >= DICECAP_DAILY && config.paths) config.dicecap = true;
     if (dailyNo >= DROP_DAILY && config.dicecap) config.drop = true;
     if (dailyNo >= SCORCH_DAILY && config.drop) config.scorch = true;
+    // The day's omen, once it's known (startRun fetches it first; see omens.ts).
+    const omen = omenFor(dailyNo);
+    if (omen && config.scorch) config.omen = omen;
     return config;
   }
   const hero = heroUnlocked(meta.hero) ? meta.hero : 'knight';
@@ -1870,6 +1879,56 @@ export function claimMidwinter(today: number, date = centralDate()): { n: number
   if ('head' in r && !meta.headsSeen.includes(r.head)) meta.headsSeen.push(r.head);
   saveMeta();
   return gift;
+}
+
+// ---------- Grave Goods ----------
+
+/** Hand over what the pieces have earned (cloaks and headwear), and say which are new. */
+function earnGoods(): string[] {
+  const fresh = goodsEarned(meta.goods).filter((id) => !meta.gifts.includes(id));
+  meta.gifts.push(...fresh);
+  for (const id of fresh) {
+    // Announced by Grave Goods itself, not again as a new unlock after the next run.
+    const won = (u: object | undefined) => Boolean(u && 'gift' in u && (u as { gift: string }).gift === id);
+    for (const l of LOOKS) if (won(l.unlock) && !meta.looksSeen.includes(l.id)) meta.looksSeen.push(l.id);
+    for (const x of HEADS) if (won(x.unlock) && !meta.headsSeen.includes(x.id)) meta.headsSeen.push(x.id);
+  }
+  return fresh;
+}
+
+/** Last week's spares become Souls once a new set begins. Returns the Souls, or 0. */
+export function settleGoods(today: number): number {
+  const souls = settleSpares(meta.goods, today) * SPARE_SOULS;
+  if (!souls) return 0;
+  meta.souls += souls;
+  meta.earned += souls;
+  saveMeta();
+  return souls;
+}
+
+/** A finished run digs up a piece of this week's set. `won`: the cosmetics it earned ('goods:captain:3'). */
+export function digGoods(today: number, floor: number): (Dig & { won: string[] }) | null {
+  const d = dig(meta.goods, today, floor);
+  if (!d) return null;
+  const won = earnGoods();
+  saveMeta();
+  return { ...d, won };
+}
+
+/** A piece another player sent. Null if this game doesn't know it. */
+export function acceptPiece(item: string): { set: GoodsSet; piece: GoodsPiece; fresh: boolean; won: string[] } | null {
+  const got = receivePiece(meta.goods, item);
+  if (!got) return null;
+  const won = earnGoods();
+  saveMeta();
+  return { ...got, won };
+}
+
+/** After giving or trading a spare (goods.ts changes meta.goods): keep it, and hand over what it earned. */
+export function keepGoods(): string[] {
+  const won = earnGoods();
+  saveMeta();
+  return won;
 }
 
 // ---------- The Bell Tolls ----------

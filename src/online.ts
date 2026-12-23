@@ -11,6 +11,7 @@ import { hashSeed } from './rng';
 import { ghostOrder, parseSplits, raceFloorGuess } from './ghost-match';
 import { eraOf } from './eras';
 import { rememberDailySeed } from './daily-seed';
+import { omenKnown, rememberOmen } from './omens';
 
 // Accept the project URL however it was pasted, e.g. with the /rest/v1/ suffix the
 // Supabase dashboard shows on its Data API page.
@@ -257,6 +258,57 @@ export async function fetchDailySeed(n: number): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+// ---------- omens (omens.ts) ----------
+
+/** Fetch which omen Daily `n` has: how the vote went. False if the server can't be reached. */
+export async function fetchOmen(n: number): Promise<boolean> {
+  if (omenKnown(n)) return true;
+  if (!ONLINE) return false;
+  try {
+    const sb = await client();
+    const { data, error } = await sb.rpc('daily_omen', { p_no: n });
+    // (a server without the votes yet: everyone gets the first of the two)
+    if (error) return error.code === 'PGRST202' ? (rememberOmen(n, { pick: 0, a: 0, b: 0 }), true) : false;
+    const r = data as { pick?: unknown; a?: unknown; b?: unknown } | null;
+    if (!r || (r.pick !== 0 && r.pick !== 1)) return false;
+    rememberOmen(n, { pick: r.pick, a: Math.max(0, Number(r.a) || 0), b: Math.max(0, Number(r.b) || 0) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The vote on Daily `n`'s omen so far: yours (null before you've voted), and both counts once you have. */
+export interface OmenTally { mine: 0 | 1 | null; a: number; b: number }
+const tallyOf = (data: unknown): OmenTally => {
+  const r = (data ?? {}) as { mine?: unknown; a?: unknown; b?: unknown };
+  return { mine: r.mine === 0 || r.mine === 1 ? r.mine : null, a: Math.max(0, Number(r.a) || 0), b: Math.max(0, Number(r.b) || 0) };
+};
+export async function omenTally(n: number): Promise<OmenTally | null> {
+  if (!ONLINE) return null;
+  try {
+    const sb = await client();
+    const { data, error } = await sb.rpc('omen_tally', { p_no: n });
+    return error ? null : tallyOf(data);
+  } catch {
+    return null;
+  }
+}
+export async function voteOmen(n: number, pick: 0 | 1): Promise<OmenTally> {
+  const sb = await client();
+  const { data, error } = await sb.rpc('vote_omen', { p_no: n, p_pick: pick });
+  if (error) throw friendly(error, 'Your vote could not be sent.');
+  return tallyOf(data);
+}
+
+/** Send a spare Grave Goods piece ('g:captain:pearl') to a player by name. Returns their name as they write it. */
+export async function sendPiece(to: string, item: string): Promise<string> {
+  const sb = await client();
+  const { data, error } = await sb.rpc('send_goods', { p_to: to, p_item: item });
+  if (error) throw friendly(error, 'The piece could not be sent.');
+  return String(data ?? to);
 }
 
 export async function submitRun(run: RunSubmission): Promise<void> {

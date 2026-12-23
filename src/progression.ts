@@ -539,6 +539,14 @@ LOOKS.push(
   { id: 'scarecrowrags', name: 'Scarecrow Rags', cloak: { p: '#c4a046', P: '#6b4a2a' }, aura: '#e8c25a', unlock: { gift: 'grave:scarecrowrags' }, ...wares(900) },
 );
 
+// Grave Goods: three pieces of a week's set earn its cloak, all six its headwear (goods.ts).
+const goodsOf = (set: string, n: 3 | 6, whose: string) => ({ unlock: { gift: `goods:${set}:${n}` }, how: `Dig up ${n === 3 ? 'three' : 'all six'} of ${whose} Grave Goods, in the week they turn up.` });
+LOOKS.push(
+  { id: 'drownedcoat', name: "The Drowned Captain's Coat", cloak: { p: '#1f5a6b', P: '#0d2a38' }, aura: '#5fd8d0', ...goodsOf('captain', 3, "the Drowned Captain's") },
+  { id: 'motley', name: "The Last Jester's Motley", cloak: { p: '#b02a4a', P: '#4a2080' }, aura: '#f2c14e', ...goodsOf('jester', 3, "the Last Jester's") },
+  { id: 'clockapron', name: "The Clockmaker's Apron", cloak: { p: '#a8702a', P: '#3a2416' }, aura: '#ffd76a', ...goodsOf('clockmaker', 3, "the Clockmaker's") },
+);
+
 const wintry = (cost: number) => ({ unlock: { cost, season: 'midwinter' as const }, how: `Sold in the Ossuary during Midwinter (the day after Thanksgiving to January 6) for ${cost.toLocaleString()} Souls.` });
 LOOKS.push(
   { id: 'midwintermantle', name: 'Midwinter Mantle', cloak: { p: '#2e7d4f', P: '#8a1f2c' }, aura: '#ffffff', unlock: { season: 'midwinter' }, how: 'Play any run during Midwinter (the day after Thanksgiving to January 6).' },
@@ -786,6 +794,10 @@ export const HEADS: HeadDef[] = [
   { id: 'ghostsheet', name: 'Ghost Sheet', ...hallowed(700), pixels: [...row(0, 4, 7, '#f2f2f2'), ...row(1, 3, 8, '#f2f2f2'), ...row(2, 2, 9, '#f2f2f2'), ...row(3, 2, 9, '#f2f2f2'), [4, 3, '#0d0812'], [7, 3, '#0d0812'], ...row(4, 2, 9, '#e2e6ee'), [5, 4, '#0d0812'], [6, 4, '#0d0812'], ...row(5, 2, 9, '#d2d8e2'), [2, 6, '#c8d0dc'], [4, 6, '#c8d0dc'], [7, 6, '#c8d0dc'], [9, 6, '#c8d0dc']] },
   { id: 'mummy', name: 'Mummy Wraps', ...hallowed(800), pixels: [...row(1, 3, 8, '#d8d2c2'), ...row(2, 3, 8, '#b8b0a0'), ...row(3, 4, 7, '#d8d2c2'), [4, 4, '#b8b0a0'], [5, 4, '#ffd23f'], [6, 4, '#b8b0a0'], [7, 4, '#b8b0a0'], [3, 3, '#b8b0a0'], [8, 3, '#d8d2c2'], [9, 2, '#d8d2c2'], [10, 3, '#d8d2c2']] },
   { id: 'vampire', name: 'Vampire Count', ...hallowed(900), pixels: [...row(1, 3, 8, '#141119'), [3, 2, '#141119'], [4, 2, '#e8e0e8'], [5, 2, '#141119'], [6, 2, '#141119'], [7, 2, '#e8e0e8'], [8, 2, '#141119'], ...row(3, 4, 7, '#e8e0e8'), [4, 4, '#e8e0e8'], [5, 4, RED], [6, 4, '#e8e0e8'], [7, 4, RED], [5, 5, '#ffffff'], [6, 5, '#701826'], [7, 5, '#ffffff']] },
+  // Grave Goods (a whole set each).
+  { id: 'drownedtricorn', name: "The Drowned Captain's Tricorn", ...goodsOf('captain', 6, "the Drowned Captain's"), pixels: [...row(0, 4, 7, '#1c3a4a'), ...row(1, 3, 8, '#24485c'), ...row(2, 1, 10, '#16303e'), [1, 1, '#d8a83a'], [10, 1, '#d8a83a'], [2, 2, '#d8a83a'], [9, 2, '#d8a83a'], [5, 1, '#f6efdc'], [6, 1, '#f6efdc'], [8, 0, '#e8414f'], [9, 0, '#e8414f'], [3, 3, '#5cd49a'], [8, 3, '#2a8a5a']] },
+  { id: 'capandbells', name: 'Cap and Bells', ...goodsOf('jester', 6, "the Last Jester's"), pixels: [[5, 0, '#f6c64e'], [6, 0, '#f6c64e'], ...row(1, 3, 5, '#e8414f'), ...row(1, 6, 8, '#8a4ad8'), [2, 0, '#e8414f'], [9, 0, '#8a4ad8'], [1, 1, '#a82234'], [10, 1, '#6a3cc0'], [0, 2, '#f6c64e'], [11, 2, '#f6c64e'], [1, 2, '#fff3b0'], [10, 2, '#fff3b0'], ...row(2, 3, 5, '#a82234'), ...row(2, 6, 8, '#6a3cc0'), [5, 2, '#f6c64e'], [6, 2, '#f6c64e']] },
+  { id: 'brassloupe', name: "The Clockmaker's Loupe", ...goodsOf('clockmaker', 6, "the Clockmaker's"), pixels: [...row(1, 3, 8, '#6a4322'), ...row(2, 3, 8, '#8a5a2e'), [4, 3, '#f6c64e'], [5, 3, '#7fd0f0'], [6, 3, '#f6c64e'], [7, 3, '#7fd0f0'], [8, 3, '#f6c64e'], [8, 2, '#f6c64e'], [9, 1, '#5cd49a'], [9, 2, '#c08a24'], [4, 0, '#c08a24'], [6, 0, '#f6c64e'], [8, 0, '#c08a24'], [5, 1, '#f6c64e'], [7, 1, '#f6c64e']] },
   // Grave Shift.
   { id: 'mortimercap', name: "Mortimer's Cap", unlock: { gift: 'grave:mortimercap' }, how: "Finish Mortimer's first jobs in Grave Shift.", pixels: [...row(1, 3, 8, '#5a4a3a'), ...row(2, 2, 9, '#4a3a2a'), [3, 1, '#6b5a48'], [9, 2, '#3a2a1a'], [10, 2, '#3a2a1a']] },
   { id: 'gourdhelm', name: 'Gourd Helm', unlock: { gift: 'grave:gourdhelm' }, ...wares(700), pixels: [[5, 0, '#5a3a1a'], [6, 0, '#3d6b2a'], ...row(1, 3, 8, '#5f8a3a'), ...row(2, 2, 9, '#4f7a2a'), [4, 1, '#8ab85a'], [7, 1, '#e8c25a'], [3, 2, '#e8c25a'], [8, 2, '#e8c25a']] },

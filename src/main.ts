@@ -18,7 +18,7 @@ import { TRIAL_SOULS, trialProgressText, weekTrial } from './trials';
 import { ACHIEVEMENT_BY_ID, DAILY_TOTALS, ELITES, FEATURES, HERO_BY_ID, HEROES, dailyHero, hordeHero, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
 import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
-import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, RETUNE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
+import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, acceptPiece, digGoods, settleGoods, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, RETUNE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
 import { ASCEND_FLOOR, FUSION_BY_ID, MAX_SCHOOLS, RELIC_BY_ID, SCHOOLS, SCHOOL_BY_ID, SCHOOL_OF, type FusedId, type RelicDef, type RelicId } from './relics';
@@ -30,7 +30,10 @@ import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
 import { knownDailySeed } from './daily-seed';
-import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
+import { OMEN_BY_ID, omenKnown } from './omens';
+import { omenIcon, omenOfferLine, omenTitleHtml, omenVoteHtml, showOmen, wireOmenVote } from './omen-ui';
+import { digHtml, goodsTitleHtml, showGoods, showPiece, wireDig } from './goods-ui';
+import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, fetchOmen, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
   ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, storyLevel, storyLevelLive, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
@@ -66,7 +69,7 @@ import { PODIUM_PRIZES, RACE_PRIZES } from './race-prizes';
 import { chatChipHtml, startChat } from './chat';
 import { joinOpenRace, joinRoom, leaveRace, raceCallsOn, raceFrame, raceFromLink, raceOn, raceRunEnded, raceWaiting, setRaceCalls, setRaceHost, showRaceMenu, startRaceCalls, watchLobby } from './race';
 import { inviteAskDue, noteDailyForInvite, showInviteAsk } from './invite-ask';
-import { LANGS, lang, setLang, startTranslating } from './i18n';
+import { LANGS, lang, setLang, startTranslating, t } from './i18n';
 
 const canvas = $<HTMLCanvasElement>('board');
 const renderer = new Renderer(canvas);
@@ -304,6 +307,7 @@ let lastReward: RunReward | null = null;
 /** The Seven Nights gift claimed by the run that just ended, if any. */
 let lastWelcome: { day: number; reward: WelcomeReward } | null = null;
 /** The Midwinter gift the last run opened, if any (shown on its results). */
+let lastDig: ReturnType<typeof digGoods> = null;
 let lastMidwinter: { n: number; reward: WelcomeReward } | null = null;
 /** Set when a race stops the run on screen (time up, or decided), so no more moves are taken. */
 let raceHalt = false;
@@ -421,9 +425,9 @@ function deathTestTurn() {
 function openDaily() {
   const today = dailyNumber();
   showOverlay('daily-seed', `<h2>Daily #${today}</h2><p class="sub">Opening today's crypt…</p>`);
-  void fetchDailySeed(today).then((seed) => {
+  void Promise.all([knownDailySeed(today, ONLINE) ?? fetchDailySeed(today), fetchOmen(today)]).then(([seed, omen]) => {
     if (screen !== 'daily-seed') return;
-    if (seed !== null) return startRun('daily');
+    if (seed !== null && omen) return enterDaily();
     showOverlay('daily-seed', `
       <h2>Daily #${today}</h2>
       <p class="sub">Today's crypt comes from the server, so it can't be opened without a connection.</p>
@@ -435,10 +439,18 @@ function openDaily() {
   });
 }
 
+/** Into today's Daily: its omen turns over first (once omens have begun), then the run starts. */
+function enterDaily() {
+  const today = dailyNumber();
+  if (updateReady && reloadForUpdate()) return;
+  if (knownDailySeed(today, ONLINE) === null || !omenKnown(today)) return openDaily();
+  showOmen(today, showTitle, () => startRun('daily'));
+}
+
 function startRun(mode: Mode) {
   // Today's Daily counts once: don't spend it on an old copy when a newer one is out.
   if (mode === 'daily' && updateReady && reloadForUpdate()) return;
-  if (mode === 'daily' && knownDailySeed(dailyNumber(), ONLINE) === null) return openDaily();
+  if (mode === 'daily' && (knownDailySeed(dailyNumber(), ONLINE) === null || !omenKnown(dailyNumber()))) return openDaily();
   challenge = null;
   unlockAudio();
   void pingActivity(true);
@@ -971,6 +983,13 @@ function finishRun(abandoned = false) {
       lastReward.unlocks.push({ icon: label.icon, title: `Midwinter gift ${lastMidwinter.n}: ${label.name}`, detail: 'One of the Twelve Gifts. Wear it from the Wardrobe' });
     }
   }
+  // Grave Goods: the run digs up a piece of this week's set (and last week's spares become Souls).
+  const leftover = settleGoods(dailyNumber());
+  if (leftover) {
+    lastReward.souls += leftover;
+    lastReward.lines.push(["Last week's spare grave goods", leftover]);
+  }
+  lastDig = digGoods(dailyNumber(), game.floor);
   // A challenge run: its own board, not the Endless leaderboard or your Endless best.
   const ch = challenge;
   challenge = null;
@@ -1989,6 +2008,16 @@ function updateHud(reset = false) {
       heat.addEventListener('click', () => toast(`🔥 Heat ${game.config.heat}: ${HEATS.slice(0, game.config.heat).map((d) => d.name).join(', ')}`));
       bar.appendChild(heat);
     }
+    // A Daily's omen, and what it does when tapped.
+    if (game.config.omen) {
+      const omen = OMEN_BY_ID[game.config.omen];
+      const chip = document.createElement('button');
+      chip.className = 'relic-chip omen-chip';
+      chip.innerHTML = omenIcon(omen.id);
+      chip.setAttribute('aria-label', `Omen: ${omen.name}`);
+      chip.addEventListener('click', () => toast(`${t(omen.name)}: ${t(omen.boon)}. ${t(omen.bane)}.`));
+      bar.appendChild(chip);
+    }
     // Next: the hero's own timed perk, when it has one.
     if (PERK_CHIP[game.hero] && game.perkTimer()) {
       const perk = document.createElement('button');
@@ -2611,10 +2640,11 @@ function showTitle() {
           ${PORTAL ? '' : '<button class="btn share-btn" id="share-daily">📷 Share image</button>'}
         </div>
         <div class="sub" style="margin:6px 0 0">Next crypt opens in <span class="countdown">--:--:--</span></div>
+        ${omenVoteHtml(today) ? '<button class="btn mini omen-ballot" id="omen-ballot">Choose tomorrow\'s omen</button>' : ''}
       </div>`
     : resumable?.mode === 'daily'
       ? ''
-      : `<button class="btn primary" id="daily">Daily Descent #${today}<small>Today's hero: the ${heroToday}. One attempt.</small></button>`;
+      : `<button class="btn primary" id="daily">Daily Descent #${today}<small>Today's hero: the ${heroToday}. One attempt.</small></button>${omenTitleHtml(today)}`;
   // Once today's daily is done (and nothing is waiting to be continued), Endless is the next step.
   const endlessNext = Boolean(done) && !resumable;
   const continueBlock = resumable
@@ -2666,6 +2696,7 @@ function showTitle() {
     <div class="title-play">
     ${continueBlock}
     ${dailyBlock}
+    ${goodsTitleHtml(today)}
     ${midwinterCardHtml()}
     ${championHtml()}
     ${raidFought(raid) ? '' : raidCardHtml(raid)}
@@ -2766,7 +2797,10 @@ function showTitle() {
   on('#account', () => (unclaimed() ? showLogin(showTitle, 'claim') : showProfile(showTitle)));
   on('#theme-nudge', () => showSettings(showTitle, true));
   on('#leaderboard', () => showLeaderboard(showTitle));
-  on('#daily', () => withTutorialOffer(() => startRun('daily')));
+  on('#daily', () => withTutorialOffer(enterDaily));
+  on('#omen-today', () => showOmen(today, showTitle));
+  on('#goods', () => showGoods(showTitle));
+  on('#omen-ballot', () => showBallot(showTitle));
   if (!PORTAL && ONLINE) void showRecapButton(today);
   wireGiveawayCard();
   on('#continue', () => resumable && resumeRun(resumable));
@@ -3569,13 +3603,14 @@ function showChoice() {
   showOverlay('choose', `
     <h2>${surge ? '⚡ Power surge!' : game.mode === 'horde' ? `Wave ${game.horde.wave} held` : `Floor ${game.floor} cleared`}</h2>
     <p class="sub">${surge ? 'The souls of the slain gather. Claim a relic' : 'Claim a relic from the dead'}<span class="keys-hint"> · ↑↓ to choose, Enter to take, 1-${offer.relics.length + offer.boons.length} to pick, R to rest${canForge ? ', F for the forge' : ''}, Y for your relics</span></p>
-    <p class="choice-hp ${low ? 'low' : ''}">❤ ${game.player.hp}/${game.player.maxHp} HP${low ? ' · Low on health. Resting may be the smart pick.' : ''}</p>
+    <p class="choice-hp ${low ? 'low' : ''}">❤ ${game.player.hp}/${game.player.maxHp} HP${low && game.canRest() ? ' · Low on health. Resting may be the smart pick.' : ''}</p>
+    ${omenOfferLine(game.config.omen)}
     ${pathsLine()}
     ${tutorial ? `<div class="coach-inline"><span>${TUTORIAL.length} / ${TUTORIAL.length} · Relics</span>${RELIC_COACH}</div>` : ''}
     <div class="offer">${cards}</div>
     ${rerollBtn}
     ${canForge ? '<button class="btn forge-pick" id="to-forge">🔥 Soul Forge instead<small>Fuse two relics you hold into something greater</small></button>' : ''}
-    <button class="btn ${low ? 'rest-urge' : ''}" id="rest">🔥 Rest instead<small>${restLabel(offer.restHeal)}</small></button>
+    ${game.canRest() ? `<button class="btn ${low ? 'rest-urge' : ''}" id="rest">🔥 Rest instead<small>${restLabel(offer.restHeal)}</small></button>` : ''}
     ${yourRelicsBtn()}
   `);
   on('#see-build', () => showBuild('build', showChoice));
@@ -3928,6 +3963,8 @@ function showEvent() {
         ? `No relics are left to find down here. The shrine gives ${game.config.lean ? 'an Abyss boon' : 'two Abyss boons'} instead.`
         : game.outOfRelics() && kind === 'chest'
           ? `No relics are left to find down here. It holds ${game.r('key') ? 'two Abyss boons, and your Skeleton Key opens it cleanly' : 'an Abyss boon'} instead.`
+          : kind === 'chest' && game.config.omen === 'drywells'
+            ? `Dry Wells: it holds ${game.r('key') ? 'three relics, and your Skeleton Key opens it cleanly' : 'two relics'}.`
           : kind === 'chest' && game.r('key')
             ? 'Your Skeleton Key opens it cleanly, and it holds two relics.'
             : '';
@@ -3955,7 +3992,7 @@ function resolveEvent(accept: boolean) {
 }
 
 function pickRelic(i: number) {
-  if (game.phase !== 'choose') return;
+  if (game.phase !== 'choose' || (i < 0 && !game.canRest())) return;
   clockInput();
   // Mark the pick, so it can fly up as the screen leaves.
   overlay.querySelector(i < 0 ? '#rest' : `.offer [data-i="${i}"]`)?.classList.add('picked');
@@ -4116,12 +4153,13 @@ function showDeath(r: RunResult, best: boolean) {
     ${lastReward?.level ? levelResultHtml(lastReward.level.before, lastReward.level.after) : ''}
     ${lastReward ? unlockHintHtml() : ''}
     ${earned.length ? `<p class="earned-feats">${earned.slice(0, 3).map((e) => `<span>${e}</span>`).join('')}${earned.length > 3 ? `<span>+${earned.length - 3} more</span>` : ''}</p>` : ''}
+    ${digHtml(lastDig, r.floor)}
     ${daily ? giveawayResultHtml() : ''}
     ${lastWelcome ? seven : ''}
     ${lastMidwinter ? midwinterTrackHtml() : ''}
     ${ch || remindAsk ? '' : tipMomentHtml(r, daily)}
     ${ch ? challengeResultHtml(r, ch) : ''}
-    ${daily ? `${tomorrowHtml()}${remindAsk || reminderPromptHtml()}${keepGoingHtml()}` : ch ? '<button class="btn primary retry-btn" id="retry-challenge">↻ Retry<small>Same crypt, same hero</small></button>' : `<button class="btn primary retry-btn" id="again">↻ Retry<small>Straight back in as the ${esc(HERO_BY_ID[game.hero].name)}<span class="keys-hint"> · Enter or R</span></small></button>${remindAsk}`}
+    ${daily ? `${tomorrowHtml()}${omenVoteHtml()}${remindAsk || reminderPromptHtml()}${keepGoingHtml()}` : ch ? '<button class="btn primary retry-btn" id="retry-challenge">↻ Retry<small>Same crypt, same hero</small></button>' : `<button class="btn primary retry-btn" id="again">↻ Retry<small>Straight back in as the ${esc(HERO_BY_ID[game.hero].name)}<span class="keys-hint"> · Enter or R</span></small></button>${remindAsk}`}
     ${askName ? claimInlineHtml(claimText) : ''}
     ${keepNameHtml()}
     ${ch ? (PORTAL ? '' : '<button class="btn" id="pass-challenge">' + pxi('letter') + ' Pass it on</button>') : ONLINE && !PORTAL ? '<button class="btn challenge-btn" id="challenge">' + pxi('sword') + ' Challenge a friend</button>' : ''}
@@ -4193,6 +4231,9 @@ function showDeath(r: RunResult, best: boolean) {
   on('#giveaway-result', () => showGiveaway(backHere));
   // After the Daily, Endless is a new choice (pick a hero); after Endless, Retry is straight back in.
   on('#again', () => (daily ? showHeroSelect(() => startRun('endless'), backHere) : quickRestart()));
+  on('#goods-open', () => showGoods(backHere));
+  wireDig();
+  wireOmenVote();
   if (daily) wireHordeButton();
   on('#keep-night', () => (nightIntroSeen() ? showNightShift(showTitle) : showNightIntro()));
   if (daily) showEndlessRecord();
@@ -4490,7 +4531,7 @@ function openChallenge(code: string, back: () => void) {
         on('#play-daily', () => {
           const resumable = savedRun();
           if (resumable?.mode === 'daily') resumeRun(resumable);
-          else withTutorialOffer(() => startRun('daily'));
+          else withTutorialOffer(enterDaily);
         });
         on('#back', back);
         return;
@@ -4674,6 +4715,15 @@ function nextGoalHtml(): string {
   if (total) goals.push({ left: total[0] - (meta.dailyTotal ?? 0), of: total[0], text: `Play ${total[0] - (meta.dailyTotal ?? 0)} more Dailies`, prize: prizeFor(total[1]) });
   const best = goals.sort((a, b) => a.left / a.of - b.left / b.of)[0];
   return best ? `<p class="next-goal">🎯 <b>Next:</b> ${esc(best.text)} for ${esc(best.prize)}</p>` : '';
+}
+
+/** The vote on tomorrow's omen on its own, from the title once today's Daily is done. */
+function showBallot(back: () => void) {
+  showOverlay('omen', `
+    ${omenVoteHtml()}
+    <button class="btn" id="back">Back</button>`);
+  wireOmenVote();
+  on('#back', back);
 }
 
 function tomorrowHtml(): string {
@@ -5358,6 +5408,13 @@ async function checkGifts() {
         showPlayerGift(sent.from, got.gift.name, got.gift.kind, got.refund);
         return;
       }
+    }
+    // A Grave Goods piece another player had to spare.
+    const parcel = waiting.find((g) => g.item.startsWith('g:'));
+    const got = parcel && screen === 'title' ? acceptPiece(parcel.item) : null;
+    if (parcel && got) {
+      void claimGift(parcel.id);
+      return showPiece(parcel.from, got, showTitle);
     }
     const gifts = waiting.filter((g) => GIFT_BY_ID[g.item]);
     if (!gifts.length || screen !== 'title') return;
@@ -7056,6 +7113,13 @@ setPresenceSource(() => {
 startActivityPings();
 // Today's Daily seed, ahead of time, so the Daily opens at once (and on a shaky connection).
 if (ONLINE && knownDailySeed(dailyNumber(), ONLINE) === null) void fetchDailySeed(dailyNumber());
+// And its omen, which the title shows.
+if (ONLINE && !omenKnown(dailyNumber())) void fetchOmen(dailyNumber()).then((ok) => {
+  const daily = document.getElementById('daily');
+  if (!ok || screen !== 'title' || !daily || document.getElementById('omen-today')) return;
+  daily.insertAdjacentHTML('afterend', omenTitleHtml(dailyNumber()));
+  on('#omen-today', () => showOmen(dailyNumber(), showTitle));
+});
 // The notification key, so anyone (account or not) can be offered tomorrow's reminder.
 void loadReminders().catch(() => undefined);
 void initSocial(save, () => {

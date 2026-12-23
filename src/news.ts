@@ -23,6 +23,18 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-26',
+    title: 'Omens and Grave Goods',
+    notes: [
+      "🃏 From today's crypt (#74), every Daily has an omen: one thing that helps you and one that hurts, the same for everyone. Today's is Cracked Halls. Most floors hide a secret vault, and you get one relic fewer to choose from.",
+      "🗳️ Finish the Daily and you can vote on tomorrow's omen. There are two to pick from, and the one with more votes at midnight Central wins. You can change your vote until then.",
+      "⚰️ Grave Goods: each week the crypt gives up six things that belonged to one of its dead. Reach floor 3 in the Daily or Endless and you dig one up, up to three a day. The first each day is always one you're missing. This week it's the Drowned Captain.",
+      '🧥 Three pieces earn you a cloak, and all six earn headwear to go with it.',
+      '🎁 Got a spare? Give it to another player, or trade two for a piece you still need. Spares left when the week ends turn into 25 Souls each.',
+    ],
+    go: ['daily', 'endless'],
+  },
+  {
     date: '2026-12-23',
     title: 'Hellfire in the Daily',
     notes: [
