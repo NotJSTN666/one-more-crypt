@@ -5,10 +5,10 @@ import { PORTAL } from './portal';
 
 import { disableReminders, enableReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, refreshReminders, timeZone } from './push';
 import { playTime } from './share';
+import { sendRuns } from './run-queue';
 import { dailyNumber, weekStart } from './daily';
 import {
   ONLINE,
-  OnlineError,
   X_LOGIN,
   GUEST_NAME,
   currentAccount,
@@ -330,25 +330,29 @@ function flushPending(): Promise<void> {
   return flushing;
 }
 
-async function doFlush() {
-  while (save.pending.length && signedIn()) {
-    const run = save.pending[0];
-    // The server takes a Daily until the day after; one older than that is let go.
-    const late = run.mode === 'daily' && (run.daily_no ?? 0) < dailyNumber() - 1;
-    if (!late) {
-      try {
-        await submitRun(run);
-      } catch (e) {
-        // Only a run the server refuses for itself (a value out of range, or an Endless run it
-        // won't take) is dropped. Anything else (offline, a sign-in that needs refreshing, a
-        // hiccup) keeps it queued for the next try, so a finished Daily isn't lost.
-        const code = e instanceof OnlineError ? e.code ?? '' : '';
-        if (!(code.startsWith('22') || code === '23514' || (code === '42501' && run.mode !== 'daily'))) return;
-      }
-    }
-    save.pending.shift();
-    writeSave(save);
+/** Say, once for each Daily, that the board refused it: most often an old copy of the game, playing another crypt. */
+function dailyRefused(n: number) {
+  try {
+    if (localStorage.getItem('omc:daily-refused') === String(n)) return;
+    localStorage.setItem('omc:daily-refused', String(n));
+  } catch {
+    return;
   }
+  toast(`The board didn't take your Daily #${n}. This copy of the game may be out of date: reload to get the newest one.`);
+}
+
+function doFlush(): Promise<void> {
+  return sendRuns({
+    queue: () => save.pending,
+    drop: (run) => {
+      save.pending = save.pending.filter((r) => r !== run);
+      writeSave(save);
+    },
+    ready: signedIn,
+    submit: submitRun,
+    today: dailyNumber(),
+    refused: dailyRefused,
+  });
 }
 
 let record: { at: number; value: Promise<{ name: string; floor: number } | null> } | null = null;

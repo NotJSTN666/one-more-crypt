@@ -3721,11 +3721,13 @@ export class Game {
     const mercy = Number(m[1]) >= MERCY_LOG_VERSION;
     const depths = Number(m[1]) >= DEPTHS_LOG_VERSION;
     const boons = Number(m[1]) >= BOONS_LOG_VERSION;
-    const reaper = Number(m[1]) >= REAPER_LOG_VERSION;
-    const deep = Number(m[1]) >= DEEP_LOG_VERSION;
-    const lurk = Number(m[1]) >= LURK_LOG_VERSION;
     // Before the volley, a version this high was only ever a Horde run; after it, the mode says.
     const horde = Number(m[1]) < VOLLEY_LOG_VERSION || mode === 'horde';
+    // The Horde has no Death, deep boons or lurking Death, though its versions count past theirs.
+    const arena = horde && Number(m[1]) >= SURGE_LOG_VERSION;
+    const reaper = Number(m[1]) >= REAPER_LOG_VERSION && !arena;
+    const deep = Number(m[1]) >= DEEP_LOG_VERSION && !arena;
+    const lurk = Number(m[1]) >= LURK_LOG_VERSION && !arena;
     const surge = horde && Number(m[1]) >= SURGE_LOG_VERSION;
     const waves = horde && Number(m[1]) >= WAVES_LOG_VERSION;
     const magnet = horde && Number(m[1]) >= MAGNET_LOG_VERSION;

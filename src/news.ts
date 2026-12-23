@@ -27,6 +27,11 @@ export const NEWS: NewsDay[] = [
     title: 'Hellfire in the Daily',
     notes: [
       "☄️ From today's crypt (#71), the Hellfire Pact works in the Daily the way it does in Endless: each copy also takes 1% of every foe's max health when you enter a floor (bosses take half), up to 25%.",
+      '🔔 A World Boss fight that ends within 15 seconds of your last one now counts. Its damage was being thrown away.',
+      "💀 If you play on two devices, Souls you spend on one now stay spent on the other. Before, they could come back.",
+      "🔄 The game checks for a new version as soon as you open it. If the board can't take your Daily, it tells you.",
+      '⚔️ Very long Horde runs play back right to the end when you watch them.',
+      '🌐 On small phones, long words in German, Polish and Turkish no longer run off the edge of the Wardrobe and the Grimoire.',
     ],
     go: ['daily'],
   },

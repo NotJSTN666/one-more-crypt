@@ -4,17 +4,9 @@
 // Text not here stays in English: wardrobe item names, the story, and the deeper menus.
 // German, Italian, Polish, Turkish and Indonesian have files of their own (i18n-de.ts and so on),
 // keyed by the same English: a new row here wants a line in each of them too.
+// Fetched only by players in one of these three: nothing the English game loads may import this file.
 
 type Row = [string, string, string];
-
-/** Names that turn up inside longer lines ("Ghoul hit you for 2"), each with its own row below. */
-export const NAMES: string[] = [
-  // foes
-  'Ghoul', 'Blood Bat', 'Skeleton Archer', 'Grave Brute', 'Wraith', 'Bone Warden', 'Plague Abbot', 'Lich King', 'Thrall',
-  'Crypt Hound', 'Drowned', 'Bone Knight', 'Ember Imp', 'Void Eye', 'Plague Monk', 'Midwinter Guest', 'Death', 'Spikes', 'Lava',
-  // heroes
-  'Knight', 'Rogue', 'Necromancer', 'Paladin', 'Ranger', 'Mage', 'Barbarian', 'Bell-Ringer',
-];
 
 export const STRINGS: Record<string, Row> = {
   // ---------- names ----------

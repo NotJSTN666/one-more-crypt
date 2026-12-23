@@ -1230,7 +1230,13 @@ export async function raidState(event: string): Promise<RaidState | null> {
 /** Land a fight's damage on the shared bar. */
 export async function raidHit(event: string, player: string, name: string, hero: string, damage: number): Promise<RaidState> {
   const sb = await client();
-  const { data, error } = await sb.rpc('raid_hit', { p_event: event, p_player: player, p_name: name, p_hero: hero, p_damage: damage });
+  const land = () => sb.rpc('raid_hit', { p_event: event, p_player: player, p_name: name, p_hero: hero, p_damage: damage });
+  let { data, error } = await land();
+  // The server takes one hit every 15 seconds: a fight over sooner than that waits its turn, so its damage still counts.
+  if (/Too quick/i.test(error?.message ?? '')) {
+    await new Promise((r) => setTimeout(r, 15_500));
+    ({ data, error } = await land());
+  }
   if (error) throw friendly(error, 'Could not reach the bell. Try again in a moment.');
   return cleanRaidState(data);
 }

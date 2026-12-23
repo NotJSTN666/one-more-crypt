@@ -1639,3 +1639,102 @@ $$;
 revoke all on function public.crypt_stats() from public, anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ---------- the December 22 review ----------
+-- These replace the earlier versions above of the same functions and board. Safe to run again.
+
+-- 1. The join date and a run's date are the server's to set, never the player's.
+create or replace function public.keep_profile_date() returns trigger language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then new.created_at := now(); else new.created_at := old.created_at; end if;
+  return new;
+end $$;
+drop trigger if exists aa_keep_profile_date on public.profiles;
+create trigger aa_keep_profile_date before insert or update on public.profiles for each row execute function public.keep_profile_date();
+
+create or replace function public.stamp_run_date() returns trigger language plpgsql set search_path = public as $$
+begin
+  new.created_at := now();
+  return new;
+end $$;
+drop trigger if exists aa_stamp_run_date on public.runs;
+create trigger aa_stamp_run_date before insert on public.runs for each row execute function public.stamp_run_date();
+
+-- 2. The Daily board reads only the day it shows, not every Daily ever played. Recordings of
+-- today's runs stay hidden: this view never hands out the log.
+create or replace view public.daily_board_view with (security_invoker = off, security_barrier = on) as
+  select r.daily_no, r.user_id, r.floor, r.kills, r.turns, r.relics, r.killed_by, r.seconds,
+         substring(r.log from '^#[0-9]+\|([a-z]+)\|') as hero
+  from public.runs r where r.mode = 'daily';
+revoke all on public.daily_board_view from anon, authenticated;
+grant select on public.daily_board_view to anon, authenticated;
+create or replace view public.leaderboard_daily with (security_invoker = on) as select r.daily_no, r.user_id, p.name, r.floor, r.kills, r.turns, r.relics, r.killed_by, rank() over (partition by r.daily_no order by r.floor desc, r.kills desc, r.turns asc) as rank, left(p.meta->>'title', 40) as title, case when jsonb_typeof(p.meta->'earned') = 'number' then least(greatest((p.meta->>'earned')::numeric, 0), 1000000000)::bigint else 0 end as earned, r.hero, left(coalesce(p.meta->'outfits'->r.hero->>'look', p.meta->>'look'), 24) as outfit_look, left(p.meta->'outfits'->r.hero->>'head', 24) as outfit_head, r.seconds, left(p.meta->'outfits'->r.hero->>'aura', 24) as outfit_aura from public.daily_board_view r join public.profiles p on p.id = r.user_id;
+
+-- 3. The World Boss and the Pyre use the name on your account. Someone not signed in goes by the
+-- name they send, unless it belongs to a player.
+create or replace function public.shown_name(p_name text) returns text language sql stable security definer set search_path = public as $$
+  select case when auth.uid() is not null then coalesce((select name from profiles where id = auth.uid()), 'A wanderer')
+    when exists (select 1 from profiles where lower(name) = lower(trim(p_name))) then 'A wanderer'
+    else left(coalesce(nullif(trim(p_name), ''), 'A wanderer'), 24) end
+$$;
+revoke all on function public.shown_name(text) from public, anon, authenticated;
+
+create or replace function public.raid_hit(p_event text, p_player text, p_name text, p_hero text, p_damage integer) returns json language plpgsql security definer set search_path = public as $$
+declare v_now timestamp := now() at time zone 'America/Chicago'; v_daily boolean := length(p_event) = 10; v_hp int; v_dmg int; v_players int; who text := coalesce(auth.uid()::text, p_player);
+begin
+  if v_daily then
+    if p_event <> to_char(v_now, 'YYYY-MM-DD') and p_event <> to_char(v_now - interval '15 minutes', 'YYYY-MM-DD') then raise exception 'That boss has gone. A new one has risen.'; end if;
+  elsif p_event <> to_char(v_now, 'YYYY-MM-DD-HH24') or extract(hour from v_now)::int not in (12, 18, 21) or extract(minute from v_now) >= 25 then raise exception 'The bell is silent: this fight is over.'; end if;
+  if who is null or (auth.uid() is null and who !~ '^d:[A-Za-z0-9_-]{6,64}$') then raise exception 'Sign in again to land your hits.'; end if;
+  if exists(select 1 from raid_hits where event_id = p_event and player = who and created_at > now() - interval '15 seconds') then raise exception 'Too quick. Try again in a moment.'; end if;
+  insert into raid_hits (event_id, player, name, hero, damage) values (p_event, who, shown_name(p_name), left(coalesce(p_hero, ''), 16), greatest(0, least(coalesce(p_damage, 0), 400)));
+  if not exists(select 1 from raid_kills where event_id = p_event) then
+    select coalesce(sum(damage), 0), count(distinct player) into v_dmg, v_players from raid_hits where event_id = p_event;
+    v_hp := case when v_daily then 150 * greatest(3, v_players) else 70 * greatest(2, v_players) end;
+    if v_dmg >= v_hp then insert into raid_kills (event_id, hp, players) values (p_event, v_hp, v_players) on conflict do nothing; end if;
+  end if;
+  return raid_state(p_event);
+end $$;
+
+create or replace function public.pyre_give(p_event text, p_player text, p_name text, p_souls int) returns json language plpgsql security definer set search_path = public as $$
+declare who text; shown text;
+begin
+  if p_event <> to_char(now() at time zone 'utc', 'YYYY-MM') then raise exception 'That pyre has burned out.'; end if;
+  if p_souls < 100 or p_souls > 100000 then raise exception 'Give between 100 and 100,000 Souls at a time.'; end if;
+  who := coalesce(auth.uid()::text, p_player);
+  if who is null or (auth.uid() is null and who !~ '^d:[A-Za-z0-9_-]{6,64}$') then raise exception 'The pyre does not know you.'; end if;
+  shown := shown_name(p_name);
+  insert into public.soul_pyre (event, player, name, souls) values (p_event, who, shown, p_souls)
+    on conflict (event, player) do update set souls = public.soul_pyre.souls + excluded.souls, name = excluded.name, updated_at = now();
+  return public.pyre_state(p_event, who);
+end $$;
+
+-- 4. Night Shift and Horde scores have to be possible. Each limit is well above the best real run
+-- so far (all 254 nights and 800 Horde runs pass).
+create or replace function public.submit_night(p_kills int, p_seconds int, p_level int, p_hero text) returns json language plpgsql security definer set search_path = public as $$
+declare v_best int; v_rank int;
+begin
+  if auth.uid() is null or not exists(select 1 from profiles where id = auth.uid() and name is not null) then raise exception 'Sign in first.'; end if;
+  if p_kills is null or p_seconds is null or p_level is null or p_kills < 0 or p_kills > 200000 or p_seconds < 0 or p_seconds > 36000 or p_level < 1 or p_level > 5 + p_seconds / 2.0
+    or p_kills > 30 + p_seconds * least(40, 6 + p_seconds / 40.0) then raise exception 'Bad run.'; end if;
+  insert into night_runs (user_id, kills, seconds, level, hero) values (auth.uid(), p_kills, p_seconds, p_level, left(coalesce(p_hero, ''), 16));
+  select max(kills) into v_best from night_runs where user_id = auth.uid();
+  select 1 + count(*) into v_rank from (select user_id, max(kills) as k from night_runs group by user_id) b where b.k > v_best;
+  return json_build_object('rank', v_rank, 'best', v_best);
+end $$;
+
+create or replace function public.submit_horde(p_daily int, p_score int, p_wave int, p_kills int, p_hero text, p_log text) returns json language plpgsql security definer set search_path = public as $$
+declare v_best int; v_rank int;
+begin
+  if auth.uid() is null or not exists(select 1 from profiles where id = auth.uid() and name is not null) then raise exception 'Sign in first.'; end if;
+  if p_daily not in (current_daily_no(), current_daily_no() - 1) then raise exception 'That Horde is over.'; end if;
+  if p_score is null or p_wave is null or p_kills is null or p_log is null or p_score < 0 or p_wave < 0 or p_wave > 1000 or p_kills < 0 or length(p_log) > 300000
+    or p_log !~ '^#[0-9]+\|[a-z]+\|' or length(p_log) < 4 * p_wave
+    or p_kills > 40 + 20 * p_wave or p_score > 5000 + p_kills::numeric * (300 + 8 * p_wave) then raise exception 'Bad run.'; end if;
+  insert into horde_runs (user_id, daily_no, score, wave, kills, hero, log) values (auth.uid(), p_daily, p_score, p_wave, p_kills, left(coalesce(p_hero, ''), 16), p_log);
+  select max(score) into v_best from horde_runs where daily_no = p_daily and user_id = auth.uid();
+  select 1 + count(*) into v_rank from (select user_id, max(score) as s from horde_runs where daily_no = p_daily group by user_id) b where b.s > v_best;
+  return json_build_object('rank', v_rank, 'best', v_best);
+end $$;
+
+notify pgrst, 'reload schema';

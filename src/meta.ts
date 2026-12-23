@@ -20,6 +20,8 @@ import type { EnemyKind } from './game';
 
 export interface Meta {
   souls: number;
+  /** Souls ever spent, so what was spent on one device stays spent when another's progress is merged. */
+  spent: number;
   /** Lifetime Souls earned, for bragging rights. */
   earned: number;
   heroes: HeroId[];
@@ -219,7 +221,7 @@ const KEY = 'wardenfall:meta';
 
 function empty(): Meta {
   return {
-    souls: 0, earned: 0, heroes: ['knight'], relics: [], achievements: {}, codex: {}, combos: {}, fusions: {}, elitesSlain: 0, hero: 'knight',
+    souls: 0, spent: 0, earned: 0, heroes: ['knight'], relics: [], achievements: {}, codex: {}, combos: {}, fusions: {}, elitesSlain: 0, hero: 'knight',
     bestiary: {}, bestiaryTier: {}, best: {}, title: '', look: '', looksSeen: [], rankSeen: 0, levelPaid: 0, heroStats: {}, heroBackfill: 0, epitaphs: [], outfits: {}, headsSeen: [], heroUnlocks: {},
     podiums: {}, podiumChecked: 0, bought: [], streak: { best: 0, count: 0, last: 0 },
     bounties: { day: 0, ids: [], progress: [], done: [] },
@@ -228,6 +230,7 @@ function empty(): Meta {
   };
 }
 
+const whole = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
 const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String))] : []);
 
 /** Souls each of you gets when a friend you invited finishes their first run. */
@@ -278,6 +281,7 @@ function load(): Meta {
     // The story moved into the open world: earlier chapter progress starts over (the hound stays).
     m.isle = cleanIsle(m.isle);
     m.welcome = cleanWelcome(m.welcome);
+    m.spent = whole(m.spent);
     m.midwinter = cleanMidwinter(m.midwinter);
     m.raid = cleanRaid(m.raid);
     m.invite = cleanInvite(m.invite);
@@ -334,7 +338,11 @@ export function replaceMeta(remote: Record<string, unknown> | null): boolean {
 export function mergeMeta(other: Partial<Meta> | null | undefined): boolean {
   if (!other) return false;
   const before = JSON.stringify(meta);
-  meta.souls = Math.max(meta.souls, other.souls ?? 0);
+  // The purse is every Soul ever gained less every Soul ever spent. Taking the fuller purse of the
+  // two would hand back what the other device had spent.
+  const gained = Math.max(meta.souls + meta.spent, whole(other.souls) + whole(other.spent));
+  meta.spent = Math.max(meta.spent, whole(other.spent));
+  meta.souls = Math.max(0, gained - meta.spent);
   meta.earned = Math.max(meta.earned, other.earned ?? 0);
   meta.elitesSlain = Math.max(meta.elitesSlain, other.elitesSlain ?? 0);
   meta.heroes = [...new Set([...meta.heroes, ...(other.heroes ?? [])])];
@@ -482,10 +490,16 @@ export function heroUnlocked(id: HeroId): boolean {
   return meta.heroes.includes(id);
 }
 
+/** Take Souls from the purse. (Whoever calls it has checked they're there.) */
+function pay(n: number) {
+  meta.souls -= n;
+  meta.spent += n;
+}
+
 export function buyHero(id: HeroId): boolean {
   const hero = HEROES.find((h) => h.id === id)!;
   if (heroUnlocked(id) || meta.souls < hero.cost) return false;
-  meta.souls -= hero.cost;
+  pay(hero.cost);
   meta.heroes.push(id);
   saveMeta();
   return true;
@@ -611,7 +625,7 @@ export function grantSouls(n: number) {
 /** Pay Souls for something that isn't kept (a reroll). False if you can't afford it. */
 export function spendSouls(n: number): boolean {
   if (n <= 0 || meta.souls < n) return false;
-  meta.souls -= n;
+  pay(n);
   saveMeta();
   return true;
 }
@@ -620,7 +634,7 @@ export function spendSouls(n: number): boolean {
 export function buyPet(id: string): boolean {
   const def = COMPANION_BY_ID[id];
   if (!def?.cost || meta.pets.includes(id) || meta.souls < def.cost) return false;
-  meta.souls -= def.cost;
+  pay(def.cost);
   meta.pets.push(id);
   if (!meta.pet) meta.pet = id;
   saveMeta();
@@ -645,7 +659,7 @@ export function nextUnlock(): { kind: 'hero' | 'relic'; id: string; cost: number
 export function buyRelic(id: RelicId): boolean {
   const cost = RELIC_COSTS[id] ?? 0;
   if (meta.relics.includes(id) || meta.souls < cost) return false;
-  meta.souls -= cost;
+  pay(cost);
   meta.relics.push(id);
   saveMeta();
   return true;
@@ -1085,7 +1099,7 @@ export function buyItem(id: string, cost: number): boolean {
   if (season && !openSeasons().includes(season)) return false;
   // A Grave Market piece sells only on its day.
   if (marketPieces().some((p) => p.id === id) && marketPiece(dailyNumber()).id !== id) return false;
-  meta.souls -= cost;
+  pay(cost);
   meta.bought.push(id);
   // Bought on purpose, so there's no need to announce it after the next run.
   if (!meta.looksSeen.includes(id)) meta.looksSeen.push(id);
@@ -1373,7 +1387,7 @@ export function placeIsleItem(id: string, x: number, y: number, room?: string): 
   if (!stored) {
     if (it.max && owned(meta.isle, id) >= it.max) return 'max';
     if (meta.souls < it.cost) return 'souls';
-    meta.souls -= it.cost;
+    pay(it.cost);
   } else if (stored > 1) meta.isle.stored[id] = stored - 1;
   else delete meta.isle.stored[id];
   layout(meta.isle, room).push([id, x, y]);
@@ -1411,7 +1425,7 @@ export function useIsleLook(kind: LookKind, id: string, room?: string): 'ok' | '
   let bought = false;
   if (id && cost > 0 && !meta.isle.looks.includes(key)) {
     if (meta.souls < cost) return 'souls';
-    meta.souls -= cost;
+    pay(cost);
     meta.isle.looks.push(key);
     bought = true;
   }
@@ -1440,7 +1454,7 @@ export function nameIsle(name: string): string {
 export function buyLand(): boolean {
   const next = LAND[meta.isle.land];
   if (!next || meta.souls < next.cost) return false;
-  meta.souls -= next.cost;
+  pay(next.cost);
   meta.isle.land++;
   meta.isle.at = Date.now();
   saveMeta();
@@ -2024,7 +2038,7 @@ export function buyShrine(g: ShrineGift): boolean {
   const at = shrineLevel(g);
   const cost = SHRINE[g].costs[at];
   if (cost === undefined || meta.souls < cost) return false;
-  meta.souls -= cost;
+  pay(cost);
   if (g === 'arsenal') meta.nightShrine.arsenal = true;
   else meta.nightShrine[g] = at + 1;
   saveMeta();

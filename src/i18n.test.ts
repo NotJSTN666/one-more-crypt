@@ -6,7 +6,9 @@ beforeAll(async () => {
   const kept: Record<string, string> = { 'omc:lang': 'es' };
   vi.stubGlobal('localStorage', { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => (kept[k] = v) });
   vi.stubGlobal('navigator', { languages: ['en-US'], language: 'en-US' });
-  ({ t } = await import('./i18n'));
+  const words = await import('./i18n');
+  await words.ready;
+  t = words.t;
 });
 
 describe('translating to Spanish', () => {

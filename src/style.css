@@ -1171,6 +1171,8 @@ details.card summary {
 
 .tabs {
   display: flex;
+  /* (long words in German, Polish or Turkish: the tab that won't fit takes a row of its own) */
+  flex-wrap: wrap;
   gap: 4px;
   margin: 10px 0;
 }
@@ -2226,7 +2228,7 @@ body.tutorial #relic-bar {
 
 .looks {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin: 10px 0;
 }
@@ -2262,6 +2264,9 @@ body.tutorial #relic-bar {
 }
 
 .look-card .desc {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   font-family: var(--read);
   font-size: 10px;
   color: var(--muted);

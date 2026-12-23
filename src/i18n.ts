@@ -6,10 +6,10 @@
 // "Floor 41" finds "Floor {0}"); then without a leading icon or symbol ("📳 Screen shake"); then
 // each part of a "·" list on its own. Anything not in the table stays in English.
 //
-// Spanish, Portuguese and French sit in the one table every player loads. The languages after
-// them each have a file of their own (i18n-de.ts and so on), fetched only by players who chose it;
-// the page waits for it before showing, so nothing flashes up in English first.
-import { NAMES, STRINGS } from './i18n-strings';
+// Spanish, Portuguese and French share one table (i18n-strings.ts); the languages after them each
+// have a file of their own (i18n-de.ts and so on). Either is fetched only by players who chose it,
+// and the page waits for it before showing, so nothing flashes up in English first.
+import { NAMES } from './i18n-names';
 
 export type Lang = 'en' | 'es' | 'pt' | 'fr' | 'de' | 'it' | 'pl' | 'tr' | 'id';
 
@@ -27,9 +27,13 @@ export const LANGS: { id: Lang; name: string; flag: string }[] = [
 ];
 
 const KEY = 'omc:lang';
-const COLUMN: Partial<Record<Lang, number>> = { es: 0, pt: 1, fr: 2 };
 type Table = Record<string, string>;
+/** One language's words out of the table Spanish, Portuguese and French share. */
+const column = (i: 0 | 1 | 2) => () => import('./i18n-strings').then((m) => ({ default: Object.fromEntries(Object.entries(m.STRINGS).map(([k, r]) => [k, r[i]])) }));
 const FILES: Partial<Record<Lang, () => Promise<{ default: Table }>>> = {
+  es: column(0),
+  pt: column(1),
+  fr: column(2),
   de: () => import('./i18n-de'),
   it: () => import('./i18n-it'),
   pl: () => import('./i18n-pl'),
@@ -55,10 +59,8 @@ function detect(): Lang {
 let current: Lang = detect();
 /** English → the chosen language; null in English, and until a language's own file has come. */
 let table: Table | null = null;
-/** Settles once the chosen language's words are here (straight away for most). */
+/** Settles once the chosen language's words are here (straight away in English). */
 export const ready: Promise<void> = (() => {
-  const col = COLUMN[current];
-  if (col !== undefined) table = Object.fromEntries(Object.entries(STRINGS).map(([k, r]) => [k, r[col]]));
   const file = FILES[current];
   if (!file) return Promise.resolve();
   return file()

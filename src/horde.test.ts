@@ -57,6 +57,19 @@ describe('Horde', () => {
   });
 });
 
+describe('Horde recordings', () => {
+  it("leave out Death, deep boons and lurking Death, which the Horde doesn't have", () => {
+    const g = new Game('horde', 21, 62, { hero: 'barbarian', pool: fullPool(), mercy: true, boons: true, surge: true, waves: true, magnet: true, armory: true, arsenal: true, volley: true, fair: true, lean: true, missile: true, retune: true });
+    const back = Game.parseLog(g.header() + 'W', 'horde').config;
+    expect(back.retune).toBe(true);
+    expect(back.surge).toBe(true);
+    for (const k of ['reaper', 'deep', 'lurk'] as const) expect(back[k], k).toBeUndefined();
+    // Endless, and the Daily, keep all three.
+    const endless = Game.parseLog('#24|knight||0|0|W', 'endless').config;
+    for (const k of ['reaper', 'deep', 'lurk'] as const) expect(endless[k], k).toBe(true);
+  });
+});
+
 describe('Horde surge', () => {
   const surge = () => new Game('horde', 21, 15, { hero: 'barbarian', pool: fullPool(), mercy: true, boons: true, surge: true });
 

@@ -436,6 +436,8 @@ function openDaily() {
 }
 
 function startRun(mode: Mode) {
+  // Today's Daily counts once: don't spend it on an old copy when a newer one is out.
+  if (mode === 'daily' && updateReady && reloadForUpdate()) return;
   if (mode === 'daily' && knownDailySeed(dailyNumber(), ONLINE) === null) return openDaily();
   challenge = null;
   unlockAudio();
@@ -6954,6 +6956,9 @@ function reloadForUpdate(): boolean {
 }
 
 document.addEventListener('visibilitychange', () => !document.hidden && void checkForUpdate());
+// And on opening (the browser may have opened a kept copy), then now and then while it stays on screen.
+void checkForUpdate();
+setInterval(() => !document.hidden && void checkForUpdate(), 15 * 60_000);
 
 // Back from the background: the phone may have wiped cached sprites, so bake them again.
 const refreshCanvases = () => {

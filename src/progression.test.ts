@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game, fullPool } from './game';
-import { finishRunMeta, meta } from './meta';
+import { finishRunMeta, mergeMeta, meta, spendSouls } from './meta';
 import { HERO_CLOAKS, MASTERY_SOULS, SOUL_RANKS, soulSurge, TITLES, TITLE_BY_ID, betterRun, masteryRank, rankFor, rankProgress } from './progression';
 import { HEROES } from './content';
 
@@ -222,5 +222,37 @@ describe('Soul Surge weekends', () => {
     expect(soulSurge('2026-11-21')).toBe(false); // third Saturday
     expect(soulSurge('2026-08-08')).toBe(true); // a Saturday on the 8th
     expect(soulSurge('2026-08-09')).toBe(true);
+  });
+});
+
+describe('two devices, one purse', () => {
+  it('keeps what was spent on one device spent on the other', () => {
+    meta.souls = 1000;
+    meta.spent = 0;
+    // The phone spent 700 of the same 1,000.
+    mergeMeta({ souls: 300, spent: 700 });
+    expect(meta.souls).toBe(300);
+    // And back the other way: the phone's old copy doesn't refund it either.
+    mergeMeta({ souls: 1000, spent: 0 });
+    expect(meta.souls).toBe(300);
+    expect(meta.spent).toBe(700);
+  });
+  it('still takes the Souls the other device won', () => {
+    meta.souls = 300;
+    meta.spent = 700;
+    mergeMeta({ souls: 900, spent: 700 });
+    expect(meta.souls).toBe(900);
+  });
+  it('takes the fuller purse from progress saved before spending was counted', () => {
+    meta.souls = 400;
+    meta.spent = 0;
+    mergeMeta({ souls: 650 });
+    expect(meta.souls).toBe(650);
+  });
+  it('counts every Soul spent', () => {
+    meta.souls = 500;
+    meta.spent = 0;
+    expect(spendSouls(120)).toBe(true);
+    expect([meta.souls, meta.spent]).toEqual([380, 120]);
   });
 });
