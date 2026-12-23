@@ -128,6 +128,14 @@ function tileRng(g: Game, pass: string, x: number, y: number) {
   return mulberry32(hashSeed(g.seed, pass, g.lookFloor, x, y));
 }
 
+/** Each boss's colour: its light as it rises, its name across the board, and the light that breaks out of it. */
+const BOSS_LIGHT: Partial<Record<EnemyKind, string>> = { boss: '#f2e6c4', abbot: '#9be36a', lich: '#b98cff', guest: '#9fe8ff' };
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+/** A boss's entrance, in seconds: it has risen by `up`, the lights come back from `out`, and it's over at `end`. */
+const RISE = { from: 0.3, up: 0.95, out: 1.5, end: 2.1 };
+/** How long a slain boss cracks apart before it bursts. */
+export const BOSS_FALL = 0.8;
+
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private scale = 1;
@@ -204,6 +212,10 @@ export class Renderer {
   /** Legion Banner: the hero's standard brightens when a thrall rises. */
   private bannerPulse = 0;
   /** Display-only things waiting to happen a moment from now. */
+  /** A boss making its entrance: the lights go out and it rises. Anything the player does cuts it short. */
+  private bossIntro: { id: number; kind: EnemyKind; t: number; landed?: boolean } | null = null;
+  /** Slain bosses coming apart: light breaks through the cracks, then `burst`. */
+  private bossFalls: { kind: EnemyKind; x: number; y: number; face: number; t: number; burst: () => void }[] = [];
   private pending: { t: number; fn: () => void }[] = [];
   /** Columns of gold light rising from the stairs as they open. */
   private beams: { x: number; y: number; t: number }[] = [];
@@ -290,6 +302,8 @@ export class Renderer {
     this.recoils.clear();
     this.sink = 0;
     this.reaped = -1;
+    this.bossIntro = null;
+    this.bossFalls = [];
     this.dying = null;
     this.enter = 0;
     this.floaters = [];
@@ -339,6 +353,8 @@ export class Renderer {
     let kills = 0;
     let chainNote: Floater | null = null;
     this.boltDelay = 0;
+    // The fight has begun: a boss still making its entrance is there already.
+    if (this.bossIntro && events.length && !events.some((e) => e.t === 'floor')) this.bossIntro.t = Math.max(this.bossIntro.t, RISE.out);
     for (const ev of events) {
       switch (ev.t) {
         case 'floor':
@@ -363,8 +379,10 @@ export class Renderer {
           {
             const boss = g.enemies.find((e) => isBoss(e));
             const title = boss ? ENEMY_INFO[boss.kind].name.replace(/^The /, '').toUpperCase() : `FLOOR ${ev.floor}`;
-            // The Horde has its own title card and wave banners.
-            if (g.mode !== 'horde') this.say(this.floater(3, 3, title, '#f2c14e', 1.6));
+            this.bossFalls = [];
+            this.bossIntro = boss && !this.quiet && g.mode !== 'horde' ? { id: boss.id, kind: boss.kind, t: -0.3 } : null;
+            // The Horde has its own title card and wave banners, and a boss its own entrance.
+            if (g.mode !== 'horde' && !this.bossIntro) this.say(this.floater(3, 3, title, '#f2c14e', 1.6));
             // Crossing into a new depth zone gets its name across the board.
             const zone = zoneAt(ev.floor);
             if (zone.start === ev.floor && ev.floor > 1) {
@@ -476,8 +494,14 @@ export class Renderer {
         }
         case 'kill': {
           const d = this.disp.get(ev.id) ?? { x: ev.x, y: ev.y };
-          this.corpses.push({ kind: ev.kind, x: d.x, y: d.y, t: 0 });
-          this.dieFx(ev.kind, d, this.facing.get(ev.id) ?? 1, isBoss(ev));
+          // A boss cracks apart first, then bursts; everything else is gone at once.
+          const slow = isBoss(ev) && !ev.ally && !this.quiet && this.motion();
+          const gone = () => {
+            this.corpses.push({ kind: ev.kind, x: d.x, y: d.y, t: 0 });
+            this.dieFx(ev.kind, d, face, isBoss(ev));
+          };
+          const face = this.facing.get(ev.id) ?? 1;
+          if (!slow) gone();
           this.burstParticles(ev.x, ev.y, ev.ally ? '#7ee081' : ev.kind === 'wraith' ? '#9fe8ff' : '#e8dcc4', 6);
           if (!ev.ally && !this.quiet) this.finish(ev.x, ev.y, isBoss(ev));
           // Combos: kills close together build a chain, shown over the hero from the second.
@@ -515,11 +539,31 @@ export class Renderer {
           // The kill lights the room for a blink and the foe breaks into chunks of itself.
           if (!ev.ally && !this.quiet) {
             if (isBoss(ev)) {
-              this.flare(d.x, d.y, 150, '255,235,190', 1.1);
-              this.debris(ev.kind, d, 34);
-              this.punchAt(d.x, d.y, 0.14);
-              if (this.motion()) this.slowmo = 0.8;
-              for (const r of [18, 30, 44]) this.impacts.push({ x: ev.x, y: ev.y, t: -r / 120, life: 0.55, color: r === 30 ? '#ffffff' : '#f2c14e', r });
+              const burst = () => {
+                this.flare(d.x, d.y, 150, '255,235,190', 1.1);
+                this.debris(ev.kind, d, 34);
+                this.punchAt(d.x, d.y, 0.14);
+                for (const r of [18, 30, 44]) this.impacts.push({ x: ev.x, y: ev.y, t: -r / 120, life: 0.55, color: r === 30 ? '#ffffff' : '#f2c14e', r });
+              };
+              if (slow) {
+                this.slowmo = BOSS_FALL;
+                this.bossFalls.push({
+                  kind: ev.kind, x: d.x, y: d.y, face, t: 0,
+                  burst: () => {
+                    gone();
+                    burst();
+                    this.shake = Math.max(this.shake, 6);
+                    this.critFlash = Math.max(this.critFlash, 0.9);
+                    // everything it had taken goes free: a fountain of souls, in its own colour
+                    const c = BOSS_LIGHT[ev.kind] ?? '#f2c14e';
+                    for (let i = 0; i < 34; i++) {
+                      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.5;
+                      const v = 40 + Math.random() * 70;
+                      this.particles.push({ x: d.x * TILE + TILE / 2, y: d.y * TILE + TILE / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: [c, '#ffffff', '#9fe8ff'][i % 3], t: 0, life: 1 + Math.random() * 0.8, size: i % 5 ? 1 : 2, grav: 0.25 });
+                    }
+                  },
+                });
+              } else burst();
             } else if (!busy || kills <= 3) {
               this.flare(d.x, d.y, ev.elite ? 40 : 28, '255,225,180', 0.3);
               this.debris(ev.kind, d, (ev.elite ? 14 : 8) * this.fx);
@@ -1086,6 +1130,219 @@ export class Renderer {
       return;
     }
     this.deaths.push({ kind, style, x, y, face, t: 0 });
+  }
+
+  /** Whether a boss is making its entrance now. */
+  bossRising(): boolean {
+    return this.bossIntro !== null && this.motion();
+  }
+
+  /** How far a boss's entrance has the lights down (0-1). */
+  private introDark(): number {
+    const t = this.bossIntro?.t ?? 0;
+    if (!this.bossIntro || t < 0) return 0;
+    return t < 0.25 ? t / 0.25 : t < RISE.out ? 1 : Math.max(0, 1 - (t - RISE.out) / (RISE.end - RISE.out));
+  }
+
+  /** A boss on its way up: the Warden climbs out of the floor, the Abbot gathers out of plague, the Lich comes down in lightning, the Guest thaws out of ice. True while it stands in for the boss itself. */
+  private drawRising(e: Game['enemies'][number], d: Pos): boolean {
+    const b = this.bossIntro;
+    if (!b || b.id !== e.id || b.t >= RISE.up) return false;
+    const p = Math.max(0, Math.min(1, (b.t - RISE.from) / (RISE.up - RISE.from)));
+    if (p <= 0) return true;
+    const ctx = this.ctx;
+    const img = sprites()[e.kind];
+    const x = Math.round(d.x * TILE + PAD);
+    const y = Math.round(d.y * TILE + PAD);
+    const S = SPRITE_SIZE;
+    const color = BOSS_LIGHT[e.kind] ?? '#f2c14e';
+    const still = !this.motion();
+    const puff = (px: number, py: number, vx: number, vy: number, c: string, life = 0.5, grav = 0) => this.particles.push({ x: px, y: py, vx, vy, color: c, t: 0, life, size: Math.random() < 0.3 ? 2 : 1, grav });
+    ctx.save();
+    if (still) {
+      ctx.globalAlpha = p;
+      ctx.drawImage(img.normal, x, y);
+    } else if (e.kind === 'lich') {
+      // down through the dark, with lightning finding the floor round it
+      ctx.globalAlpha = Math.min(1, p * 1.6);
+      ctx.drawImage(p < 0.75 ? img.white : img.normal, x, Math.round(y - (1 - p) ** 2 * 30));
+      ctx.globalAlpha = 1;
+      if (Math.random() < 0.3) {
+        let bx = x + S / 2 + (Math.random() - 0.5) * 34;
+        ctx.fillStyle = Math.random() < 0.5 ? '#ffffff' : color;
+        for (let by = y - 40; by < y + S; by += 3) {
+          bx += (Math.random() - 0.5) * 6;
+          ctx.fillRect(Math.round(bx), by, 1, 3);
+        }
+        for (let i = 0; i < 3; i++) puff(bx, y + S, (Math.random() - 0.5) * 40, -20 - Math.random() * 20, color, 0.35, 1);
+      }
+    } else if (e.kind === 'abbot') {
+      // out of a boil of plague, thickest at the feet
+      ctx.globalAlpha = p * p;
+      ctx.drawImage(img.normal, x, y);
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const far = 16 * (1 - p) + 3;
+        puff(x + S / 2 + Math.cos(a) * far, y + S / 2 + Math.sin(a) * far, -Math.cos(a) * 16, -Math.sin(a) * 16 - 4, ['#9be36a', '#5f8f3a', '#c9c36a'][i], 0.45);
+      }
+    } else if (e.kind === 'guest') {
+      // standing in a block of ice that clears from the top
+      ctx.drawImage(img.normal, x, y);
+      ctx.fillStyle = 'rgba(159, 232, 255, 0.8)';
+      const melt = Math.round(p * S);
+      ctx.fillRect(x - 1, y - 1 + melt, S + 2, S + 2 - melt);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 2, y + melt, 1, Math.max(0, S - 4 - melt));
+      if (Math.random() < 0.6) puff(x + Math.random() * S, y + melt, (Math.random() - 0.5) * 20, -10, '#e8fbff', 0.4, 0.8);
+    } else {
+      // hand over hand out of the floor, throwing up stone
+      const up = Math.round((1 - (1 - p) ** 2) * S);
+      ctx.fillStyle = '#07040b';
+      ctx.fillRect(x - 1, y + S - 2, S + 2, 3);
+      ctx.beginPath();
+      ctx.rect(x - 4, y - 8, S + 8, S + 7);
+      ctx.clip();
+      ctx.drawImage(img.normal, x + (Math.random() < 0.4 ? 1 : 0), y + S - up);
+      for (let i = 0; i < 2; i++) puff(x + Math.random() * S, y + S - 1, (Math.random() - 0.5) * 44, -26 - Math.random() * 30, ['#8a7f9a', '#5a5070', '#e8dcc4'][Math.floor(Math.random() * 3)], 0.5, 1);
+    }
+    ctx.restore();
+    return true;
+  }
+
+  /** The dark of a boss's entrance, over the lit board: only the boss (and a little of the hero) shows. */
+  private drawIntroDark(g: Game, realDt: number) {
+    const b = this.bossIntro;
+    if (!b) return;
+    const boss = g.enemies.find((e) => e.id === b.id && !e.dead);
+    // (a slow frame never skips the rise)
+    b.t += Math.min(0.05, realDt);
+    if (!boss || b.t >= RISE.end) {
+      this.bossIntro = null;
+      return;
+    }
+    const color = BOSS_LIGHT[b.kind] ?? '#f2c14e';
+    if (!b.landed && b.t >= RISE.up) {
+      b.landed = true;
+      if (this.motion() && b.t < RISE.out) {
+        this.shake = Math.max(this.shake, 5);
+        this.punchAt(boss.x, boss.y, 0.08);
+        for (const r of [14, 26, 40]) this.impacts.push({ x: boss.x, y: boss.y, t: -r / 160, life: 0.5, color: r === 26 ? '#ffffff' : color, r });
+        this.burstParticles(boss.x, boss.y, color, 16, 1.6);
+      }
+    }
+    const k = this.introDark();
+    if (k <= 0) return;
+    const ctx = this.ctx;
+    const bx = boss.x * TILE + TILE / 2;
+    const by = boss.y * TILE + TILE / 2;
+    const seen = Math.max(0, Math.min(1, (b.t - RISE.from) / 0.3));
+    // Calm motion only dims the board a little, and never fully.
+    const deep = (this.motion() ? 0.93 : 0.55) * k;
+    // one light, on the boss; the hero keeps the glint of their lantern
+    const dark = ctx.createRadialGradient(bx, by, 5 + 7 * seen, bx, by, 22 + 26 * seen);
+    dark.addColorStop(0, `rgba(4, 2, 8, ${deep * (1 - 0.95 * seen)})`);
+    dark.addColorStop(1, `rgba(4, 2, 8, ${deep})`);
+    ctx.fillStyle = dark;
+    ctx.fillRect(-10, -10, BOARD_W + 20, BOARD_H + 20);
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = (x: number, y: number, r: number, c: string, a: number) => {
+      const l = ctx.createRadialGradient(x, y, 1, x, y, r);
+      l.addColorStop(0, `rgba(${c}, ${a})`);
+      l.addColorStop(1, `rgba(${c}, 0)`);
+      ctx.fillStyle = l;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    glow(bx, by, 30, rgbOf(color), 0.34 * k * seen);
+    const h = this.disp.get(PLAYER_ID) ?? g.player;
+    glow(h.x * TILE + TILE / 2, h.y * TILE + TILE / 2, 13, '255, 190, 110', 0.3 * k);
+    ctx.globalCompositeOperation = 'source-over';
+    if (this.disp.has(PLAYER_ID) && this.motion()) {
+      ctx.globalAlpha = 0.6 * k;
+      ctx.drawImage(heroSprite(g.hero, g.relics, g.relicLog, this.outfit.look, liveHead(this.outfit.head), g.bowDown).normal, Math.round(h.x * TILE + PAD), Math.round(h.y * TILE + PAD));
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** The boss's name, drawn out between two rules on the side of the board it isn't on. */
+  private drawIntroName(g: Game) {
+    const b = this.bossIntro;
+    const boss = b && g.enemies.find((e) => e.id === b.id);
+    if (!b || !boss || b.t < 0.55) return;
+    const ctx = this.ctx;
+    const grow = Math.min(1, (b.t - 0.55) / 0.35);
+    const wide = 1 - (1 - grow) ** 3;
+    const y = boss.y <= 3 ? BOARD_H * 0.73 : BOARD_H * 0.3;
+    const name = tr(ENEMY_INFO[b.kind].name);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (RISE.end - b.t) / 0.35);
+    ctx.translate(BOARD_W / 2, y);
+    ctx.fillStyle = 'rgba(4, 2, 8, 0.6)';
+    ctx.fillRect(-BOARD_W / 2, -13, BOARD_W, 19);
+    ctx.fillStyle = BOSS_LIGHT[b.kind] ?? '#f2c14e';
+    for (const at of [-13, 5]) ctx.fillRect(-BOARD_W * 0.5 * wide, at, BOARD_W * wide, 1);
+    ctx.beginPath();
+    ctx.rect(-BOARD_W * 0.5 * wide, -13, BOARD_W * wide, 19);
+    ctx.clip();
+    ctx.textAlign = 'center';
+    ctx.font = '16px "Pirata One", serif';
+    const fit = Math.min(1, (BOARD_W - 10) / ctx.measureText(name).width);
+    ctx.scale(fit, fit);
+    ctx.fillStyle = '#000';
+    ctx.fillText(name, 1, 2);
+    ctx.fillStyle = '#fff6e0';
+    ctx.fillText(name, 0, 1);
+    ctx.restore();
+  }
+
+  /** A slain boss comes apart: it shudders, light breaks out through the cracks in turning rays, and it bursts. */
+  private drawBossFalls(realDt: number) {
+    if (!this.bossFalls.length) return;
+    const ctx = this.ctx;
+    for (const f of this.bossFalls) {
+      f.t += Math.min(0.05, realDt);
+      const p = Math.min(1, f.t / BOSS_FALL);
+      const color = BOSS_LIGHT[f.kind] ?? '#f2c14e';
+      const x = Math.round(f.x * TILE + PAD + (Math.random() - 0.5) * (1 + p * 3));
+      const y = Math.round(f.y * TILE + PAD + (Math.random() - 0.5) * p * 2);
+      const cx = f.x * TILE + TILE / 2;
+      const cy = f.y * TILE + TILE / 2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 9; i++) {
+        // (each ray breaks out in its turn)
+        const out = Math.max(0, Math.min(1, p * 1.6 - (((i * 4) % 9) / 9) * 0.8));
+        if (!out) continue;
+        const a = (i / 9) * Math.PI * 2 + f.t * 0.9;
+        const far = 14 + out * 62;
+        const w = 0.05 + 0.07 * out;
+        const ray = ctx.createRadialGradient(cx, cy, 2, cx, cy, far);
+        ray.addColorStop(0, `rgba(${i % 3 ? rgbOf(color) : '255,255,255'}, ${0.7 * out})`);
+        ray.addColorStop(1, `rgba(${rgbOf(color)}, 0)`);
+        ctx.fillStyle = ray;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(a - w) * far, cy + Math.sin(a - w) * far);
+        ctx.lineTo(cx + Math.cos(a + w) * far, cy + Math.sin(a + w) * far);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.save();
+      if (f.face < 0) {
+        ctx.translate(x * 2 + SPRITE_SIZE, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(sprites()[f.kind].normal, x, y);
+      // the cracks: its own pixels going white, more of them every moment
+      ctx.fillStyle = '#ffffff';
+      spritePixels(f.kind).forEach((q, i) => {
+        if (((i * 37) % 100) / 100 < p * p) ctx.fillRect(x + q.x, y + q.y, 1, 1);
+      });
+      ctx.restore();
+    }
+    const over = this.bossFalls.filter((f) => f.t >= BOSS_FALL);
+    this.bossFalls = this.bossFalls.filter((f) => f.t < BOSS_FALL);
+    for (const f of over) f.burst();
   }
 
   /** Deaths that play out over a moment (see dieFx). */
@@ -2011,6 +2268,8 @@ export class Renderer {
     this.drawMotes(dt);
     this.drawFog();
     this.drawLighting(g);
+    this.drawIntroDark(g, realDt);
+    this.drawBossFalls(realDt);
     // Blows, bolts and sparks give off their own light, so they're drawn over the dark, not under it.
     this.drawMarks(dt);
     this.drawBeams(dt);
@@ -2028,6 +2287,7 @@ export class Renderer {
     this.drawDread(g);
     this.drawWeather(g, dt);
     this.drawFloaters(dt);
+    this.drawIntroName(g);
     this.drawZoneTrans(dt);
     this.drawBanner(dt);
     this.drawDeathWash();
@@ -2980,6 +3240,7 @@ export class Renderer {
 
   private drawEnemy(g: Game, e: Game['enemies'][number], d: Pos, dt: number) {
     const ctx = this.ctx;
+    if (this.bossIntro && this.drawRising(e, d)) return;
     // Foes turn to face the hero (thralls face whichever way they last walked).
     if (!e.ally && g.player.x !== e.x) this.facing.set(e.id, g.player.x < e.x ? -1 : 1);
     // Animation: an idle loop (bats beat their wings fast), and the attack pose while striking.
@@ -4163,7 +4424,8 @@ export class Renderer {
     this.drawStaticGround(ctx, g);
     this.deepDetail(ctx, g, wallAt);
     if (this.harvest) this.harvestDetail(ctx, g, wallAt);
-    if (this.midwinter) this.winterDetail(ctx, g, wallAt);
+    // (nothing stays frozen over lava)
+    if (this.midwinter && g.zone.def.id !== 'burning') this.winterDetail(ctx, g, wallAt);
     return c;
   }
 
@@ -4482,7 +4744,9 @@ export class Renderer {
   /** Spores, snow, red rain, twinkling stars or rising gold, over everything. */
   private drawWeather(g: Game, dt: number) {
     if (this.quiet || this.contrast) return;
-    const kind = deepLook(g.zone)?.weather ?? this.seasonWeather ?? theme().weather ?? null;
+    // (no snow or leaves over lava: the Burning Depths have embers of their own)
+    const season = this.seasonWeather && g.zone.def.id === 'burning' ? 'embers' : this.seasonWeather;
+    const kind = deepLook(g.zone)?.weather ?? season ?? theme().weather ?? null;
     if (!kind) {
       this.weather = [];
       this.weatherKind = null;

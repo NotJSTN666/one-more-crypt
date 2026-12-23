@@ -290,6 +290,15 @@ export const sfx = {
     noise(0.16, 0.12, 2600);
     tone(380, 0.16, 'sine', 0.05, 1100);
   },
+  /** A boss makes its entrance: a rumble that swells underfoot, then it lands (1.25 seconds in, with the picture). */
+  bossRise: () => {
+    noiseAt(0.45, 0.85, 0.16, 'lowpass', 90, 420);
+    tone(46, 0.9, 'sawtooth', 0.07, 78, 0.4);
+    noiseAt(1.25, 0.5, 0.3, 'lowpass', 900, 120);
+    tone(98, 1.6, 'sine', 0.16, undefined, 1.25);
+    tone(104, 1.4, 'triangle', 0.07, undefined, 1.25);
+    tone(49, 1.2, 'sine', 0.18, 30, 1.25);
+  },
   /** A boss falls: a deep crash and a falling groan, then a bright rising peal. */
   bossDown: () => {
     noise(0.9, 0.35, 700);

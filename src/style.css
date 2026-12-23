@@ -1626,8 +1626,8 @@ html.calm .online-dot {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  /* Fainter during a run so ghost monsters never read as real ones. */
-  opacity: 0.25;
+  /* Gone during a run (plain stone takes their place), so ghost monsters never read as real ones. */
+  opacity: 0;
   transition: opacity 0.4s;
   pointer-events: none;
   z-index: 0;
@@ -8527,3 +8527,43 @@ details[open] > .t-row .t-row-go { transform: rotate(90deg); }
 /* Longer words in other languages: the narrower reading face, so they stay in one piece. */
 html:not([lang^='en']) [data-screen='title'] .tile-name, html:not([lang^='en']) [data-screen='death'] .keep-btn { font-family: var(--read); font-size: 14px; letter-spacing: 0; }
 @media (max-width: 380px) { html:not([lang^='en']) [data-screen='title'] .tile-name, html:not([lang^='en']) [data-screen='death'] .keep-btn { font-size: 13px; } .nav-row { gap: 5px; } .nav-row .btn { font-size: 11px; padding-inline: 0; } }
+
+/* ---------- the stage on a run's choice screens (choice-scene.ts) ---------- */
+.choice-scene {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 128 / 52;
+  margin: 0 auto -14px;
+  image-rendering: pixelated;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent);
+  mask-composite: intersect;
+}
+.choice-scene ~ h2 { position: relative; margin-top: 0; }
+.panel.taking .offer, .panel.taking .btn { opacity: 0.35; pointer-events: none; transition: opacity 0.2s; }
+/* A short screen keeps the cards in view: a smaller stage, then none on a phone held sideways. */
+@media (max-height: 700px) { .choice-scene { max-width: 300px; } }
+@media (max-height: 460px) { .choice-scene { display: none; } }
+
+/* The wall behind the board during a run (run-stone.ts): the zone's own stone, sinking into the dark. */
+#run-stone {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: 240px 240px;
+  background-position: 50% 0;
+  image-rendering: pixelated;
+  opacity: 0.5;
+  transition: opacity 0.4s;
+}
+#run-stone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 34%, color-mix(in srgb, var(--bg) 20%, transparent), color-mix(in srgb, var(--bg) 82%, transparent) 100%);
+}
+body.menu #run-stone { opacity: 0; }
+html.pad-editing body.menu #run-stone { opacity: 0.5; }

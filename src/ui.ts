@@ -95,6 +95,9 @@ function ghostOut(veil: boolean) {
   ghost.className = `overlay-ghost ${veil ? 'veil' : ''} ${overlay.classList.contains('menu') ? 'menu' : 'run'} screen-${screen}`;
   ghost.setAttribute('aria-hidden', 'true');
   const copy = panel.cloneNode(true) as HTMLElement;
+  // (a cloned canvas comes out blank: carry its picture across)
+  const drawn = panel.querySelectorAll('canvas');
+  copy.querySelectorAll('canvas').forEach((c, i) => drawn[i].width && drawn[i].height && c.getContext('2d')?.drawImage(drawn[i], 0, 0));
   copy.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;margin:0`;
   ghost.appendChild(copy);
   document.body.appendChild(ghost);

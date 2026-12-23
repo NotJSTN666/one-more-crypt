@@ -20,12 +20,15 @@ import { heroPortrait, heroSprite } from './hero';
 import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
 import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, acceptPiece, digGoods, settleGoods, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, RETUNE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
+import { zoneLook } from './zones';
+import { setRunStone } from './run-stone';
+import { ChoiceScene, RARITY_LIGHT, type SceneFocus, type SceneItem, type SceneOptions } from './choice-scene';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
 import { ASCEND_FLOOR, FUSION_BY_ID, MAX_SCHOOLS, RELIC_BY_ID, SCHOOLS, SCHOOL_BY_ID, SCHOOL_OF, type FusedId, type RelicDef, type RelicId } from './relics';
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
 import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
 import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, levelFor, levelText, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
-import { BRIGHTNESS, Renderer, brightLevel } from './render';
+import { BOSS_FALL, BRIGHTNESS, Renderer, brightLevel } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
 import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
@@ -1145,6 +1148,7 @@ function processEvents() {
   if (events.some((e) => e.t === 'floor')) {
     setMusicDepth(game.floor, game.zone.def.key);
     setMusicMood(game.isBossFloor() ? 'boss' : 'crypt');
+    if (renderer.bossRising()) sfx.bossRise();
     if (game.mode === 'story') storyFloor();
   }
   // Progress: codex entries, combos, fusions and achievements.
@@ -1243,6 +1247,8 @@ function playSounds(events: GameEvent[]) {
   if (has('timestop')) sfx.timestop();
   if (has('shot')) sfx.shot();
   if (has('missile')) sfx.zap();
+  // (the crash comes as the boss bursts, a moment after the blow)
+  if (events.some((e) => e.t === 'kill' && !e.ally && isBoss(e))) window.setTimeout(sfx.bossDown, calmMotion() ? 0 : BOSS_FALL * 1000);
   if (has('dart')) sfx.shot();
   if (has('hurt')) sfx.hurt();
   if (has('block') || has('dodge')) sfx.block();
@@ -1925,6 +1931,7 @@ function updateFoes() {
 
 function updateHud(reset = false) {
   updateBow();
+  setRunStone(zoneLook(game.zone));
   const p = game.player;
   const pct = Math.max(0, (p.hp / p.maxHp) * 100);
   const fill = $('hp-fill');
@@ -2502,7 +2509,10 @@ function flyRelic(chip: HTMLElement, k: number) {
   const to = chip.getBoundingClientRect();
   if (!board.width || !to.width) return;
   const ts = board.width / W;
-  const from = { x: board.left + (game.player.x + 0.5) * ts, y: board.top + (game.player.y + 0.5) * ts };
+  // From its plinth on the relic screen, or from the hero for one found on the board.
+  const stood = plinth && plinth.id === chip.dataset.relic ? plinth.rect : null;
+  plinth = null;
+  const from = stood ? { x: stood.left + stood.width / 2, y: stood.top + stood.height / 2 } : { x: board.left + (game.player.x + 0.5) * ts, y: board.top + (game.player.y + 0.5) * ts };
   const fly = document.createElement('div');
   fly.className = 'relic-fly';
   fly.innerHTML = chip.querySelector('.ri')?.outerHTML ?? chip.innerHTML;
@@ -3566,6 +3576,20 @@ function showHelp(back: () => void) {
   startHowTo(overlay);
 }
 
+/** The stage at the top of a run's choice screens (see choice-scene.ts), and what each card shows on it. */
+const SCENE = '<canvas class="choice-scene" aria-hidden="true"></canvas>';
+let scene: ChoiceScene | null = null;
+let sceneFocus: (b: HTMLButtonElement) => SceneFocus = () => ({});
+/** Where the relic just taken stood, so it flies from its plinth to the relic row. */
+let plinth: { id: string; rect: DOMRect } | null = null;
+
+function setScene(o: Omit<SceneOptions, 'zone' | 'hero'>, focus: (b: HTMLButtonElement) => SceneFocus = () => ({})) {
+  const el = overlay.querySelector<HTMLCanvasElement>('.choice-scene');
+  sceneFocus = focus;
+  const fit = outfitFor(game.hero);
+  scene = el && new ChoiceScene(el, { ...o, zone: zoneLook(game.zone), hero: heroSprite(game.hero, game.relics, game.relicLog, fit.look, liveHead(fit.head)).normal });
+}
+
 function showChoice() {
   if (game.phase !== 'choose' || !game.offer) return;
   sfx.relic();
@@ -3573,10 +3597,10 @@ function showChoice() {
   const low = game.player.hp * 10 <= game.player.maxHp * 4;
   // Shown in alphabetical order, so the same picks are always in the same place. Each card
   // keeps its index in the offer, which is what the run log records.
-  const cards = [
+  const dealt: { name: string; i: number; show: SceneItem; html: string }[] = [
     ...offer.relics.map((r, i) => {
       const have = game.own(r.id);
-      return { name: r.name, html: `<button class="${r.rarity}" data-i="${i}">
+      return { name: r.name, i, show: { icon: `m:${r.id}`, color: RARITY_LIGHT[r.rarity] ?? RARITY_LIGHT.common }, html: `<button class="${r.rarity}" data-i="${i}">
         <span class="emoji">${relicIcon(r.id, r.emoji)}</span>
         <span><span class="name">${r.name}</span><span class="tag">${r.rarity.toUpperCase()}${pathTag(r)}${have ? ` · OWNED ×${have}` : ''}</span>
         <span class="desc">${relicText(r.desc(game.r(r.id) + 1))}</span>${pathNote(r)}${offer.doubles?.[i] ? '<span class="pair-note">✨ This one comes as two: you get both.</span>' : ''}</span>
@@ -3585,16 +3609,14 @@ function showChoice() {
     ...offer.boons.map((id, k) => {
       const b = BOON_BY_ID[id];
       const have = game.boons[id];
-      return { name: b.name, html: `<button class="boon" data-i="${offer.relics.length + k}">
+      return { name: b.name, i: offer.relics.length + k, show: { icon: `b:${id}`, color: RARITY_LIGHT.boon }, html: `<button class="boon" data-i="${offer.relics.length + k}">
         <span class="emoji">${boonIcon(id, b.emoji)}</span>
         <span><span class="name">${b.name}</span><span class="tag">ABYSS BOON${have ? ` · TAKEN ×${have}` : ''}${b.max ? ` · MAX ${b.max}` : ''}</span>
         <span class="desc">${b.desc}</span></span>
       </button>` };
     }),
-  ]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((c) => c.html)
-    .join('');
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const cards = dealt.map((c) => c.html).join('');
   const surge = game.mode === 'horde' && game.config.surge;
   const canForge = surge && game.forgeOptions().length > 0;
   // Endless (not a challenge or a world-boss fight, which must stay even): pay Souls for a fresh set.
@@ -3604,6 +3626,7 @@ function showChoice() {
     ? `<button class="btn reroll-btn" id="reroll" ${meta.souls >= price || deathTest() ? '' : 'disabled'}>🎲 Reroll these relics<small>💀 ${price.toLocaleString()} Souls · you have ${meta.souls.toLocaleString()} · the price doubles each time this run</small></button>`
     : '';
   showOverlay('choose', `
+    ${SCENE}
     <h2>${surge ? '⚡ Power surge!' : game.mode === 'horde' ? `Wave ${game.horde.wave} held` : `Floor ${game.floor} cleared`}</h2>
     <p class="sub">${surge ? 'The souls of the slain gather. Claim a relic' : 'Claim a relic from the dead'}<span class="keys-hint"> · ↑↓ to choose, Enter to take, 1-${offer.relics.length + offer.boons.length} to pick, R to rest${canForge ? ', F for the forge' : ''}, Y for your relics</span></p>
     <p class="choice-hp ${low ? 'low' : ''}">❤ ${game.player.hp}/${game.player.maxHp} HP${low && game.canRest() ? ' · Low on health. Resting may be the smart pick.' : ''}</p>
@@ -3616,6 +3639,10 @@ function showChoice() {
     ${game.canRest() ? `<button class="btn ${low ? 'rest-urge' : ''}" id="rest">🔥 Rest instead<small>${restLabel(offer.restHeal)}</small></button>` : ''}
     ${yourRelicsBtn()}
   `);
+  setScene(
+    { kind: 'relics', items: dealt.map((c) => c.show), fire: game.canRest() ? (low ? 'high' : 'low') : undefined, surge, onPick: (at) => overlay.querySelectorAll('.offer button')[at] && selectChoice(choiceButtons().indexOf(overlay.querySelectorAll<HTMLButtonElement>('.offer button')[at])) },
+    (b) => ({ item: dealt.findIndex((c) => String(c.i) === b.dataset.i) }),
+  );
   on('#see-build', () => showBuild('build', showChoice));
   overlay.querySelector<HTMLButtonElement>('#reroll')?.addEventListener('click', (e) => {
     if (strayTap(e) || !game.canReroll()) return;
@@ -3686,6 +3713,7 @@ function selectChoice(i: number) {
   choiceIndex = (i + buttons.length) % buttons.length;
   buttons.forEach((b, k) => b.classList.toggle('selected', k === choiceIndex));
   buttons[choiceIndex].scrollIntoView({ block: 'nearest' });
+  scene?.look(sceneFocus(buttons[choiceIndex]));
 }
 
 function choiceKey(e: KeyboardEvent) {
@@ -3734,6 +3762,7 @@ function showForge(): void {
     })
     .join('');
   showOverlay('event', `
+    ${SCENE}
     <h2>Soul Forge</h2>
     <p class="sub">${FEATURES.forge.text}</p>
     ${deep ? '<p class="fine ascend-note">✨ This deep, the forge burns white-hot: two fused relics can <b>ascend</b> into one.</p>' : ''}
@@ -3750,6 +3779,10 @@ function showForge(): void {
       <button class="rare" id="leave"><span class="emoji">${game.config.surge ? '↩️' : '🚶'}</span><span><span class="name">${game.config.surge ? 'Back to the relics' : FEATURES.forge.leave}</span></span></button>
     </div>
     ${yourRelicsBtn()}`);
+  setScene({ kind: 'forge' }, (b) => {
+    const f = b.dataset.i ? options[Number(b.dataset.i)] : null;
+    return f ? { icons: f.from.map((id) => `m:${id}`), color: f.tier === 2 ? RARITY_LIGHT.ascended : RARITY_LIGHT.fused } : {};
+  });
   on('#to-melt', showMeltPick);
   on('#leave-top', () => resolveEvent(false));
   on('#see-build', () => showBuild('build', showForge));
@@ -3790,11 +3823,14 @@ function showMeltPick(): void {
     .map((c) => c.html)
     .join('');
   showOverlay('event', `
+    ${SCENE}
     <h2>Melt a relic</h2>
     <p class="sub">The fire takes one relic for good, then offers you up to three of the same kind. You can keep none of them.</p>
     <button class="btn" id="leave-top">↩️ Back to the forge<small>Melt nothing</small></button>
     <div class="offer event-offer melt-offer">${cards}</div>
     ${yourRelicsBtn()}`);
+  const meltable = game.meltOptions();
+  setScene({ kind: 'forge' }, (b) => (b.dataset.m ? { icons: [`m:${meltable[Number(b.dataset.m)]}`], color: RARITY_LIGHT.cursed } : {}));
   on('#leave-top', showForge);
   on('#see-build', () => showBuild('build', showMeltPick));
   overlay.querySelectorAll<HTMLButtonElement>('.offer button[data-m]').forEach((b) =>
@@ -3834,6 +3870,7 @@ function showMeltOffer(): void {
     })
     .join('');
   showOverlay('event', `
+    ${SCENE}
     <h2>From the ashes</h2>
     <p class="sub">Take one relic in its place, or keep nothing.</p>
     <div class="offer event-offer">
@@ -3841,6 +3878,10 @@ function showMeltOffer(): void {
       <button class="rare" id="keep-none"><span class="emoji">🚫</span><span><span class="name">Keep nothing</span><span class="desc">Walk on lighter.</span></span></button>
     </div>
     ${yourRelicsBtn()}`);
+  setScene(
+    { kind: 'relics', items: offer.map((r) => ({ icon: `m:${r.id}`, color: RARITY_LIGHT[r.rarity] ?? RARITY_LIGHT.common })), onPick: (at) => selectChoice(at) },
+    (b) => (b.dataset.i ? { item: Number(b.dataset.i) } : {}),
+  );
   on('#see-build', () => showBuild('build', showMeltOffer));
   overlay.querySelectorAll<HTMLButtonElement>('.offer button[data-i]').forEach((b) => b.addEventListener('click', (e) => !strayTap(e) && meltTake(Number(b.dataset.i))));
   on('#keep-none', () => meltTake(-1));
@@ -3852,6 +3893,7 @@ function showMeltOffer(): void {
 function meltTake(i: number) {
   if (!game.meltOffer) return;
   clockInput();
+  fromPlinth(i, game.meltOffer[i]?.id);
   game.takeMelt(i);
   hideOverlay();
   processEvents();
@@ -3972,6 +4014,7 @@ function showEvent() {
             ? 'Your Skeleton Key opens it cleanly, and it holds two relics.'
             : '';
   showOverlay('event', `
+    ${SCENE}
     <h2>${f.name}</h2>
     <p class="sub">${f.text}</p>
     ${note ? `<p class="fine">${note}</p>` : ''}
@@ -3979,8 +4022,19 @@ function showEvent() {
       <button class="common" id="accept" ${can ? '' : 'disabled'}><span class="emoji">${game.feature.kind === 'shrine' ? '🩸' : game.feature.kind === 'chest' ? '🧰' : '⛲'}</span><span><span class="name">${game.feature.kind === 'chest' && game.r('key') ? 'Unlock it' : f.accept}</span></span></button>
       <button class="rare" id="leave"><span class="emoji">🚶</span><span><span class="name">${f.leave}</span></span></button>
     </div>`);
-  on('#accept', () => resolveEvent(true));
-  on('#leave', () => resolveEvent(false));
+  setScene({ kind, key: Boolean(game.r('key')) });
+  // The chest opens (the shrine drinks, the fountain glows) before the run goes on.
+  let taken = false;
+  on('#accept', () => {
+    if (taken || game.phase !== 'event') return;
+    taken = true;
+    overlay.querySelector('.panel')?.classList.add('taking');
+    if (kind === 'chest') sfx.hit();
+    else sfx.relic();
+    if (scene) scene.accept(() => overlay.querySelector('.taking') && resolveEvent(true));
+    else resolveEvent(true);
+  });
+  on('#leave', () => !taken && resolveEvent(false));
   (document.activeElement as HTMLElement | null)?.blur();
   choiceShownAt = performance.now();
   selectChoice(can ? 0 : 1);
@@ -3994,11 +4048,20 @@ function resolveEvent(accept: boolean) {
   processEvents();
 }
 
+/** Remember where the relic being taken stands on its plinth. */
+function fromPlinth(i: number, id?: string) {
+  const b = overlay.querySelector<HTMLButtonElement>(`.offer [data-i="${i}"]`);
+  const at = b && sceneFocus(b).item;
+  const rect = at !== null && at !== undefined ? scene?.rect(at) : null;
+  plinth = id && rect ? { id, rect } : null;
+}
+
 function pickRelic(i: number) {
   if (game.phase !== 'choose' || (i < 0 && !game.canRest())) return;
   clockInput();
   // Mark the pick, so it can fly up as the screen leaves.
   overlay.querySelector(i < 0 ? '#rest' : `.offer [data-i="${i}"]`)?.classList.add('picked');
+  fromPlinth(i, game.offer?.relics[i]?.id);
   game.choose(i);
   hideOverlay();
   sfx.stairs();
