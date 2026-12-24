@@ -460,6 +460,35 @@ export function heroPortrait(hero: HeroId, relics: Relics, log: RelicId[], scale
   return c.toDataURL();
 }
 
+/** The hero from behind, for the Wardrobe's mirror: hood and cloak all the way down, no face. */
+export function heroBack(hero: HeroId, look = '', head = ''): HTMLCanvasElement {
+  const front = bake(hero, {}, [], undefined, look, head, false, 'stand', 'body');
+  const cloth = LOOK_BY_ID[look]?.cloak ?? (hero in CLOAKS ? CLOAKS[hero as keyof typeof CLOAKS] : CLOAKS.default);
+  const c = document.createElement('canvas');
+  c.width = c.height = SPRITE_SIZE;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(front, 0, 0);
+  const at = front.getContext('2d')!.getImageData(0, 0, SPRITE_SIZE, SPRITE_SIZE).data;
+  const solid = (x: number, y: number) => x >= 0 && x < SPRITE_SIZE && at[(y * SPRITE_SIZE + x) * 4 + 3] > 0;
+  for (let y = 3; y < 10; y++) {
+    for (let x = 1; x < SPRITE_SIZE - 1; x++) {
+      // (inside the outline only: the edge keeps its shape)
+      if (!solid(x, y) || !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1)) continue;
+      if (y < 6 && (x < 4 || x > 7)) continue;
+      ctx.fillStyle = y === 5 ? cloth.P : (x + (y >> 1)) % 4 === 0 ? cloth.P : cloth.p;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  ctx.drawImage(bake(hero, {}, [], undefined, look, head, false, 'stand', 'weapon'), 0, 0);
+  const flip = document.createElement('canvas');
+  flip.width = flip.height = SPRITE_SIZE;
+  const f = flip.getContext('2d')!;
+  f.translate(SPRITE_SIZE, 0);
+  f.scale(-1, 1);
+  f.drawImage(c, 0, 0);
+  return flip;
+}
+
 /** Colour of the particles a relic gives off when it's claimed. */
 export function relicColor(id: RelicId): string {
   const map: Partial<Record<RelicId, string>> = {

@@ -14,6 +14,8 @@ import { AURAS, AURA_BY_ID, HEADS, HERO_CLOAKS, LOOKS, LOOK_BY_ID, HEAD_BY_ID, l
 import { esc, on, overlay, screen, showOverlay } from './ui';
 import { COMPANIONS } from './companions';
 import { FINISHERS, TRAILS, type RacePrize } from './race-prizes';
+import { roomsOpen } from './rooms';
+import { showDressingRoom } from './dressing-room';
 
 /** The story's Crypt Hound, once met: it trots behind your hero in every crypt. Looks only. */
 /** Which sections are open (kept while you dress, so a pick doesn't fold the list away). */
@@ -74,6 +76,7 @@ function racePrizesHtml(): string {
 }
 
 export function showWardrobe(back: () => void, hero: HeroId = meta.hero, changed?: () => void) {
+  if (roomsOpen()) return showDressingRoom(back, hero, changed);
   const owned = HEROES.filter((h) => heroUnlocked(h.id));
   if (!heroUnlocked(hero)) hero = owned[0].id;
   const fit = outfitFor(hero);

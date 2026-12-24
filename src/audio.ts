@@ -246,6 +246,12 @@ export const sfx = {
     tone(85, 0.12, 'triangle', 0.12, 50, 0.3);
     noiseAt(0.3, 0.05, 0.07, 'lowpass', 1200, 300);
   },
+  /** A page of the Grimoire turning over. */
+  page: () =>
+    varied(0.1, () => {
+      noiseAt(0, 0.16, 0.05, 'bandpass', 1500, 4200, 0.8);
+      noiseAt(0.13, 0.07, 0.04, 'bandpass', 2600, 1200, 0.9);
+    }),
   /** A crow going up: two rough calls and a clap of wings. */
   crow: () =>
     varied(0.1, () => {

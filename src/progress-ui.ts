@@ -13,6 +13,9 @@ import { auraClass, drawAura } from './aura';
 import { ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, RELIC_BY_ID, SCHOOL_BY_ID, SCHOOL_OF, UNLOCKABLE_RELICS, type RelicId } from './relics';
 import { $, esc, on, overlay, screen, showOverlay, toast } from './ui';
 import { showWardrobe } from './wardrobe';
+import { dressShop, shopSold } from './bone-shop';
+import { showSpellbook, type BookTab } from './spellbook';
+import { roomsOpen } from './rooms';
 import { SHOP_COMPANIONS } from './companions';
 import { ONLINE, pyreGive, pyreState, sendGift, type PyreState } from './online';
 import { companionPortrait } from './companion-art';
@@ -137,7 +140,7 @@ let pyreSeen: { event: string; st: PyreState } | null = null;
 let giftTo = '';
 
 export function showOssuary(back: () => void, tab: OssuaryTab = 'unlocks') {
-  const buy = (attrs: string, cost: number) => `<button class="buy" ${attrs} ${meta.souls >= cost ? '' : 'disabled'}>💀 ${cost.toLocaleString()}</button>`;
+  const buy = (attrs: string, cost: number) => `<button class="buy" ${attrs.includes('data-cost') ? attrs : `${attrs} data-cost="${cost}"`} ${meta.souls >= cost ? '' : 'disabled'}>💀 ${cost.toLocaleString()}</button>`;
   let body = '';
   if (tab === 'unlocks') {
     const heroes = HEROES.filter((h) => h.cost > 0).map((h) => {
@@ -152,7 +155,7 @@ export function showOssuary(back: () => void, tab: OssuaryTab = 'unlocks') {
       const r = RELIC_BY_ID[id];
       const cost = RELIC_COSTS[id] ?? 0;
       const owned = meta.relics.includes(id);
-      return `<div class="shop-item ${owned ? 'owned' : ''}">
+      return `<div class="shop-item ${owned ? 'owned' : ''}" data-show="m:${id}">
         <span class="shop-emoji">${relicIcon(id, r.emoji)}</span>
         <span class="shop-info"><span class="name">${r.name}${r.endless ? ' <em class="endless-tag">Endless only</em>' : ''}</span><span class="desc">${r.desc(1)}</span></span>
         ${owned ? '<span class="owned-tag">In the pool</span>' : buy(`data-relic="${id}"`, cost)}
@@ -185,7 +188,7 @@ export function showOssuary(back: () => void, tab: OssuaryTab = 'unlocks') {
       const owned = meta.bought.includes(a.id);
       const cost = 'cost' in a.unlock ? a.unlock.cost : 0;
       const glow = auraClass(a.id);
-      return `<div class="shop-item ${owned ? 'owned' : ''}">
+      return `<div class="shop-item ${owned ? 'owned' : ''}" data-show="a:${a.id}">
         <img class="${glow.cls}" style="${glow.style}" src="${heroPortrait(hero, {}, [], 4, fit.look, fit.head)}" alt="" width="40" height="40" />
         <span class="shop-info"><span class="name">${esc(a.name)} <em class="legend-tag">Aura</em></span><span class="desc">Radiates off any hero, in runs and on the leaderboards.</span></span>
         ${owned ? '<span class="owned-tag">Owned</span>' : buy(`data-item="${a.id}" data-cost="${cost}"`, cost)}
@@ -320,14 +323,18 @@ export function showOssuary(back: () => void, tab: OssuaryTab = 'unlocks') {
       if (screen === 'ossuary' && !overlay.hidden && overlay.scrollTop < 40) showOssuary(back, tab);
     });
   }
+  const rooms = roomsOpen();
+  const again = screen === 'ossuary' && !overlay.hidden;
   showOverlay('ossuary', `
     <h2>The Ossuary</h2>
+    ${rooms ? '<div class="room-slot"></div>' : ''}
     <p class="sub">Trade the Souls of the fallen for heroes, relics and finery.</p>
     ${soulsChip()}
     ${marketHtml(buy)}
     <div class="tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
     ${body}
     <button class="btn primary" id="back">Back</button>`);
+  if (rooms) dressShop(overlay.querySelector<HTMLElement>('.panel')!, tab, meta.souls, tab === 'pyre' ? Math.min(1, (pyreSeen?.st.total ?? 0) / PYRE_GOAL) : null, again);
   overlay.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) => b.addEventListener('click', () => showOssuary(back, b.dataset.tab as OssuaryTab)));
   // ---- gifts: pick a name, tap an item, tap again to send ----
   on('#gift-signin', () => host?.signIn(() => showOssuary(back, 'gift')));
@@ -416,6 +423,7 @@ export function showOssuary(back: () => void, tab: OssuaryTab = 'unlocks') {
           : buyItem(b.dataset.item!, Number(b.dataset.cost));
       if (ok) {
         sfx.relic();
+        shopSold();
         const top = overlay.scrollTop;
         showOssuary(back, tab);
         overlay.scrollTop = top;
@@ -440,7 +448,7 @@ function marketHtml(buy: (attrs: string, cost: number) => string): string {
   const what = p.kind === 'look' ? 'Cloak' : p.kind === 'head' ? 'Headwear' : 'Aura';
   return `<div class="market">
     <h3 class="shop-head">🕯️ Today in the Ossuary</h3>
-    <div class="shop-item market-item ${owned ? 'owned' : ''}">
+    <div class="shop-item market-item ${owned ? 'owned' : ''}"${p.kind === 'aura' ? ` data-show="a:${p.id}"` : ''}>
       <img class="${glow.cls}" style="${glow.style}" src="${img}" alt="" width="50" height="50" />
       <span class="shop-info"><span class="name">${esc(p.name)} <em class="legend-tag">${what}</em></span><span class="desc">${owned ? 'Yours. Wear it from the Wardrobe.' : "Sold only today. It comes round again some other day."}</span></span>
       ${owned ? '<span class="owned-tag">Owned</span>' : buy(`data-item="${p.id}" data-cost="${p.cost}"`, p.cost)}
@@ -456,9 +464,10 @@ export function setHallOpener(open: (back: () => void) => void) {
 
 // ---------- the Grimoire ----------
 
-type GrimoireTab = 'relics' | 'combos' | 'fusions' | 'achievements' | 'shame';
+type GrimoireTab = BookTab;
 
 export function showGrimoire(back: () => void, tab: GrimoireTab = 'relics') {
+  if (roomsOpen()) return showSpellbook(back, tab);
   const codex = codexRelics();
   const found = codex.filter((r) => relicDiscovered(r.id)).length;
   const combosFound = COMBOS.filter((c) => meta.combos[c.id]).length;
