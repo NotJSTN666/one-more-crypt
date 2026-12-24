@@ -17,10 +17,12 @@ import { liveNews, unreadNews, type NewsGo } from './news';
 import { TRIAL_SOULS, trialProgressText, weekTrial } from './trials';
 import { ACHIEVEMENT_BY_ID, DAILY_TOTALS, ELITES, FEATURES, HERO_BY_ID, HEROES, dailyHero, hordeHero, type ComboDef, type HeroId } from './content';
 import { heroPortrait, heroSprite } from './hero';
-import { BOON_BY_ID, HEATS, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
+import { BOON_BY_ID, HEATS, HORDE_MAX_MULT, ENEMY_INFO, W, MIST_BITE, Game, fullPool, isBoss, type GameEvent, type GhostInfo, type Mode, type EnemyKind } from './game';
 import { deepestFloor, podiumCount, topsCount, acceptQuest, checkRun, grantFeats, chooseStory, clearQuest, completeQuest, equipOutfit, finishRunMeta, heroUnlocked, noteBond, noteChallengeSeen, noteDeepest, noteHeatFloor, noteDuelWin, noteStreak, meta, readLore, saveMeta, noteFusion, noteRelic, outfitFor, readEpitaph, runConfig, runsPlayed, claimWelcome, claimMidwinter, midwinterOpened, midwinterWaiting, storyDone, welcomeNext, welcomeWaiting, noteRaidJoin, raidWins, settleRaid, unsettledRaids, noteInvitedBy, settleInvite, noteFriends, rerollCost, spendSouls, finishRace, racePrizeOwned, acceptPlayerGift, acceptPiece, digGoods, settleGoods, INVITE_SOULS, INVITE_PETS, type InviteGain, finishHordeMeta, receiveGift, equipTitle, FAIR_DAILY, LEAN_DAILY, MISSILE_DAILY, RETUNE_DAILY, nextUnlock, buyHero, type RunReward } from './meta';
 import { drawGhosts, startGhosts, watching } from './ghosts';
 import { zoneLook } from './zones';
+import { hallLook } from './horde-hall';
+import { hordeScene } from './horde-scene';
 import { newLook } from './new-look';
 import { setRunStone } from './run-stone';
 import { ChoiceScene, RARITY_LIGHT, type SceneFocus, type SceneItem, type SceneOptions } from './choice-scene';
@@ -336,6 +338,9 @@ let tutorial: { step: number; busy: boolean; then: () => void; label: string } |
 /** A computer screen with room for the board between two side columns (see the desktop layout in style.css). */
 const DESKTOP = '(min-width: 1000px) and (min-height: 560px)';
 
+/** Whether the Horde's own line (the waves, score and multiplier) is over the board, which gives way for it. */
+let warRoom = false;
+
 function fitBoard() {
   const app = $('app');
   const width = app.clientWidth - 24;
@@ -345,7 +350,7 @@ function fitBoard() {
   // (bigger on-screen arrows take more of the height: three rows of 48px, grown by the Arrow size setting;
   // with the arrows hidden, only a slim Wait button is left under the board)
   const pad = padSize().hide ? 210 : 330 + Math.round(3 * 48 * (padSize().k - 1));
-  const reserved = desk ? 48 : (touch ? pad : 190) + (tutorial ? 40 : 0);
+  const reserved = desk ? 48 : (touch ? pad : 190) + (tutorial ? 40 : 0) + (warRoom ? 29 : 0);
   const room = desk ? $('stage').clientWidth - 8 : width;
   const size = Math.max(200, Math.min(room, window.innerHeight - reserved));
   renderer.resize(size);
@@ -378,6 +383,10 @@ function showGame(g: Game) {
   renderer.pet = meta.pet;
   renderer.trail = meta.race.trail;
   renderer.finisher = meta.race.finisher;
+  if (warRoom !== (newLook() && g.mode === 'horde')) {
+    warRoom = !warRoom;
+    fitBoard();
+  }
   renderer.setGame(game);
   renderer.consume(game.events.splice(0));
   updateHud(true);
@@ -1157,12 +1166,25 @@ function processEvents() {
   for (const ev of events) {
     if (ev.t === 'reaperrise') sfx.toll();
     if (ev.t === 'wave') {
-      renderer.banner(ev.of ? `VESPERS · WAVE ${ev.wave} OF ${ev.of}` : ev.boss ? `BOSS WAVE ${ev.wave}` : `WAVE ${ev.wave}`, ev.boss ? '#ff4d5a' : ev.of ? '#9be36a' : '#f2c14e');
-      if (ev.boss) sfx.toll();
+      const hall = newLook() && !ev.of;
+      if (hall && ev.boss) sfx.bossRise();
+      if (hall) {
+        // the planks give, one foe after another; the music builds as the waves do
+        sfx.breach(game.alive.length, ev.boss ? 1.5 : 0.12);
+        setMusicDepth(Math.max(1, ev.wave), 0);
+      }
+      // (in the new hall a boss's name goes across the board instead)
+      if (!hall || !ev.boss) renderer.banner(ev.of ? `VESPERS · WAVE ${ev.wave} OF ${ev.of}` : ev.boss ? `BOSS WAVE ${ev.wave}` : `WAVE ${ev.wave}`, ev.boss ? '#ff4d5a' : ev.of ? '#9be36a' : '#f2c14e');
+      if (ev.boss && !hall) sfx.toll();
+      else if (hall && !ev.boss) sfx.warHorn(ev.wave);
       setMusicMood(ev.boss ? 'boss' : 'crypt');
     }
-    if (ev.t === 'surge') renderer.banner('POWER SURGE!', '#5fe3ff');
+    if (ev.t === 'surge') {
+      renderer.banner('POWER SURGE!', '#5fe3ff');
+      if (newLook()) sfx.surge();
+    }
     if (ev.t === 'drop') renderer.banner(ev.kind === 'chest' ? 'A CHEST APPEARS' : ev.kind === 'shrine' ? 'A SHRINE RISES' : 'A FOUNTAIN SPRINGS UP', '#f2c14e');
+    if (ev.t === 'wavecleared' && newLook()) sfx.held();
     if (ev.t === 'wavecleared') renderer.banner(`WAVE ${ev.wave} HELD +${ev.bonus}`, '#7ee081');
     if (ev.t === 'reaper' && game.floor === game.reaperFloor()) renderer.banner('DEATH WALKS THESE FLOORS', '#d3b0ff');
     if (ev.t === 'stir') renderer.banner('DEATH STIRS', '#d3b0ff');
@@ -1195,7 +1217,9 @@ function processEvents() {
   // Let anything the Grave Magnet is pulling land before an offer covers the board.
   if (game.phase === 'choose') {
     window.clearTimeout(overlayTimer);
-    overlayTimer = window.setTimeout(showChoice, 150 + renderer.pullingMs());
+    // (and let a power surge strike before its relics do)
+    const strike = game.mode === 'horde' && newLook() && !calmMotion() && events.some((e) => e.t === 'surge') ? 450 : 0;
+    overlayTimer = window.setTimeout(showChoice, 150 + strike + renderer.pullingMs());
   } else if (game.phase === 'event') {
     window.clearTimeout(overlayTimer);
     overlayTimer = window.setTimeout(showEvent, 250 + renderer.pullingMs());
@@ -1946,6 +1970,67 @@ function updateFoes() {
   }
 }
 
+// ---------- the Horde's own line ----------
+// Under the surge bar: the five waves up to a boss as a row of studs, the score, and the
+// multiplier with the kills it needs to climb (it dims when one more quiet turn would break it).
+let warShown = { score: 0, wave: 0, mult: 1, charge: 0, need: 0 };
+let warRun = 0;
+
+function updateWar(reset: boolean) {
+  const el = $('war');
+  el.hidden = !newLook();
+  if (el.hidden) return;
+  const h = game.horde;
+  const mult = game.hordeMult();
+  if (!el.firstChild) el.innerHTML = '<span class="war-studs" role="img"></span><span class="war-score"><b class="no-tr">0</b><small>points</small></span><span class="war-mult"><b class="no-tr">×1</b><i></i><i></i></span>';
+  // the five waves of this stretch, the last of them a boss
+  const from = Math.floor(Math.max(0, h.wave - 1) / 5) * 5;
+  const studs = el.querySelector<HTMLElement>('.war-studs')!;
+  studs.innerHTML = Array.from({ length: 5 }, (_, i) => {
+    const n = from + i + 1;
+    const state = n < h.wave || (n === h.wave && h.cleared) ? 'held' : n === h.wave ? 'now' : '';
+    return `<i class="${i === 4 ? 'boss ' : ''}${state}">${i === 4 ? pxi('skull') : ''}</i>`;
+  }).join('');
+  studs.setAttribute('aria-label', `Wave ${h.wave}`);
+  // the score counts up to where it is
+  const score = el.querySelector<HTMLElement>('.war-score b')!;
+  const run = ++warRun;
+  const was = reset ? h.score : warShown.score;
+  const start = performance.now();
+  const count = (now: number) => {
+    if (run !== warRun) return;
+    const k = Math.min(1, Math.max(0, (now - start) / 450));
+    score.textContent = Math.round(was + (h.score - was) * (1 - (1 - k) ** 2)).toLocaleString();
+    if (k < 1) requestAnimationFrame(count);
+  };
+  if (was === h.score || calmMotion()) score.textContent = h.score.toLocaleString();
+  else requestAnimationFrame(count);
+  // the multiplier: two turns with a kill take it up a step
+  const box = el.querySelector<HTMLElement>('.war-mult')!;
+  const top = mult >= HORDE_MAX_MULT + (game.r('drum') ? 1 : 0);
+  box.querySelector('b')!.textContent = `×${mult}`;
+  box.dataset.heat = String(Math.min(5, mult));
+  box.querySelectorAll('i').forEach((t, i) => t.classList.toggle('on', top || i < h.chain % 2));
+  box.classList.toggle('cooling', h.chain > 0 && h.idle > (game.r('drum') ? 1 : 0));
+  box.title = top ? 'Points for every kill are multiplied' : 'Kill something two turns in a row to raise it';
+  if (!reset) {
+    if (h.score > warShown.score) replay(score, 'bump');
+    if (mult > warShown.mult) replay(box, 'bump');
+    if (h.charge > warShown.charge || h.need !== warShown.need) replay($('surge-bar'), 'fed');
+  }
+  warShown = { score: h.score, wave: h.wave, mult, charge: h.charge, need: h.need };
+}
+
+/** What's coming, in the Horde's new hall: the turns to the next wave, whether or not this one is down. */
+function hordeTip(): string {
+  const h = game.horde;
+  const boss = (h.wave + 1) % 5 === 0;
+  if (game.reaper) return '☠️ Death walks here. Don\'t let him touch you.';
+  if (game.alive.some((e) => isBoss(e))) return 'The next wave waits until the boss falls.';
+  if (h.next <= 1) return boss ? 'A boss comes next turn.' : 'The next wave comes next turn.';
+  return boss ? `A boss comes in ${h.next} turns.` : `The next wave comes in ${h.next} turns.`;
+}
+
 function updateHud(reset = false) {
   updateBow();
   setRunStone(zoneLook(game.zone));
@@ -1984,6 +2069,7 @@ function updateHud(reset = false) {
     $('surge-fill').style.width = `${pct}%`;
     $('surge-bar').classList.toggle('near', pct >= 70);
     $('surge-label').textContent = `⚡ ${Math.min(h.charge, h.need)}/${h.need}`;
+    updateWar(reset);
   }
   // In the Horde the floor counter shows the wave.
   const horde = game.mode === 'horde';
@@ -2221,7 +2307,8 @@ function updateTip() {
   if (game.mode === 'horde') {
     const h = game.horde;
     const mult = game.hordeMult();
-    tip.innerHTML = `🛡️ Wave <b>${h.wave}</b>${game.alive.length ? '' : ` · next in <b>${h.next}</b>`} · <b style="color:${mult > 1 ? '#f2c14e' : 'inherit'}">×${mult}</b> · <b>${h.score.toLocaleString()}</b> pts${game.reaper ? ' · ☠️ Death walks' : ''}`;
+    if (newLook()) tip.innerHTML = hordeTip();
+    else tip.innerHTML = `🛡️ Wave <b>${h.wave}</b>${game.alive.length ? '' : ` · next in <b>${h.next}</b>`} · <b style="color:${mult > 1 ? '#f2c14e' : 'inherit'}">×${mult}</b> · <b>${h.score.toLocaleString()}</b> pts${game.reaper ? ' · ☠️ Death walks' : ''}`;
   } else if (game.reaper?.waiting) tip.innerHTML = `☠️ Death waits in the corner. He walks in <b>${game.reaperIn} turn${game.reaperIn === 1 ? '' : 's'}</b>. Don't touch him.`;
   else if (game.reaper) tip.innerHTML = game.stairsOpen ? '☠️ <b>Death is coming.</b> Run for the stairs!' : '☠️ <b>Death is coming.</b> His touch is the end. Clear the floor and reach the stairs.';
   else if (game.deathCountdown() > 0 && game.floor < game.reaperFloor())
@@ -3621,7 +3708,7 @@ function setScene(o: Omit<SceneOptions, 'zone' | 'hero'>, focus: (b: HTMLButtonE
   const el = overlay.querySelector<HTMLCanvasElement>('.choice-scene');
   sceneFocus = focus;
   const fit = outfitFor(game.hero);
-  scene = el && new ChoiceScene(el, { ...o, zone: zoneLook(game.zone), hero: heroSprite(game.hero, game.relics, game.relicLog, fit.look, liveHead(fit.head)).normal });
+  scene = el && new ChoiceScene(el, { ...o, zone: game.mode === 'horde' ? hallLook(zoneLook(game.zone)) : zoneLook(game.zone), hero: heroSprite(game.hero, game.relics, game.relicLog, fit.look, liveHead(fit.head)).normal });
 }
 
 function showChoice() {
@@ -5835,6 +5922,10 @@ function startHorde() {
   setMusicMood('crypt');
   hideOverlay();
   sfx.stairs();
+  if (newLook()) {
+    renderer.barHall();
+    sfx.barDoors();
+  }
   renderer.banner('HOLD THE CRYPT', '#f2c14e');
 }
 
@@ -5846,13 +5937,27 @@ function resumeHorde(g: Game, seconds: number) {
   raidRun = null;
   startClock(seconds);
   showGame(g);
-  setMusicDepth(1);
+  setMusicDepth(newLook() ? Math.max(1, g.horde.wave) : 1);
   setMusicMood('crypt');
   hideOverlay();
   sfx.stairs();
   renderer.banner(`WAVE ${g.horde.wave}`, '#f2c14e');
   if (g.phase === 'choose') showChoice();
   else if (g.phase === 'event') showEvent();
+}
+
+/** A results number that runs up to where it ended. */
+function countUp(el: HTMLElement, to: number) {
+  if (calmMotion() || to <= 0) return;
+  const start = performance.now();
+  const step = (now: number) => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, Math.max(0, (now - start) / 900));
+    el.textContent = Math.round(to * (1 - (1 - k) ** 3)).toLocaleString();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  el.textContent = '0';
+  requestAnimationFrame(step);
 }
 
 /** The run is over: score, Souls, today's best, and the day's board. */
@@ -5870,7 +5975,7 @@ function finishHorde() {
     portalPlaying(false);
     if (reward.best) portalHappy();
     showOverlay('horde-results', `
-      <div class="podium-medal">🛡️</div>
+      ${newLook() ? SCENE : '<div class="podium-medal">🛡️</div>'}
       <h2 class="podium-title">${reward.best ? 'New best!' : 'The crypt is overrun'}</h2>
       <p class="sub">Horde #${g.dailyNo} · the ${esc(HERO_BY_ID[g.hero].name)}${g.killedBy ? ` · slain by ${esc(killedByPhrase(g.killedBy))}` : ''}</p>
       <div class="horde-score"><b>${h.score.toLocaleString()}</b><span>points</span></div>
@@ -5888,6 +5993,21 @@ function finishHorde() {
       ${ONLINE && (!signedIn() || unclaimed()) ? claimInlineHtml(`You're on today's Horde board as ${unclaimed() ? esc(playerName()) : 'a guest'}. Type a name and your runs show under it.`) : ''}
       ${keepNameHtml()}
       <button class="btn" id="title">Title</button>`);
+    const picture = overlay.querySelector<HTMLCanvasElement>('.choice-scene');
+    if (picture) {
+      // everything the run met, crowding in: the ones still standing first
+      const fit = outfitFor(g.hero);
+      const met: [EnemyKind, number][] = [['ghoul', 1], ['bat', 1], ['archer', 2], ['brute', 4], ['boss', 5], ['wraith', 6], ['abbot', 10], ['boneknight', 10], ['imp', 14], ['lich', 15], ['voideye', 18]];
+      const kinds = [...g.alive.map((e) => e.kind), ...met.filter(([, from]) => h.wave >= from).reverse().map(([k]) => k), 'ghoul', 'ghoul', 'bat'] as EnemyKind[];
+      hordeScene(picture, {
+        hero: heroSprite(g.hero, g.relics, g.relicLog, fit.look, liveHead(fit.head)).normal,
+        foes: kinds.slice(0, Math.min(10, 3 + Math.floor(h.wave / 2))).map((k) => enemyFrames(k).idle[0].normal),
+        wave: h.wave,
+        best: reward.best,
+        death: Boolean(g.reaper),
+      });
+      countUp(overlay.querySelector<HTMLElement>('.horde-score b')!, h.score);
+    }
     on('#horde-again', () => startHorde());
     on('#horde-copy', async () => toast((await copyText(share)) ? 'Copied!' : 'Copy failed'));
     // Once named, the board reloads with the new name on it, and the box goes.

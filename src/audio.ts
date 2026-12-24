@@ -255,6 +255,47 @@ export const sfx = {
       }
       for (let i = 0; i < 5; i++) noiseAt(0.02 + i * 0.075, 0.045, 0.03, 'lowpass', 900, 300);
     }),
+  /** The Horde's doors are barred: hammers going round the hall. */
+  barDoors: () => {
+    for (let i = 0; i < 9; i++) {
+      const d = 0.4 + i * 0.09 + (i % 3) * 0.012;
+      tone(170 + (i % 4) * 18, 0.05, 'triangle', 0.09, 90, d);
+      noiseAt(d, 0.03, 0.12, 'bandpass', 2400, 1200, 2.5);
+    }
+    tone(62, 0.5, 'sine', 0.2, 36, 1.25);
+    noiseAt(1.25, 0.2, 0.18, 'lowpass', 500, 120);
+  },
+  /** Foes come through the planks: `n` cracks of wood, from `at` seconds on. */
+  breach: (n = 1, at = 0) => {
+    for (let i = 0; i < Math.min(6, n); i++) {
+      const d = at + i * 0.07 + Math.random() * 0.015;
+      noiseAt(d, 0.05, 0.2 - i * 0.02, 'highpass', 2400, 900);
+      noiseAt(d, 0.16, 0.24 - i * 0.025, 'bandpass', 760, 240, 1.4);
+      tone(120, 0.12, 'square', 0.045, 48, d);
+    }
+  },
+  /** A wave is coming: a low horn, a step higher every wave of the five up to a boss. */
+  warHorn: (wave = 1) => {
+    const f = [98, 110, 117, 131, 147][(wave - 1) % 5];
+    tone(f, 0.5, 'sawtooth', 0.045, f * 1.03);
+    tone(f * 1.5, 0.42, 'triangle', 0.05, undefined, 0.06);
+    tone(f / 2, 0.55, 'sine', 0.14);
+  },
+  /** The wave is held: hammers, and a warm chord. */
+  held: () => {
+    [262, 330, 392, 523].forEach((f, i) => tone(f, 0.5 - i * 0.04, 'triangle', 0.07, undefined, i * 0.06));
+    for (let i = 0; i < 4; i++) {
+      tone(180 + i * 14, 0.05, 'triangle', 0.07, 95, 0.36 + i * 0.11);
+      noiseAt(0.36 + i * 0.11, 0.03, 0.09, 'bandpass', 2400, 1200, 2.5);
+    }
+  },
+  /** The Horde's bar is full: it gathers, then comes down as lightning. */
+  surge: () => {
+    tone(220, 0.24, 'sawtooth', 0.05, 990);
+    noiseAt(0.2, 0.1, 0.32, 'highpass', 5200, 2600);
+    noiseAt(0.24, 0.6, 0.22, 'lowpass', 1600, 140);
+    [659, 988, 1319].forEach((f, i) => tone(f, 0.5, 'sine', 0.07, undefined, 0.24 + i * 0.05));
+  },
   hit: () =>
     varied(0.07, () => {
       noise(0.08, 0.25, 2200);

@@ -2,6 +2,7 @@
 // short-lived effects (damage numbers, particles, screen shake).
 
 import { t as tr } from './i18n';
+import { HordeHall, hallLook, type HallFx } from './horde-hall';
 import { newLook } from './new-look';
 import { drawAura as drawAuraFx } from './aura';
 import { companionFrames } from './companion-art';
@@ -222,7 +223,7 @@ export class Renderer {
   private bannerPulse = 0;
   /** Display-only things waiting to happen a moment from now. */
   /** A boss making its entrance: the lights go out and it rises. Anything the player does cuts it short. */
-  private bossIntro: { id: number; kind: EnemyKind; t: number; landed?: boolean } | null = null;
+  private bossIntro: { id: number; kind: EnemyKind; t: number; landed?: boolean; wave?: number } | null = null;
   /** Slain bosses coming apart: light breaks through the cracks, then `burst`. */
   private bossFalls: { kind: EnemyKind; x: number; y: number; face: number; t: number; burst: () => void }[] = [];
   private pending: { t: number; fn: () => void }[] = [];
@@ -234,7 +235,16 @@ export class Renderer {
   private rings: { x: number; y: number; t: number }[] = [];
   private corpses: Corpse[] = [];
   private deaths: Death[] = [];
-  private bannerText: { text: string; color: string; t: number } | null = null;
+  /** The Horde's own hall, once the new look is on. */
+  private hall: HordeHall | null = null;
+  private hallFx: HallFx = {
+    puff: (x, y, vx, vy, color, life, size = 1, grav = 0, floor) => this.particles.push({ x, y, vx, vy, color, t: 0, life, size, grav, floor }),
+    shake: (n) => (this.shake = Math.max(this.shake, n)),
+    flare: (tx, ty, r, rgb, life) => this.flare(tx, ty, r, rgb, life),
+  };
+  /** The multiplier last shown, so it's called out as it climbs. */
+  private multWas = 1;
+  private bannerText: { text: string; color: string; t: number; row?: number } | null = null;
   /** Crossing into a new zone: a cut down the depth column, from where the last zone began to here (then the zone's banner). */
   private zoneTrans: { from: number; to: number; t: number; title: string; color: string; banner: { text: string; color: string; t: number } } | null = null;
   /** The depth-map cut into a new zone is playing: the board is hidden, so input waits. */
@@ -324,6 +334,16 @@ export class Renderer {
     this.corpses = [];
     this.deaths = [];
     this.bgKey = '';
+    this.hall = game.mode === 'horde' && newLook() ? new HordeHall(game) : null;
+    this.multWas = game.mode === 'horde' ? game.hordeMult() : 1;
+  }
+
+  /** The Horde begins: the hall is barred before the first wave, with nothing else on the board to read. */
+  barHall() {
+    this.hall?.bar(!this.quiet && !calmMotion());
+    this.floaters = [];
+    this.bannerText = null;
+    this.bannerQueue = [];
   }
 
   /** Map a client point to a board tile. */
@@ -364,6 +384,7 @@ export class Renderer {
     this.boltDelay = 0;
     // The fight has begun: a boss still making its entrance is there already.
     if (this.bossIntro && events.length && !events.some((e) => e.t === 'floor')) this.bossIntro.t = Math.max(this.bossIntro.t, RISE.out);
+    if (events.length) this.hall?.hurry();
     for (const ev of events) {
       switch (ev.t) {
         case 'floor':
@@ -518,11 +539,13 @@ export class Renderer {
           if (!ev.ally && !this.quiet) {
             this.chain = g.turns - this.chainTurn <= 2 ? this.chain + 1 : 1;
             this.chainTurn = g.turns;
+            // (the Horde calls out its own multiplier instead: two numbers would fight)
             if (this.chain >= 2) {
               const hue = ['#f2c14e', '#ffb04a', '#ff8a3c', '#ff5d4a', '#ff4dd2', '#b07cff'][Math.min(this.chain - 2, 5)];
               const f = this.floater(g.player.x, g.player.y - 0.55, `x${this.chain}`, hue, 0.9 + Math.min(this.chain, 6) * 0.08);
               // A busy turn shows only where the chain ends, not every step up to it.
-              if (busy) chainNote = f;
+              if (this.hall) chainNote = null;
+              else if (busy) chainNote = f;
               else this.say(f);
               if (this.chain >= 4 && !busy) this.critFlash = Math.max(this.critFlash, 0.25);
               if (this.chain >= 3) this.comboGlow = { t: 0, color: hue };
@@ -541,7 +564,7 @@ export class Renderer {
             const sx = ev.x * TILE + TILE / 2;
             const sy = ev.y * TILE + TILE / 2;
             for (let i = 0; i < (isBoss(ev) ? 10 : Math.ceil(4 * this.fx)); i++) {
-              this.particles.push({ x: sx + (Math.random() - 0.5) * 6, y: sy - 2, vx: (Math.random() - 0.5) * 6, vy: -14 - Math.random() * 10, color: Math.random() < 0.5 ? '#9fe8ff' : '#e8fbff', t: 0, life: 0.8 + Math.random() * 0.5, size: 1, grav: -0.15 });
+              this.particles.push({ x: sx + (Math.random() - 0.5) * 6, y: sy - 2, vx: (Math.random() - 0.5) * 6, vy: -14 - Math.random() * 10, color: Math.random() < 0.5 ? '#9fe8ff' : '#e8fbff', t: 0, life: 0.8 + Math.random() * 0.5, size: 1, grav: this.hall && this.motion() ? -1.1 : -0.15 });
             }
           }
           if (ev.elite) this.burstParticles(ev.x, ev.y, ELITES[ev.elite].color, 14, 1.5);
@@ -737,6 +760,28 @@ export class Renderer {
           // It comes round every few turns: a word over the hero, not a banner across the board.
           this.say(this.floater(g.player.x, g.player.y - 0.6, 'TIME STOPS', '#9fe8ff', 1));
           break;
+        case 'wave': {
+          if (!this.hall || this.quiet) break;
+          const boss = ev.boss ? g.alive.find((e) => isBoss(e)) : null;
+          if (boss) this.bossIntro = { id: boss.id, kind: boss.kind, t: 0, wave: ev.wave };
+          // (a boss has the hall to itself for a moment before its dead follow it in)
+          this.hall.wave(g, boss ? RISE.out : 0.12, this.motion());
+          break;
+        }
+        case 'wavecleared':
+          if (!this.hall || this.quiet) break;
+          this.hall.held(this.motion());
+          this.edgeGlow('#7ee081');
+          break;
+        case 'surge':
+          if (!this.hall || this.quiet) break;
+          // The bar is full: it comes down on the hero in lightning.
+          for (const k of [-2.2, 0, 2.2]) this.bolt({ x: g.player.x + k, y: -1.5 }, g.player);
+          for (const r of [16, 30, 46]) this.impacts.push({ x: g.player.x, y: g.player.y, t: -r / 200, life: 0.5, color: r === 30 ? '#ffffff' : '#5fe3ff', r });
+          this.burstParticles(g.player.x, g.player.y, '#9fe8ff', 22, 1.7);
+          this.flare(g.player.x, g.player.y, 60, '120,220,255', 0.7);
+          this.punchAt(g.player.x, g.player.y, 0.06);
+          break;
         case 'reaperrise':
           this.banner('DEATH HAS COME FOR YOU', '#d3b0ff');
           if (!this.quiet) this.shake = 6;
@@ -835,9 +880,22 @@ export class Renderer {
       }
     }
     if (chainNote) this.say(chainNote);
+    if (this.hall && events.length && !this.quiet) {
+      const mult = g.hordeMult();
+      if (mult > this.multWas) {
+        this.say(this.floater(g.player.x, g.player.y - 0.9, `×${mult}`, '#f2c14e', 1));
+        this.edgeGlow('#f2c14e');
+      }
+      this.multWas = mult;
+    }
     this.fx = 1;
     // Handled last: claiming a relic also starts a new floor, which clears effects.
     claimed.forEach((id, i) => this.transform(id, i));
+  }
+
+  /** The board's edge lights up for a moment. */
+  private edgeGlow(color: string) {
+    this.comboGlow = { t: 0, color };
   }
 
   /** Big centred title, used for completed combos. */
@@ -922,6 +980,7 @@ export class Renderer {
     }
     // A banner can wait a beat before it shows (zone names follow the floor's opening).
     if (b.t < 0) return;
+    if (this.hall) return this.drawCard(b, life);
     const ctx = this.ctx;
     const grow = Math.min(1, b.t / 0.18);
     const fade = b.t > life - 0.4 ? (life - b.t) / 0.4 : 1;
@@ -941,6 +1000,48 @@ export class Renderer {
     ctx.fillStyle = b.color;
     ctx.fillText(tr(b.text), 0, 2);
     ctx.restore();
+  }
+
+  /** The Horde's banners: a card drawn out across the emptiest row of the board, so it never covers you or the foes coming in. */
+  private drawCard(b: { text: string; color: string; t: number; row?: number }, life: number) {
+    const g = this.game!;
+    // (a boss has its name across the board already, with its wave over it)
+    if (this.bossIntro) return;
+    b.row ??= this.quietRow(g);
+    const ctx = this.ctx;
+    const wide = this.calm ? 1 : 1 - (1 - Math.min(1, b.t / 0.22)) ** 3;
+    const text = tr(b.text);
+    ctx.save();
+    ctx.globalAlpha = b.t > life - 0.35 ? (life - b.t) / 0.35 : 1;
+    ctx.translate(BOARD_W / 2, b.row * TILE + TILE / 2);
+    ctx.fillStyle = 'rgba(6, 2, 4, 0.72)';
+    ctx.fillRect(-BOARD_W / 2, -8, BOARD_W, 16);
+    ctx.fillStyle = b.color;
+    for (const y of [-8, 7]) ctx.fillRect(-BOARD_W * 0.5 * wide, y, BOARD_W * wide, 1);
+    ctx.beginPath();
+    ctx.rect(-BOARD_W * 0.5 * wide, -8, BOARD_W * wide, 16);
+    ctx.clip();
+    ctx.textAlign = 'center';
+    ctx.font = '14px "Pirata One", serif';
+    const fit = Math.min(1, (BOARD_W - 8) / ctx.measureText(text).width);
+    ctx.scale(fit, fit);
+    ctx.fillStyle = '#000';
+    ctx.fillText(text, 1, 5.5);
+    ctx.fillStyle = b.color;
+    ctx.fillText(text, 0, 4.5);
+    ctx.restore();
+  }
+
+  /** The row with the least going on, nearest the top. */
+  private quietRow(g: Game): number {
+    let best = 1;
+    let least = Infinity;
+    for (let y = 1; y < H - 1; y++) {
+      const things = [...g.alive, ...(g.potion ? [g.potion] : []), ...(g.feature && !g.feature.used ? [g.feature] : [])];
+      const busy = things.filter((e) => e.y === y).length + (g.player.y === y ? 5 : 0) + y * 0.05;
+      if (busy < least) [least, best] = [busy, y];
+    }
+    return best;
   }
 
   /** The moment a relic changes the hero: a flash, a burst in the relic's colour, and its name. */
@@ -1286,7 +1387,9 @@ export class Renderer {
     const ctx = this.ctx;
     const grow = Math.min(1, (b.t - 0.55) / 0.35);
     const wide = 1 - (1 - grow) ** 3;
-    const y = boss.y <= 3 ? BOARD_H * 0.73 : BOARD_H * 0.3;
+    let y = boss.y <= 3 ? BOARD_H * 0.73 : BOARD_H * 0.3;
+    // (in the Horde the hero can be anywhere: the line goes where it covers neither of them)
+    if (b.wave) y = [30, 62, 94].sort((p, q) => Math.min(...[boss.y, g.player.y].map((r) => Math.abs(r * TILE + 8 - q))) - Math.min(...[boss.y, g.player.y].map((r) => Math.abs(r * TILE + 8 - p))))[0];
     const name = tr(ENEMY_INFO[b.kind].name);
     ctx.save();
     ctx.globalAlpha = Math.min(1, (RISE.end - b.t) / 0.35);
@@ -1301,11 +1404,25 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.font = '16px "Pirata One", serif';
     const fit = Math.min(1, (BOARD_W - 10) / ctx.measureText(name).width);
+    ctx.save();
     ctx.scale(fit, fit);
     ctx.fillStyle = '#000';
     ctx.fillText(name, 1, 2);
     ctx.fillStyle = '#fff6e0';
     ctx.fillText(name, 0, 1);
+    ctx.restore();
+    ctx.restore();
+    if (!b.wave) return;
+    // the Horde: which wave it came with, over its name
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (RISE.end - b.t) / 0.35) * grow;
+    ctx.textAlign = 'center';
+    ctx.font = '6px Silkscreen, monospace';
+    const line = tr(`BOSS WAVE ${b.wave}`);
+    ctx.fillStyle = '#000';
+    ctx.fillText(line, BOARD_W / 2 + 1, y - 15);
+    ctx.fillStyle = BOSS_LIGHT[b.kind] ?? '#f2c14e';
+    ctx.fillText(line, BOARD_W / 2, y - 16);
     ctx.restore();
   }
 
@@ -2201,7 +2318,11 @@ export class Renderer {
     this.heroTile = { x: g.player.x, y: g.player.y };
 
     if (this.bg) ctx.drawImage(this.bg, 0, 0);
-    this.drawCandles();
+    this.hall?.tick(g, dt, this.hallFx);
+    if (this.hall) {
+      this.hall.drawPlanks(ctx);
+      this.hall.drawFires(ctx, this.candles, this.time, this.calm);
+    } else this.drawCandles();
     this.drawStairs(g);
     this.drawSpikes(g);
     this.drawZoneGround(g);
@@ -2239,7 +2360,10 @@ export class Renderer {
     const ents = [...g.enemies.filter((e) => !e.dead)].sort((a, b) => a.y - b.y);
     for (const e of ents) {
       seen.add(e.id);
-      const d = this.smooth(e.id, e, k);
+      const at = this.smooth(e.id, e, k);
+      const come = this.hall?.coming(e.id);
+      if (come?.hidden) continue;
+      const d = come ? { x: at.x + come.dx, y: at.y + come.dy } : at;
       // Act II: a foe in the plague mist is hidden until you're right beside it.
       if (!e.ally && g.inMist(e.x, e.y) && Math.max(Math.abs(e.x - g.player.x), Math.abs(e.y - g.player.y)) > 1) continue;
       this.drawEnemy(g, e, d, dt);
@@ -2282,6 +2406,7 @@ export class Renderer {
     this.drawMotes(dt);
     this.drawFog();
     this.drawLighting(g);
+    if (!this.contrast) this.hall?.drawBeyond(ctx, g, this.time, this.calm);
     this.drawIntroDark(g, realDt);
     this.drawBossFalls(realDt);
     // Blows, bolts and sparks give off their own light, so they're drawn over the dark, not under it.
@@ -4060,7 +4185,7 @@ export class Renderer {
     }
     // Candles and lanterns push the darkness back.
     const light = Math.min(5, g.r('candle') + g.r('lantern'));
-    const zone = zoneLook(g.zone);
+    const zone = this.hall ? hallLook(zoneLook(g.zone)) : zoneLook(g.zone);
     // In the Abyss the dark closes right in; candles and lanterns push it back.
     const dark = zone.id === 'abyss';
     const inner = dark ? 8 + light * 6 + flicker : 18 + light * 4 + flicker;
@@ -4129,7 +4254,7 @@ export class Renderer {
     const heroTint = g.r('ember') || g.r('wildfire') ? '255,140,60' : g.r('frost') ? '140,200,255' : g.r('storm') ? '180,210,255' : '255,180,110';
     lights.push([cx, cy, outer, 1, heroTint, 0.1]);
     const k = dark ? 0.6 : 1;
-    for (const c of this.candles) lights.push([c.x + 1, c.y + 2, (30 + fl(c.phase) * 3) * k, 0.85, theme().flame?.glow.replace(/ /g, '') ?? '255,150,60', 0.12]);
+    for (const c of this.candles) lights.push([c.x + 1, c.y + 2, ((this.hall?.reach() ?? 30) + fl(c.phase) * 3) * k, 0.85, this.hall?.rgb() ?? theme().flame?.glow.replace(/ /g, '') ?? '255,150,60', 0.12]);
     if (g.zone !== undefined) {
       let lava = 0;
       for (let y = 0; y < H && lava < 18; y++) {
@@ -4246,7 +4371,7 @@ export class Renderer {
     let rng = mulberry32(hashSeed(g.seed, 'decor', g.lookFloor));
     this.candles = [];
     const boss = g.isBossFloor();
-    const zone = zoneLook(g.zone);
+    const zone = this.hall ? hallLook(zoneLook(g.zone)) : zoneLook(g.zone);
     const floorTones = boss ? zone.bossFloor : zone.floor;
     const wall = zone.wall;
     // Real walls only: bone piles block like walls but are drawn as heaps.
@@ -4440,7 +4565,7 @@ export class Renderer {
           ctx.fillStyle = wall.moss;
           ctx.fillRect(px + 2 + Math.floor(rng() * 10), py + 3, 3, 2);
         }
-        if (rng() < 0.15) {
+        if (rng() < 0.15 && !this.hall) {
           // wall candle; its flame and glow are drawn live
           const cx = px + 6 + Math.floor(rng() * 4);
           ctx.fillStyle = '#e8dcc4';
@@ -4466,6 +4591,10 @@ export class Renderer {
     }
     this.lavaGlow(ctx, g, wallAt);
     this.drawStaticGround(ctx, g);
+    if (this.hall) {
+      this.candles = HordeHall.paint(ctx, g, wallAt);
+      return c;
+    }
     this.deepDetail(ctx, g, wallAt);
     if (this.harvest) this.harvestDetail(ctx, g, wallAt);
     // (nothing stays frozen over lava)
@@ -4790,7 +4919,8 @@ export class Renderer {
     if (this.quiet || this.contrast) return;
     // (no snow or leaves over lava: the Burning Depths have embers of their own)
     const season = newLook() && this.seasonWeather && g.zone.def.id === 'burning' ? 'embers' : this.seasonWeather;
-    const kind = deepLook(g.zone)?.weather ?? season ?? theme().weather ?? null;
+    // (the Horde's hall has a roof: only sparks from its fires)
+    const kind = this.hall ? 'embers' : deepLook(g.zone)?.weather ?? season ?? theme().weather ?? null;
     if (!kind) {
       this.weather = [];
       this.weatherKind = null;
