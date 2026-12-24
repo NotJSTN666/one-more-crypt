@@ -12,8 +12,8 @@ const TRIMMINGS = ['carpet', 'jacks', 'cobwebs', 'garland', 'leafgarland', 'stri
 const run = (floor: number) => ({ floor, kills: 1, mode: 'daily' as const, relics: {}, log: [], look: '', at: 1 });
 
 describe('the great hall', () => {
-  it('opens at midnight Central on January 2, 2027', async () => {
-    expect(new Date(HALL_OPENS).toISOString()).toBe('2027-01-02T06:00:00.000Z');
+  it('opens at midnight Central on December 26, 2026', async () => {
+    expect(new Date(HALL_OPENS).toISOString()).toBe('2026-12-26T06:00:00.000Z');
     for (const [ago, want] of [[1, false], [0, true]] as const) {
       vi.resetModules();
       vi.useFakeTimers({ now: HALL_OPENS - ago });

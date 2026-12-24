@@ -17,8 +17,8 @@ import { Stage, U, scatter } from './rooms';
 import { sprites } from './sprites';
 import { calmMotion } from './ui';
 
-/** Saturday, January 2, 2027, midnight Central: a week after the rooms. */
-export const HALL_OPENS = Date.UTC(2027, 0, 2, 6);
+/** Saturday, December 26, 2026, midnight Central, with the rest of the new look. */
+export const HALL_OPENS = Date.UTC(2026, 11, 26, 6);
 
 let open = false;
 

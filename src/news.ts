@@ -39,6 +39,7 @@ export const NEWS: NewsDay[] = [
       '💀 The Ossuary is a proper shop now, with a keeper and goods on shelves.',
       "🪞 The Wardrobe has a mirror, and you can try on pieces you haven't earned yet.",
       '📖 The Grimoire is a book with pages you turn.',
+      '🏰 The Crypt Hall is now a real hall you can walk through. Tap a statue, trophy or decoration to see how it was won. The stone gets finer as your Soul Rank rises.',
     ],
     go: ['daily', 'endless', 'night', 'wardrobe'],
   },
