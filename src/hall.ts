@@ -27,6 +27,7 @@ import {
 import { RELICS, RELIC_BY_ID, type RelicId } from './relics';
 import { copyText, siteUrl } from './share';
 import { sprites } from './sprites';
+import { greatHallOpen, hallPicture, hallStageHtml, markHall, mountHall, walkTo } from './hall-ui';
 import { esc, on, overlay, screen, showOverlay, toast } from './ui';
 
 /** What a Hall shows: your own progress, or a cleaned-up copy of someone else's. */
@@ -1414,11 +1415,11 @@ function drawDecor(ctx: CanvasRenderingContext2D, d: HallData, t: number, layer:
 }
 
 /** How a title is painted on the Hall's banner: the hardest ones shimmer, glow or flow. */
-function titleFill(ctx: CanvasRenderingContext2D, fx: TitleFx | undefined, t: number): { fill: string | CanvasGradient; glow: string } {
+export function titleFill(ctx: CanvasRenderingContext2D, fx: TitleFx | undefined, t: number, mid = 480): { fill: string | CanvasGradient; glow: string } {
   // A gradient band that slides across the title line.
   const sweep = (stops: string[], speed: number) => {
     const shift = ((t * speed) % 1) * 600;
-    const g = ctx.createLinearGradient(180 + shift - 600, 0, 780 + shift - 600, 0);
+    const g = ctx.createLinearGradient(mid - 900 + shift, 0, mid - 300 + shift, 0);
     const all = [...stops, ...stops];
     all.forEach((c, i) => g.addColorStop(i / (all.length - 1), c));
     return g;
@@ -1687,11 +1688,15 @@ function hallLink(name: string): string {
 }
 
 async function saveImage(d: HallData) {
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  drawHall(c.getContext('2d')!, d, 0.4);
-  const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+  let c = greatHallOpen() ? hallPicture(d) : null;
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    drawHall(c.getContext('2d')!, d, 0.4);
+  }
+  const pic = c;
+  const blob = await new Promise<Blob | null>((res) => pic.toBlob(res, 'image/png'));
   if (!blob) return toast('Could not save the image');
   const file = new File([blob], 'one-more-crypt-hall.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
@@ -1721,20 +1726,26 @@ export function showHall(name: string, back: () => void, tab: HallTab = 'trophie
     ['decorate', 'Decorate'],
   ];
   const body = tab === 'levels' ? levelRoadHtml() : tab === 'titles' ? titlesBody() : tab === 'name' ? nameBody(name) : tab === 'bestiary' ? bestiaryBody(d) : tab === 'decorate' ? decorateBody(d) : trophiesBody(d);
+  const great = greatHallOpen();
+  const bars = `${levelHallHtml(d.earned)}
+    ${rankBar(d.earned)}
+    <button class="btn" id="wardrobe">🎨 Wardrobe<small>Dress your heroes in cloaks and headwear</small></button>`;
   showOverlay('hall', `
     <h2>The Crypt Hall</h2>
-    <canvas id="hall-canvas" class="hall-canvas" width="${W}" height="${H}" aria-label="Your trophy room"></canvas>
-    ${levelHallHtml(d.earned)}
-    ${rankBar(d.earned)}
-    <button class="btn" id="wardrobe">🎨 Wardrobe<small>Dress your heroes in cloaks and headwear</small></button>
+    ${great ? hallStageHtml(name, true) : `<canvas id="hall-canvas" class="hall-canvas" width="${W}" height="${H}" aria-label="Your trophy room"></canvas>
+    ${bars}`}
     <div class="tabs hall-tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
+    ${great && tab === 'trophies' ? bars : ''}
     ${body}
     <div class="row">
       <button class="btn" id="hall-image">🖼️ Save image</button>
       ${ONLINE && name && !PORTAL ? '<button class="btn" id="hall-link">🔗 Copy Hall link</button>' : ''}
     </div>
     <button class="btn primary" id="back">Back</button>`);
-  startCanvas(d);
+  if (great) {
+    markHall(tab);
+    mountHall(d, true);
+  } else startCanvas(d);
   const again = (t: HallTab) => {
     const top = overlay.scrollTop;
     showHall(name, back, t, changed);
@@ -1754,6 +1765,7 @@ export function showHall(name: string, back: () => void, tab: HallTab = 'trophie
     b.addEventListener('click', () => {
       const id = b.dataset.decor ?? '';
       setHallShown(id, !d.decor.includes(id));
+      if (great) walkTo(id);
       sfx.step();
       changed?.();
       again('decorate');
@@ -1807,9 +1819,10 @@ export function showPublicHall(name: string, back: () => void, tab: 'trophies' |
     ['trophies', 'Trophies'],
     ['bestiary', 'Bestiary'],
   ];
+  const great = greatHallOpen();
   showOverlay('hall-public', `
     <h2>${esc(d.name)}'s Hall</h2>
-    <canvas id="hall-canvas" class="hall-canvas" width="${W}" height="${H}" aria-label="${esc(d.name)}'s trophy room"></canvas>
+    ${great ? hallStageHtml(d.name, false) : `<canvas id="hall-canvas" class="hall-canvas" width="${W}" height="${H}" aria-label="${esc(d.name)}'s trophy room"></canvas>`}
     ${rankBar(d.earned)}
     ${d.patron && !PORTAL ? `<div class="patron-line"><p>${pxi('heart')} <b class="no-tr">${esc(d.name)}</b> <span>helps keep the crypt open.</span></p>${meta.patron ? '' : '<button class="btn" id="hall-support">Keep it open too<small>See what supporters get</small></button>'}</div>` : ''}
     <div class="tabs" role="tablist">${tabs.map(([t, label]) => `<button role="tab" data-tab="${t}" aria-selected="${t === tab}">${label}</button>`).join('')}</div>
@@ -1819,7 +1832,10 @@ export function showPublicHall(name: string, back: () => void, tab: 'trophies' |
     <button class="btn" id="hall-rival">${meta.rival === d.name ? `🎯 ${esc(d.name)} is your rival<small>Tap to stop comparing</small>` : `🎯 Make ${esc(d.name)} your rival<small>See how you compare on the title screen</small>`}</button>
     <button class="btn" id="hall-image">🖼️ Save image</button>
     <button class="btn primary" id="back">Back</button>`);
-  startCanvas(d);
+  if (great) {
+    markHall(tab);
+    mountHall(d, false);
+  } else startCanvas(d);
   on('#hall-isle', () => isleVisitor?.(d.name, d.isle, () => showPublicHall(d.name, back, tab, d)));
   on('#hall-support', () => showSupportScreen(() => showPublicHall(d.name, back, tab, d)));
   overlay.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>

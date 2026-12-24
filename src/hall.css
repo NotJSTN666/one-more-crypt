@@ -1,0 +1,40 @@
+/* The Crypt Hall: the hall itself, scrolled by an invisible strip laid over it. */
+
+.hall-view { position: relative; max-width: 520px; margin: 2px auto 0; border: 1px solid #4a3c58; background: #0a0610; overflow: hidden; }
+.hall-view .hall-stage { max-width: none; margin: 0; -webkit-mask-image: none; mask-image: none; }
+#hall-walk { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: grab; overscroll-behavior-x: contain; -webkit-tap-highlight-color: transparent; }
+#hall-walk::-webkit-scrollbar { display: none; }
+#hall-walk:active { cursor: grabbing; }
+#hall-walk:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+#hall-walk > i { display: block; width: calc(100% * 960 / 180); height: 1px; }
+
+.hall-nav { display: flex; align-items: stretch; gap: 6px; max-width: 520px; margin: 6px auto; }
+.hall-nav button { flex: none; width: 56px; min-height: 44px; background: var(--panel); border: 1px solid var(--line); color: var(--gold); font: inherit; font-size: 15px; cursor: pointer; }
+.hall-nav button:disabled { color: var(--muted); opacity: 0.4; cursor: default; }
+#hall-place { flex: 1; min-width: 0; display: grid; place-content: center; justify-items: center; gap: 5px; }
+#hall-place b { font-weight: normal; font-size: 14px; letter-spacing: 1px; }
+#hall-place i { display: flex; gap: 6px; }
+#hall-place u { width: 14px; height: 3px; background: var(--line); }
+#hall-place u.on { background: var(--gold); }
+
+.hall-card { display: flex; align-items: center; gap: 12px; max-width: 520px; min-height: 92px; box-sizing: border-box; margin: 0 auto 10px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); text-align: left; }
+.hall-card .hc-art { flex: none; width: 48px; text-align: center; font-size: 34px; line-height: 1; }
+.hall-card .hc-art img { image-rendering: pixelated; display: block; }
+.hall-card .hc-art img.dark { filter: brightness(0) drop-shadow(0 0 1px #8f84a8); }
+.hall-card .hc-art .pxi { width: 44px; height: 44px; }
+.hall-card > div { flex: 1; min-width: 0; display: grid; gap: 3px; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.hall-card b { font-weight: normal; font-size: 16px; color: var(--gold); overflow-wrap: anywhere; }
+.hall-card em { font-style: normal; color: var(--text); }
+.hall-card small { font-size: 12px; color: var(--muted); }
+.hc-relics { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 2px; }
+.hc-relics > span { display: inline-flex; align-items: center; gap: 2px; font-size: 18px; }
+.hall-card .hc-hint { text-align: center; justify-items: center; }
+
+/* (while decorating, the hall stays in sight as the list scrolls under it) */
+@media (min-height: 701px) {
+  .great-hall.on-decorate .hall-view { position: sticky; top: 0; z-index: 3; box-shadow: 0 8px 14px rgba(8, 5, 12, 0.85); }
+}
+#overlay .panel.great-hall { margin-top: 0; }
+@media (max-height: 700px) { .hall-view, .hall-nav, .hall-card { max-width: 340px; } }
+@media (max-height: 460px) { .hall-view, .hall-nav, .hall-card { max-width: 260px; } }
+@media (min-width: 720px) { #overlay .panel.great-hall { max-width: 600px; } }
