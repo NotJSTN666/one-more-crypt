@@ -23,6 +23,16 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2027-01-02',
+    title: 'New rooms',
+    notes: [
+      '💀 The Ossuary is a proper shop now, with a keeper and goods on shelves.',
+      "🪞 The Wardrobe has a mirror, and you can try on pieces you haven't earned yet.",
+      '📖 The Grimoire is a book with pages you turn.',
+    ],
+    go: ['wardrobe'],
+  },
+  {
     date: '2026-12-26',
     title: 'Omens and Grave Goods',
     notes: [
