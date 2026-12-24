@@ -23,16 +23,6 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
-    date: '2027-01-02',
-    title: 'New rooms',
-    notes: [
-      '💀 The Ossuary is a proper shop now, with a keeper and goods on shelves.',
-      "🪞 The Wardrobe has a mirror, and you can try on pieces you haven't earned yet.",
-      '📖 The Grimoire is a book with pages you turn.',
-    ],
-    go: ['wardrobe'],
-  },
-  {
     date: '2026-12-26',
     title: 'Omens and Grave Goods',
     notes: [
@@ -45,8 +35,12 @@ export const NEWS: NewsDay[] = [
       '🌙 The Night Shift has a new graveyard, with lamps, fog and sounds for your weapons. Eight relics from the crypt can turn up there, and they forge into four new weapons. The second and third bosses are a little easier.',
       "🏚️ The Hollow looks different too, with lamps, lit windows and deep snow. Crows fly off when you get close, and there's a cat by the bonfire.",
       '⚔️ The Horde has its own hall now. Foes smash in through the planks, bosses make an entrance, and you can always see how many turns until the next wave.',
+      "🔔 The World Boss has moved into a bell tower. You can see who's hitting it today, and if someone lands a blow while you're fighting, it shows up on your board.",
+      '💀 The Ossuary is a proper shop now, with a keeper and goods on shelves.',
+      "🪞 The Wardrobe has a mirror, and you can try on pieces you haven't earned yet.",
+      '📖 The Grimoire is a book with pages you turn.',
     ],
-    go: ['daily', 'endless', 'night'],
+    go: ['daily', 'endless', 'night', 'wardrobe'],
   },
   {
     date: '2026-12-23',

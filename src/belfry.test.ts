@@ -4,8 +4,8 @@ import { BOSS_KINDS } from './game';
 import { RAID_TURNS, currentRaid } from './raid';
 
 describe('the bell tower', () => {
-  it('opens at midnight Central on January 2, 2027, with that day\'s boss', async () => {
-    expect(new Date(BELL_OPENS).toISOString()).toBe('2027-01-02T06:00:00.000Z');
+  it('opens at midnight Central on December 26, 2026, with that day\'s boss', async () => {
+    expect(new Date(BELL_OPENS).toISOString()).toBe('2026-12-26T06:00:00.000Z');
     expect(currentRaid(BELL_OPENS).start).toBe(BELL_OPENS);
     for (const [ago, want] of [[1, false], [0, true]] as const) {
       vi.resetModules();

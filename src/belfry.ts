@@ -6,8 +6,8 @@ import { H, W, type EnemyKind, type Game, type Pos } from './game';
 import { hash } from './hollow-art';
 import type { ZoneDef } from './zones';
 
-/** Saturday, January 2, 2027, midnight Central: with the new rooms, and with that day's boss. */
-export const BELL_OPENS = Date.UTC(2027, 0, 2, 6);
+/** Saturday, December 26, 2026, midnight Central: with the new look, and with that day's boss. */
+export const BELL_OPENS = Date.UTC(2026, 11, 26, 6);
 
 let open = false;
 

@@ -4,8 +4,8 @@
 
 import { calmMotion } from './ui';
 
-/** Daily #81: Saturday, January 2, 2027, midnight Central. */
-export const ROOMS_OPEN = Date.UTC(2027, 0, 2, 6);
+/** Daily #74: Saturday, December 26, 2026, midnight Central, with the new look. */
+export const ROOMS_OPEN = Date.UTC(2026, 11, 26, 6);
 
 let open = false;
 

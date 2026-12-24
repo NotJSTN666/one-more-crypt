@@ -14,10 +14,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('the rooms open the moment Daily #81 does', async () => {
+it('the rooms open the moment Daily #74 does', async () => {
   const { ROOMS_OPEN, roomsOpen } = await import('./rooms');
-  expect(dailyNumber(ROOMS_OPEN)).toBe(81);
-  expect(dailyNumber(ROOMS_OPEN - 1)).toBe(80);
+  expect(dailyNumber(ROOMS_OPEN)).toBe(74);
+  expect(dailyNumber(ROOMS_OPEN - 1)).toBe(73);
   vi.setSystemTime(ROOMS_OPEN - 1);
   expect(roomsOpen()).toBe(false);
   vi.setSystemTime(ROOMS_OPEN);
