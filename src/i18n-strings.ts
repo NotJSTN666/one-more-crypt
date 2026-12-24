@@ -2386,4 +2386,15 @@ export const STRINGS: Record<string, Row> = {
   "Walk left": ["Ir a la izquierda", "Ir para a esquerda", "Aller à gauche"],
   "Walk right": ["Ir a la derecha", "Ir para a direita", "Aller à droite"],
   "Your Crypt Hall": ["Tu Salón de la cripta", "Seu Salão da cripta", "Ta Salle de la crypte"],
+  // the race halls, the podium and the open grave (race-scene.ts, podium.ts, grave-scene.ts)
+  "Open gate": ["Puerta libre", "Portão livre", "Porte libre"],
+  "Playing": ["Jugando", "Jogando", "En partie"],
+  "Ready": ["Listo", "Pronto", "Prêt"],
+  "Not ready": ["Aún no", "Ainda não", "Pas prêt"],
+  "+{0} waiting for the next one": ["+{0} esperando la siguiente", "+{0} esperando a próxima", "+{0} en attente de la prochaine"],
+  "The starting hall": ["La sala de salida", "O salão de largada", "La salle de départ"],
+  "How deep everyone is": ["A qué profundidad va cada uno", "A profundidade de cada um", "La profondeur de chacun"],
+  "How deep everyone got": ["Hasta dónde llegó cada uno", "Até onde cada um chegou", "Jusqu'où chacun est descendu"],
+  "The top three": ["Los tres primeros", "Os três primeiros", "Les trois premiers"],
+  "This week's grave": ["La tumba de esta semana", "O túmulo desta semana", "La tombe de la semaine"],
 };

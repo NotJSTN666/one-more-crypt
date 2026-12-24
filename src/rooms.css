@@ -244,3 +244,7 @@ html.calm .leaf, html.calm .book.opening .spread::after { display: none; animati
 }
 @media (max-width: 340px) { .ribbons { margin: 6px 4px 0; gap: 2px; } .pegs { gap: 2px; } .pegs button { min-width: 0; } }
 .bone-shop .shop-item > .buy { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The story's cutscenes (cut-stage.ts): taller than the old ones, so they fill more of a phone. */
+.cut-cv.new { aspect-ratio: 6 / 5; max-width: min(640px, calc(62vh * 1.2)); margin: 0 auto; border-color: #39304a; -webkit-mask-image: none; mask-image: none; }
+@media (max-height: 460px) { .cut-cv.new { max-width: calc(58vh * 1.2); } .cut-stage { padding-top: 0; gap: 4px; } }

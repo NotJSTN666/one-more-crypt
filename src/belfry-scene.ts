@@ -30,7 +30,7 @@ export interface BelfryView {
 }
 
 /** A sprite grown four times over with its corners kept clean (scale2x, twice), then lit from above. */
-function grow(img: HTMLCanvasElement): HTMLCanvasElement {
+export function grow(img: HTMLCanvasElement): HTMLCanvasElement {
   let w = img.width;
   let h = img.height;
   let src = new Uint32Array(img.getContext('2d')!.getImageData(0, 0, w, h).data.buffer.slice(0));

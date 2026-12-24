@@ -2332,5 +2332,15 @@ const T: Record<string, string> = {
   "Walk left": "Sola yürü",
   "Walk right": "Sağa yürü",
   "Your Crypt Hall": "Mahzen Salonun",
+  "Open gate": "Boş kapı",
+  "Playing": "Oynuyor",
+  "Ready": "Hazır",
+  "Not ready": "Hazır değil",
+  "+{0} waiting for the next one": "+{0} sonrakini bekliyor",
+  "The starting hall": "Başlangıç salonu",
+  "How deep everyone is": "Herkes ne kadar derinde",
+  "How deep everyone got": "Herkes ne kadar derine indi",
+  "The top three": "İlk üç",
+  "This week's grave": "Bu haftanın mezarı",
 };
 export default T;

@@ -2,6 +2,7 @@ import './style.css';
 import './rooms.css';
 import './belfry.css';
 import './hall.css';
+import './race.css';
 import { levelBadgeHtml, levelResultHtml } from './levels-ui';
 import { raceCode as runRaceCode } from './ghost-match';
 import { relicIcon, boonIcon, iconCanvas, iconsFromEmoji, restOffScreen } from './relic-icons';

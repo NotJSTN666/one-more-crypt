@@ -60,6 +60,8 @@ import { paintNames } from './name-style';
 import { namePickerHtml, namePreviewHtml, titlePickerHtml, wireNamePicker } from './name-picker';
 import { showPublicHall, titleName } from './hall';
 import { patronMarkHtml } from './patron';
+import { Podium, STEPS, type BoardKind } from './podium';
+import { newLook } from './new-look';
 import { levelBadgeHtml } from './levels-ui';
 import { HEAD_BY_ID, HEAT_WEEKLY, LOOK_BY_ID, PODIUM, TOP_TENTH, WEEKLY, rankFor, titleFxClass } from './progression';
 import { HERO_BY_ID, dailyHero, type HeroId } from './content';
@@ -1242,6 +1244,7 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
         const body = document.getElementById('board-body');
         if (screen !== 'board' || !body) return;
         body.innerHTML = nightBoardHtml(rows ?? [], p);
+        mountPodium(body, 'night', rows ?? []);
         paintBoardNames(body);
         body.querySelectorAll<HTMLElement>('[data-hall]').forEach((li) =>
           li.addEventListener('click', () => showPublicHall(li.dataset.hall!, () => showLeaderboard(back, 'night', BOARD_FIRST, p))),
@@ -1260,6 +1263,7 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
         if (screen !== 'board' || !body) return;
         const list = rows ?? [];
         body.innerHTML = hordeBoardHtml(list, horde < today);
+        mountPodium(body, 'horde', list);
         paintBoardNames(body);
         body.querySelectorAll<HTMLElement>('[data-hall]').forEach((li) =>
           li.addEventListener('click', () => showPublicHall(li.dataset.hall!, again)),
@@ -1285,6 +1289,7 @@ export function showLeaderboard(back: () => void, tab: Tab = 'today', limit = BO
         if (!body) return;
         const watchable = tab === 'endless' || tab === 'yesterday';
         body.innerHTML = boardHtml(b, uid, tab, n < BOARD_MORE, champs, period, watchable);
+        mountPodium(body, tab === 'endless' ? 'endless' : 'daily', b.rows);
         paintBoardNames(body);
         const rows = b.me ? [...b.rows, b.me] : b.rows;
         const day = tab === 'today' ? today : today - 1;
@@ -1368,14 +1373,58 @@ function boardPortrait(r: Pick<BoardRow, 'hero' | 'outfit_look' | 'outfit_head' 
   return url;
 }
 
+// ---------- the podium (podium.ts), from December 26, 2026 ----------
+
+let podium: Podium | null = null;
+
+type Standing = Pick<BoardRow, 'name' | 'hero' | 'outfit_look' | 'outfit_head' | 'outfit_aura' | 'title' | 'earned'> & { daily_no?: number; rank?: number };
+
+/** One of the first three: a plate under their step. `score` is the number they stand there for. */
+function plate(r: Standing, i: number, o: { me: boolean; score: string; small: string; relics?: string; marks?: string; watch?: boolean }): string {
+  const title = titleName(r.title);
+  return `<li class="pod p${i + 1}${o.me ? ' me' : ''}" data-hall="${esc(r.name)}" tabindex="0" title="Visit ${esc(r.name)}'s Hall">
+      <span class="pod-name"><span data-pname="${esc(r.name)}" style="color:${rankFor(Number(r.earned) || 0).color}">${esc(r.name)}</span></span>
+      <span class="pod-marks">${patronMarkHtml(r)}${levelBadgeHtml(r.earned)}${o.marks ?? ''}</span>
+      ${title ? `<em class="title-tag ${titleFxClass(r.title)}">${esc(title)}</em>` : ''}
+      <span class="pod-score">${o.score}</span>
+      <small>${o.small}</small>
+      ${o.relics ? `<span class="pod-relics">${o.relics}</span>` : ''}
+      ${o.watch ? watchButton(r.name, i) : ''}
+    </li>`;
+}
+
+const podiumHtml = (plates: string[]) => `<div id="podium-stage"></div><ol class="pods">${plates.join('')}${'<li class="pod free" aria-hidden="true"></li>'.repeat(3 - plates.length)}</ol>`;
+
+/** Stand the first three on their steps, dressed as they dress their heroes. */
+function mountPodium(root: ParentNode, kind: BoardKind, rows: Standing[]) {
+  const slot = root.querySelector('#podium-stage');
+  if (!slot) return;
+  if (!podium) {
+    podium = new Podium();
+    // (a tap on someone up there is a tap on their plate)
+    podium.canvas.addEventListener('click', (e) => {
+      const at = (e.offsetX / podium!.canvas.clientWidth) * podium!.W;
+      const i = STEPS.reduce((a, s, j) => (Math.abs(s.x - at) < Math.abs(STEPS[a].x - at) ? j : a), 0);
+      document.querySelector<HTMLElement>(`.pod.p${i + 1}`)?.click();
+    });
+  }
+  podium.show(kind, rows.slice(0, 3).map((r, i) => {
+    const hero = (r.hero && HERO_BY_ID[r.hero as HeroId] ? r.hero : r.daily_no ? dailyHero(r.daily_no) : 'knight') as HeroId;
+    return { hero, look: r.outfit_look && LOOK_BY_ID[r.outfit_look] ? r.outfit_look : '', head: r.outfit_head && HEAD_BY_ID[r.outfit_head] ? r.outfit_head : '', aura: r.outfit_aura ?? '', rank: r.rank ?? i + 1 };
+  }));
+  podium.mount(slot);
+}
+
 /** Today's Horde: each player's best score, with the wave it reached. */
 function hordeBoardHtml(rows: HordeRow[], watchable = false): string {
   if (!rows.length) return watchable ? '<p class="sub">Nobody held the crypt that day.</p>' : '<p class="sub">Nobody has held the crypt yet today. Be the first.</p>';
   const me = playerName();
   return `
     <p class="sub">${rows.length} ${rows.length === 1 ? 'defender' : 'defenders'} on the board</p>
+    ${newLook() ? podiumHtml(rows.slice(0, 3).map((r, i) => plate(r, i, { me: r.name === me, score: r.score.toLocaleString(), small: `<span>wave ${r.wave}</span><i class="sep"> · </i><span>${r.kills} kills</span>`, watch: watchable }))) : ''}
     <ol>${rows
       .map((r, i) => {
+        if (i < 3 && newLook()) return '';
         const hero = (HERO_BY_ID[r.hero as HeroId] ? r.hero : 'knight') as HeroId;
         const aura = auraClass(r.outfit_aura);
         const title = titleName(r.title);
@@ -1397,8 +1446,10 @@ function nightBoardHtml(rows: NightRow[], period: 'all' | 'week'): string {
   const time = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   return `
     <p class="sub">${rows.length} ${rows.length === 1 ? 'watcher' : 'watchers'} on the board</p>
+    ${newLook() ? podiumHtml(rows.slice(0, 3).map((r, i) => plate(r, i, { me: r.name === me, score: `💀 ${r.kills.toLocaleString()}`, small: `<span>${time(r.seconds)}</span><i class="sep"> · </i><span>level ${r.level}</span>` }))) : ''}
     <ol>${rows
       .map((r, i) => {
+        if (i < 3 && newLook()) return '';
         const hero = (HERO_BY_ID[r.hero as HeroId] ? r.hero : 'knight') as HeroId;
         const aura = auraClass(r.outfit_aura);
         const title = titleName(r.title);
@@ -1464,7 +1515,15 @@ function boardHtml(b: Board, uid: string | null, tab: Tab, canShowMore: boolean,
   const meOutside = b.me && !b.rows.some((r) => r.user_id === b.me!.user_id);
   return `
     <p class="sub">${b.total} ${b.total === 1 ? 'soul' : 'souls'} ${tab === 'endless' ? 'ranked' : 'descended'}</p>
-    <ol>${b.rows.map((r, i) => row(r, i)).join('')}</ol>
+    ${newLook() ? podiumHtml(b.rows.slice(0, 3).map((r, i) => plate(r, i, {
+      me: r.user_id === uid,
+      score: `${r.heat ? `<b class="heat-tag">🔥${Number(r.heat)}</b> ` : ''}F${r.floor}`,
+      small: `<span>${r.kills} kills</span>${r.seconds ? `<i class="sep"> · </i><span>⏱ ${playTime(r.seconds)}</span>` : ''}`,
+      relics: iconsFromEmoji(String(r.relics ?? '')),
+      marks: champs.has(r.user_id) ? ' <span class="reigning" title="Reigning champion: won yesterday\'s Daily Descent">👑</span>' : '',
+      watch: watchable,
+    }))) : ''}
+    <ol>${b.rows.map((r, i) => (i < 3 && newLook() ? '' : row(r, i))).join('')}</ol>
     ${canShowMore && b.total > b.rows.length ? `<button class="btn" id="board-more">Show more<small>${b.total <= BOARD_MORE ? `See all ${b.total}` : `Top ${BOARD_MORE} of ${b.total}`}</small></button>` : ''}
     ${meOutside ? `<ol class="mine">${row(b.me!, b.rows.length)}</ol>` : ''}`;
 }

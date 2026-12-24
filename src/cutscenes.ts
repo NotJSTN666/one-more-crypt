@@ -3,6 +3,8 @@
 // with a caption under it. Skippable, and with Calm motion on it shows its last frame, still.
 
 import { sfx } from './audio';
+import { cutStage } from './cut-stage';
+import { newLook } from './new-look';
 import { sprites } from './sprites';
 import { npcFigure } from './story';
 import { calmMotion, overlay, showOverlay } from './ui';
@@ -402,6 +404,7 @@ export function playScene(id: SceneId, done: () => void) {
       <button class="btn primary" id="cut-next" style="visibility:hidden">Continue ▸</button>
       <button class="link-btn" id="cut-skip">Skip</button>
     </div>`);
+  if (newLook()) return playNew(id, sc, done);
   const cv = overlay.querySelector<HTMLCanvasElement>('#cut-cv')!;
   const cap = overlay.querySelector<HTMLElement>('#cut-cap')!;
   const next = overlay.querySelector<HTMLButtonElement>('#cut-next')!;
@@ -451,4 +454,40 @@ export function playScene(id: SceneId, done: () => void) {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/** The same scene, sounds and captions, painted by cut-stage.ts. */
+function playNew(id: SceneId, sc: Scene, done: () => void) {
+  const cap = overlay.querySelector<HTMLElement>('#cut-cap')!;
+  const next = overlay.querySelector<HTMLButtonElement>('#cut-next')!;
+  let over = false;
+  let left = false;
+  const leave = () => {
+    if (left) return;
+    left = true;
+    done();
+  };
+  const end = () => {
+    if (over) return;
+    over = true;
+    next.style.visibility = 'visible';
+    next.focus({ preventScroll: true });
+  };
+  const played = new Set<number>();
+  const still = calmMotion();
+  const stage = cutStage(id, sc.label, sc.dur, (t) => {
+    if (left) return;
+    if (!still) (sc.sounds ?? []).forEach(([at, play], i) => {
+      if (t < at || played.has(i)) return;
+      played.add(i);
+      play();
+    });
+    const c = sc.caption(Math.min(t, sc.dur));
+    if (cap.textContent !== c) cap.textContent = c;
+    if (t >= sc.dur) end();
+  });
+  next.addEventListener('click', leave);
+  overlay.querySelector('#cut-skip')!.addEventListener('click', leave);
+  stage.canvas.addEventListener('click', () => (over ? leave() : end()));
+  stage.mount(overlay.querySelector('#cut-cv'));
 }

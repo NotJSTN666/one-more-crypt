@@ -3,9 +3,11 @@
 import { sfx } from './audio';
 import { dailyNumber } from './daily';
 import { DIG_FLOOR, DIGS_A_DAY, GOODS_SETS, HALF_SET, SPARE_SOULS, TRADE, canTrade, collected, digsLeft, giveSpare, goodsWeek, held, missing, spare, spares, trade, type GoodsPiece, type GoodsSet } from './goods';
+import { GH, GW, Grave, SPOTS } from './grave-scene';
 import { heroPortrait } from './hero';
 import { t } from './i18n';
-import { digGoods, keepGoods, meta } from './meta';
+import { digGoods, keepGoods, meta, outfitFor } from './meta';
+import { newLook } from './new-look';
 import { ONLINE, sendPiece } from './online';
 import { HEAD_BY_ID, LOOK_BY_ID } from './progression';
 import { icon } from './relic-icons';
@@ -93,6 +95,50 @@ export function goodsTitleHtml(today: number): string {
 
 let giveTo = '';
 
+// ---------- the grave itself (grave-scene.ts), from December 26, 2026 ----------
+
+let grave: Grave | null = null;
+
+/** The open grave, a place to tap for each of the six, and the card about the one tapped. */
+const graveHtml = (set: GoodsSet) => `<div class="grave" style="--tint:${set.tint}">
+    <div id="grave-stage"></div>
+    ${set.pieces.map((p, i) => `<button class="grave-spot" data-at="${i}" style="left:${(SPOTS[i][0] / GW) * 100}%;top:${(SPOTS[i][1] / GH) * 100}%" aria-label="${held(meta.goods, set, p.id) ? esc(p.name) : 'Still buried'}"></button>`).join('')}
+  </div>
+  <div id="grave-card" class="hall-card grave-card" aria-live="polite" style="--tint:${set.tint}"></div>`;
+
+function graveCard(set: GoodsSet, i: number): string {
+  const p = set.pieces[i];
+  const n = collected(meta.goods, set);
+  if (!p) {
+    const all = set.pieces.length;
+    return `<div class="hc-hint"><b>${n}/${all} pieces</b><span>${nextLine(set)}</span></div>`;
+  }
+  const c = held(meta.goods, set, p.id);
+  return `<span class="hc-art ${c ? '' : 'lost'}">${art(p)}</span><div><b>${c ? esc(p.name) : '???'}${c > 1 ? ` <em>×${c}</em>` : ''}</b><span>${c ? esc(p.note) : 'Still buried'}</span></div>`;
+}
+
+function mountGrave(set: GoodsSet) {
+  const slot = document.getElementById('grave-stage');
+  const card = document.getElementById('grave-card');
+  if (!slot || !card) return;
+  grave ??= new Grave();
+  const g = grave;
+  const n = collected(meta.goods, set);
+  const own = outfitFor(meta.hero);
+  g.show({ set, have: set.pieces.map((p) => held(meta.goods, set, p.id) > 0), hero: { id: meta.hero, look: n >= HALF_SET ? set.look : own.look, head: n >= set.pieces.length ? set.head : own.head } });
+  g.mount(slot);
+  const spots = overlay.querySelectorAll<HTMLButtonElement>('.grave-spot');
+  const tell = () => {
+    card.innerHTML = graveCard(set, g.picked);
+    spots.forEach((b, i) => b.setAttribute('aria-pressed', String(i === g.picked)));
+  };
+  spots.forEach((b, i) => b.addEventListener('click', () => {
+    g.picked = g.picked === i ? -1 : i;
+    tell();
+  }));
+  tell();
+}
+
 /** The whole set: whose it was, the pieces, what they earn, and the spares. */
 export function showGoods(back: () => void) {
   const today = dailyNumber();
@@ -122,10 +168,10 @@ export function showGoods(back: () => void) {
     <p class="news-tag">${w.daysLeft === 1 ? 'Last day' : `${w.daysLeft} days left`}</p>
     <h2>${esc(set.name)}</h2>
     <p class="sub">${esc(set.tale)}</p>
-    <div class="goods-grid" style="--tint:${set.tint}">${set.pieces.map((p) => {
+    ${newLook() ? graveHtml(set) : `<div class="goods-grid" style="--tint:${set.tint}">${set.pieces.map((p) => {
       const c = held(g, set, p.id);
       return `<div class="goods-cell ${c ? 'have' : 'lost'}">${art(p)}${c > 1 ? `<em>×${c}</em>` : ''}<b>${c ? esc(p.name) : '???'}</b><small>${c ? esc(p.note) : 'Still buried'}</small></div>`;
-    }).join('')}</div>
+    }).join('')}</div>`}
     <div class="goods-prizes">
       ${prize(HALF_SET, LOOK_BY_ID[set.look].name, set.look, '', 'Cloak')}
       ${prize(set.pieces.length, HEAD_BY_ID[set.head].name, set.look, set.head, 'Headwear')}
@@ -137,6 +183,7 @@ export function showGoods(back: () => void) {
       <p class="fine">Spares left when the week ends become ${SPARE_SOULS} Souls each.</p></div>` : ''}
     <p class="fine goods-later">Next Saturday: <b>${esc(next.name)}</b><br>Sets come round again, and you keep what you've found.${others.length ? `<br>${others.map((s) => `${esc(s.name)} ${collected(g, s)}/${s.pieces.length}`).join(' · ')}` : ''}</p>
     <button class="btn primary" id="back">Back</button>`);
+  mountGrave(set);
   on('#back', back);
   overlay.querySelector<HTMLInputElement>('#goods-to')?.addEventListener('input', (e) => (giveTo = (e.currentTarget as HTMLInputElement).value));
   overlay.querySelectorAll<HTMLButtonElement>('.goods-give').forEach((b) =>

@@ -1,0 +1,84 @@
+/* Crypt Race in the new look (race-scene.ts): the starting hall, the shafts, and a colour each. */
+
+.race-stage { margin: 4px auto 8px; }
+.race-lanes { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 520px; margin: -4px auto 12px; padding: 0; }
+.race-lanes li { display: grid; justify-items: center; align-content: start; gap: 5px; min-width: 0; padding: 8px 4px 7px; background: linear-gradient(color-mix(in srgb, var(--lane) 16%, var(--panel)), var(--panel)); border: 1px solid var(--line); border-top: 3px solid var(--lane); text-align: center; }
+.race-lanes li.ready { border-color: var(--heal); border-top-color: var(--lane); }
+.race-lanes b { max-width: 100%; font-weight: normal; font-size: 12px; line-height: 1.2; color: var(--lane); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.race-lanes em { font-style: normal; font-family: var(--read); font-size: 12px; line-height: 1.2; color: var(--muted); }
+.race-lanes li.ready em { color: var(--heal); }
+.race-lanes li.free { --lane: var(--line); background: none; border-style: dashed; border-top: 3px solid var(--line); }
+.race-lanes li.free b { color: var(--muted); }
+.race-more { margin: -4px 0 10px; font-family: var(--read); font-size: 13px; color: var(--muted); }
+
+/* the count, over the hall */
+.race-off { position: relative; }
+.race-off .race-count { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; pointer-events: none; }
+.race-off { margin-top: 118px; }
+@media (max-height: 560px) { .race-off { margin-top: 74px; } .race-off .race-count { font-size: 60px; } }
+
+/* the boards beside yours: a frame of stone, a colour each */
+#race-rivals.lanes { padding: 6px 7px 5px; background: linear-gradient(#241b30, #130d1b); border: 1px solid #5d4f7a; box-shadow: inset 0 1px 0 #7a6a9c, 0 6px 18px rgba(0, 0, 0, 0.6); }
+#race-rivals.lanes.big { max-width: 100%; }
+#race-rivals.lanes.big .race-rival { min-width: 0; }
+#race-rivals.lanes.big canvas { max-width: 100%; height: auto !important; }
+#race-rivals.lanes .race-rival { padding: 3px; margin: -1px; border-top: 2px solid var(--lane); background: rgba(0, 0, 0, 0.3); }
+#race-rivals.lanes .race-rival .race-name b { color: var(--lane); }
+#race-rivals.lanes .race-rival.lead .race-name b::before { content: '▲ '; font-size: 9px; }
+#race-rivals.lanes .race-rival.deeper { animation: race-deeper 0.9s ease-out; }
+@keyframes race-deeper { 0% { box-shadow: 0 0 0 2px var(--lane), 0 0 18px var(--lane); } 100% { box-shadow: 0 0 0 0 transparent, 0 0 0 transparent; } }
+.race-track { position: relative; height: 12px; margin: 7px 6px 2px; background: repeating-linear-gradient(90deg, #7a6a9c 0 1px, transparent 1px calc(100% / var(--floors, 4))) 0 50% / 100% 6px no-repeat, linear-gradient(#3a2f4e, #3a2f4e) 0 50% / 100% 2px no-repeat; border-right: 1px solid #7a6a9c; }
+.race-track i { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -5px; background: var(--lane); border: 1px solid #0c0812; transform: rotate(45deg); transition: left 0.5s cubic-bezier(0.3, 1.4, 0.6, 1); }
+.race-track i[data-lane='0'] { width: 10px; height: 10px; top: 0; margin-left: -6px; box-shadow: 0 0 8px var(--lane); }
+.race-track i.down { opacity: 0.45; }
+#race-rivals.lanes .race-clock { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
+#race-place { color: var(--muted); }
+#race-place.first { color: var(--gold); }
+
+/* the results: under the shafts, each row in its racer's colour */
+.race-result.lanes li { border-left: 4px solid var(--lane); }
+.race-result.lanes li b, .race-result.lanes li.me b { color: var(--lane); }
+html.calm .race-track i { transition: none; }
+html.calm #race-rivals.lanes .race-rival.deeper { animation: none; }
+@media (max-height: 700px) { .race-lanes { max-width: 340px; } }
+
+/* ---- The top of a leaderboard (podium.ts): three steps, and a plate under each ---- */
+.podium-stage { margin: 4px auto 0; cursor: pointer; }
+.board ol.pods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 520px; margin: -4px auto 12px; }
+.board .pods .pod { --metal: var(--line); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; margin: 0; padding: 8px 5px 9px; text-align: center; background: linear-gradient(color-mix(in srgb, var(--metal) 14%, var(--panel)), var(--panel)); border: 1px solid var(--line); border-top: 3px solid var(--metal); }
+.board .pods .p1 { --metal: #f2c14e; order: 2; }
+.board .pods .p2 { --metal: #cfd8e6; order: 1; }
+.board .pods .p3 { --metal: #d08a50; order: 3; }
+.board .pods .free { order: 3; background: none; border-style: dashed; border-top-color: var(--line); }
+.board .pods .free:nth-child(2) { order: 1; }
+.board .pods .me { border-color: var(--gold); border-top-color: var(--metal); }
+.pod-name { max-width: 100%; font-size: 13px; line-height: 1.3; }
+.pod-name > [data-pname] { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; padding: 2px 1px; }
+.pod-marks { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 18px; }
+.board .pod .title-tag { max-width: 100%; font-size: 11px; line-height: 1.25; }
+.pod-score { margin-top: auto; font-family: var(--gothic); font-size: 26px; line-height: 1; color: var(--metal); white-space: nowrap; }
+.board .pods .p2 .pod-score, .board .pods .p3 .pod-score { font-size: 23px; }
+.board .pod small { margin: 0; line-height: 1.35; }
+.pod-relics { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-height: 40px; overflow: hidden; font-size: 15px; }
+.board .pod .watch-btn { width: 100%; margin-top: 4px; }
+@media (max-height: 700px) { .board ol.pods, .room-stage.podium-stage { max-width: 400px; } }
+@media (max-height: 460px) { .board ol.pods, .room-stage.podium-stage { max-width: 320px; } }
+
+/* ---- This week's grave (grave-scene.ts) ---- */
+.grave { position: relative; max-width: 520px; margin: 4px auto 0; }
+.grave .grave-stage { max-width: none; margin: 0; }
+.grave-spot { position: absolute; width: 20%; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.grave-spot:focus-visible { outline: 2px solid var(--gold); }
+.hall-card.grave-card { border-color: color-mix(in srgb, var(--tint) 45%, var(--line)); }
+.grave-card .hc-art .ri { width: 48px; height: 48px; }
+.grave-card .hc-art.lost .ri { filter: brightness(0) invert(0.32) sepia(0.4) hue-rotate(220deg); opacity: 0.7; }
+.grave-card .hc-hint b, .grave-card span b { font-size: inherit; }
+.grave-card > div > b { font-size: 16px; }
+@media (max-height: 700px) { .grave { max-width: 340px; } }
+@media (max-height: 460px) { .grave { max-width: 260px; } }
+/* Room for your own board: no strip on a short phone, and on a sideways one the rivals go beside the pad. */
+@media (max-height: 700px) { #race-rivals.lanes:not(.big) .race-track { display: none; } }
+@media (max-height: 460px) and (min-width: 600px) {
+  #race-rivals.lanes:not(.big) { left: auto; right: calc(8px + env(safe-area-inset-right, 0px)); top: 56px; bottom: auto; transform: scale(0.52); transform-origin: top right; }
+}
+@media (max-height: 460px) and (min-width: 800px) { #race-rivals.lanes:not(.big) { transform: scale(0.74); } }

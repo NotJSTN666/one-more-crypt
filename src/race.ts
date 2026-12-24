@@ -21,11 +21,14 @@
 // A race run is its own thing: never saved, never on a leaderboard, no feats. It pays a few
 // Souls at the end. Nothing here needs a table: it's all one live channel per room.
 
-import { HERO_BY_ID } from './content';
+import { HERO_BY_ID, type HeroId } from './content';
 import { Game } from './game';
 import { codeSeed, ghostOrder, ghostPace, ghostSchedule, MOVE_MS, movesBy, RACE_MS, raceTarget } from './ghost-match';
 import { ONLINE, callForRacers, ghostBySeed, ghostsOf, playersEarned, livePlayers as onlinePlayers, onLiveCall as onlineCall, onLivePlayers as onlinePlayersChange, raceGhosts, raceLink, refreshLiveTag, sendLiveCall as onlineSend, setLiveTag, type LivePlayer, type RaceGhost, type RaceLink } from './online';
 import { askLevels, knownBadgeHtml, levelBadgeHtml, levelResultHtml } from './levels-ui';
+import { outfitFor } from './meta';
+import { newLook } from './new-look';
+import { LANES, Shafts, StartHall, type Runner } from './race-scene';
 import { Renderer } from './render';
 import { copyText, siteUrl } from './share';
 import { esc, hideOverlay, on, overlay, showOverlay, toast } from './ui';
@@ -120,6 +123,8 @@ interface Race {
   calledOut: boolean;
   /** Who I've invited from here, and when (and whether they said not now). */
   invited: Map<string, { at: number; no: boolean }>;
+  /** The colour each of the others in the lobby stands in. */
+  lanes: Map<string, number>;
   /** Things to stop when this race, room or lobby is left. */
   cleanup: (() => void)[];
 }
@@ -143,7 +148,7 @@ function blank(code: string, kind: Race['kind'], role: Race['role']): Race {
   return {
     code, kind, role, link: null, seed: 0, head: '', rivals: [], phase: 'lobby', startAt: 0, mine: null,
     lastSent: 0, lastSentLen: -1, timer: 0, since: Date.now(), waiting: new Map(), ready: false,
-    away: false, called: false, calledOut: false, invited: new Map(), cleanup: [],
+    away: false, called: false, calledOut: false, invited: new Map(), lanes: new Map(), cleanup: [],
   };
 }
 
@@ -223,6 +228,42 @@ async function openLink(code: string, id: string, onMsg: (from: string, msg: Rec
 
 // ---------- the menu ----------
 
+// ---------- the pictures (race-scene.ts), from December 26, 2026 ----------
+
+let hall: StartHall | null = null;
+let shafts: Shafts | null = null;
+const HALL_SLOT = '<div id="race-stage"></div>';
+const hallOnly = () => (newLook() ? HALL_SLOT : '');
+
+/** Draw the starting hall where the slot is. */
+function standAt(runners: (Runner | null)[], hero: HeroId | null = null, left: (() => number) | null = null) {
+  const slot = document.getElementById('race-stage');
+  if (!slot) return;
+  hall ??= new StartHall('The starting hall');
+  hall.show(runners, hero, left);
+  hall.mount(slot);
+}
+
+const heroOf = (head: string) => Game.parseLog(head).config.hero;
+/** How I dress the hero a race was dealt. */
+const mine = (hero: HeroId) => ({ look: outfitFor(hero).look, head: outfitFor(hero).head });
+
+/** Everyone in this race: me first, in gold, then the rivals in the order their boards are in. */
+function runnersOf(r: Race, me: Result, live: boolean): Runner[] {
+  const hero = heroOf(r.head);
+  const all = [{ res: me, me: true, ghost: false }, ...r.rivals.map((v) => ({ res: standing(v), me: false, ghost: r.kind === 'ghost' }))];
+  const best = all.map((a) => a.res).reduce((a, b) => (better(b, a) ? b : a));
+  return all.map((a, i) => ({ me: a.me, ghost: a.ghost, lane: i, floor: a.res.floor, dead: a.res.dead, won: !live && !better(best, a.res), ...(a.me ? mine(hero) : {}) }));
+}
+
+function showShafts(r: Race, me: Result, live: boolean) {
+  const slot = document.getElementById('race-shafts') ?? (live ? shafts?.canvas.isConnected && shafts.canvas : null);
+  if (!slot) return;
+  if (slot !== shafts?.canvas) shafts = new Shafts(live ? 'How deep everyone is' : 'How deep everyone got');
+  shafts!.show(runnersOf(r, me, live), heroOf(r.head), live);
+  if (slot !== shafts!.canvas) shafts!.mount(slot);
+}
+
 /** The race menu: join the open race, race a ghost, or make a private room. */
 export function showRaceMenu() {
   if (!host) return;
@@ -232,6 +273,7 @@ export function showRaceMenu() {
   showOverlay('race', `
     <button class="btn back-top" id="back">← Back</button>
     <h2>⚔️ Crypt Race</h2>
+    ${hallOnly()}
     <p class="sub">Up to four players, the same crypt, the same random hero, at the same time. You see each other play. Deepest floor in five minutes wins.</p>
     <button class="btn primary" id="race-join-open">⚔️ Join a race<small>Jump in with whoever is waiting. It starts when everyone is ready, or when four are in.</small></button>
     <button class="btn" id="race-ghost">👻 Race a ghost<small>A real player's run, played back beside you. Always ready.</small></button>
@@ -253,6 +295,7 @@ export function showRaceMenu() {
     <h3 class="shop-head">🌿 Race prizes <small>${host.prizes().laurels} Laurels</small></h3>
     <p class="fine">Racing earns Laurels: 3 for winning against players, 1 for finishing a race, 1 for beating a ghost. They unlock trails and finishers you can't get anywhere else.</p>
     <ul class="race-prizes">${host.prizes().list.map((z) => `<li class="${z.owned ? 'got' : ''}"><span>${z.owned ? '✓' : z.at}</span>${z.emoji} <b>${esc(z.name)}</b><small>${z.what}</small></li>`).join('')}</ul>`);
+  standAt([0, 1, 2, 3].map((lane) => ({ me: lane === 0, lane })));
   on('#back', () => host!.backToMenu());
   on('#race-join-open', () => void joinLobby());
   on('#race-open', () => void openRoom());
@@ -337,6 +380,33 @@ function lobbyOrder(r: Race, myId: string): { id: string; name: string; since: n
 /** A racer's level badge ('' until it's known; the lobby is redrawn every second, so it follows). */
 const lobbyBadge = (mine: boolean, name: string) => (mine ? levelBadgeHtml(host!.earned()) : knownBadgeHtml('name', name));
 
+/** Who stands at each gate: the longest waiting first. Me in gold; the others keep the next colours. */
+function atGates(r: Race, racers: { id: string; ready: boolean; away: boolean }[], myId: string): (Runner | null)[] {
+  const lanes = laneOf(r, racers.filter((p) => p.id !== myId).map((p) => p.id));
+  return [0, 1, 2, 3].map((i) => {
+    const p = racers[i];
+    return p ? { me: p.id === myId, lane: p.id === myId ? 0 : lanes.get(p.id)!, ready: p.ready, away: p.away } : null;
+  });
+}
+
+/** The colour each of the others has, kept for as long as they're here. */
+function laneOf(r: Race, ids: string[]): Map<string, number> {
+  for (const id of r.lanes.keys()) if (!ids.includes(id)) r.lanes.delete(id);
+  for (const id of ids) if (!r.lanes.has(id)) r.lanes.set(id, [1, 2, 3].find((n) => ![...r.lanes.values()].includes(n)) ?? 3);
+  return r.lanes;
+}
+
+/** A plate under each gate: who is there, their level, and whether they're ready. */
+function lanesHtml(r: Race, racers: { id: string; name: string; ready: boolean; away: boolean }[], myId: string, all: number): string {
+  const at = atGates(r, racers, myId);
+  const plates = at.map((g, i) => {
+    const p = racers[i];
+    if (!g || !p) return '<li class="free"><b>·</b><em>Open gate</em></li>';
+    return `<li class="${g.me ? 'me' : ''} ${p.ready ? 'ready' : ''}" style="--lane:${LANES[g.lane]}"><b class="${g.me ? '' : 'pname'}">${g.me ? 'You' : esc(p.name)}</b>${lobbyBadge(g.me, p.name)}<em>${p.away ? 'Playing' : p.ready ? '✓ Ready' : 'Not ready'}</em></li>`;
+  });
+  return `<ul class="race-lanes">${plates.join('')}</ul>${all > MAX_RACERS ? `<p class="race-more">+${all - MAX_RACERS} waiting for the next one</p>` : ''}`;
+}
+
 function drawLobby() {
   const r = race;
   if (!r || !host || r.role !== 'lobby' || r.phase !== 'lobby' || r.away) return;
@@ -353,7 +423,7 @@ function drawLobby() {
   showOverlay('race', `
     <h2>⚔️ The open race</h2>
     <p class="race-wait"><i></i>${here.length < 2 ? (alone ? 'Waiting for another racer…' : 'Waiting for the others to come back…') : notReady ? `${here.length} here · waiting on ${notReady} to ready up` : 'Everyone is ready!'}</p>
-    <ul class="race-list">${racers.map((p) => `<li class="${p.id === me.id ? 'me' : ''} ${p.ready ? 'ready' : ''}"><span>${esc(p.id === me.id ? `${p.name} (you)` : p.name)}${lobbyBadge(p.id === me.id, p.name)}</span><em>${p.away ? 'Playing · called when needed' : p.ready ? '✓ Ready' : 'Not ready'}</em></li>`).join('')}${order.length > MAX_RACERS ? `<li class="more">+${order.length - MAX_RACERS} waiting for the next one</li>` : ''}</ul>
+    ${newLook() ? HALL_SLOT + lanesHtml(r, racers, me.id, order.length) : `<ul class="race-list">${racers.map((p) => `<li class="${p.id === me.id ? 'me' : ''} ${p.ready ? 'ready' : ''}"><span>${esc(p.id === me.id ? `${p.name} (you)` : p.name)}${lobbyBadge(p.id === me.id, p.name)}</span><em>${p.away ? 'Playing · called when needed' : p.ready ? '✓ Ready' : 'Not ready'}</em></li>`).join('')}${order.length > MAX_RACERS ? `<li class="more">+${order.length - MAX_RACERS} waiting for the next one</li>` : ''}</ul>`}
     <button class="btn ${r.ready ? '' : 'primary'}" id="race-ready">${r.ready ? '↩ Not ready<small>Wait for more racers to join</small>' : '✅ Ready up<small>The race starts when everyone here is ready</small>'}</button>
     ${here.length < 2 ? '<button class="btn" id="race-away">🎮 Play while you wait<small>Your place is kept. We\'ll call you the moment someone joins.</small></button>' : ''}
     <p class="fine">${alone ? (r.calledOut ? 'Players with race alerts on have been told you\'re waiting.' : waited >= 20 ? 'Quiet down here right now. Invite someone below, play while you wait, or race a ghost.' : 'Everyone online has been told you\'re here. Ready up now, or hold off to let more join.') : `Want more racers? Hold off readying up. With ${MAX_RACERS} here it starts straight away.`}</p>
@@ -361,6 +431,7 @@ function drawLobby() {
     ${alone ? '<button class="btn" id="race-ghost">👻 Race a ghost instead</button>' : ''}
     <button class="btn" id="back">Leave</button>`);
   overlay.scrollTop = top;
+  standAt(atGates(r, racers, me.id));
   wireInvites(r);
   on('#race-away', () => goAway(r));
   on('#race-ready', () => {
@@ -1026,9 +1097,14 @@ function countdown(ms: number) {
     const n = Math.ceil(left / 1000);
     showOverlay('race', `
       <h2>⚔️ You <small>vs</small> ${esc(names(r))}</h2>
+      ${newLook() ? `<div class="race-off">${HALL_SLOT}<p class="race-count">${n > 3 ? 'Ready' : n}</p></div>` : ''}
       <p class="sub">${r.kind === 'ghost' ? 'A recorded run by a real player. ' : ''}Same crypt, same hero. Deepest floor in five minutes wins.</p>
       <p class="race-hero">${r.kind === 'ghost' ? 'Their hero' : 'This race\'s hero'}: <b>${esc(raceHero(r.head))}</b></p>
-      <p class="race-count">${n > 3 ? 'Ready' : n}</p>`);
+      ${newLook() ? '' : `<p class="race-count">${n > 3 ? 'Ready' : n}</p>`}`);
+    if (newLook()) {
+      const hero = heroOf(r.head);
+      standAt([{ me: true, lane: 0, ...mine(hero) }, ...r.rivals.map((_, i) => ({ me: false, lane: i + 1, ghost: r.kind === 'ghost' }))], hero, () => Math.max(0, r.startAt - Date.now()));
+    }
     window.setTimeout(tick, 200);
   };
   tick();
@@ -1057,11 +1133,14 @@ function begin() {
   const rack = document.createElement('aside');
   rack.id = 'race-rivals';
   rack.dataset.n = String(r.rivals.length);
-  rack.innerHTML = `<div class="race-boards"></div><p class="race-clock" id="race-clock">5:00</p>`;
+  const fresh = newLook();
+  rack.classList.toggle('lanes', fresh);
+  rack.innerHTML = `<div class="race-boards"></div>${fresh ? `<div class="race-track" id="race-track" aria-hidden="true">${[...r.rivals.map((_, i) => i + 1), 0].map((i) => `<i data-lane="${i}" style="--lane:${LANES[i]}"></i>`).join('')}</div>` : ''}<p class="race-clock">${fresh ? '<span id="race-place"></span>' : ''}<span id="race-clock">5:00</span></p>`;
   document.body.appendChild(rack);
-  for (const v of r.rivals) {
+  for (const [i, v] of r.rivals.entries()) {
     v.el = document.createElement('div');
     v.el.className = 'race-rival';
+    v.el.style.setProperty('--lane', LANES[i + 1]);
     v.el.innerHTML = `<p class="race-name"><b>${esc(v.name)}</b><span>floor 1</span></p><canvas></canvas>`;
     rack.querySelector('.race-boards')!.appendChild(v.el);
     v.renderer = new Renderer(v.el.querySelector('canvas')!, true);
@@ -1123,7 +1202,7 @@ export function raceFrame(dt: number) {
   const cl = document.getElementById('race-clock');
   if (cl) {
     cl.textContent = clock(Math.max(0, left));
-    cl.classList.toggle('late', left < 30000);
+    cl.parentElement!.classList.toggle('late', left < 30000);
   }
   // ---- my own run, sent as it grows (a few times a second at most) ----
   const g = host.game();
@@ -1134,6 +1213,7 @@ export function raceFrame(dt: number) {
   }
   // ---- is it over? ----
   const all = r.rivals.map(standing);
+  if (newLook()) track(r, r.mine ?? { floor: g.floor, kills: g.kills, dead: false }, all);
   if (r.phase === 'run') {
     // Time's up; or every rival is down and I've gone deeper than any of them got.
     if (left <= 0 || (all.length > 0 && all.every((s) => s.dead && g.floor > s.floor))) {
@@ -1146,6 +1226,38 @@ export function raceFrame(dt: number) {
     if (left <= 0 || all.every((s) => s.dead || s.floor > mine.floor)) finish();
     else updateWatch();
   }
+}
+
+/** The strip under the boards: everyone's floor, left to right, and my place in it all. */
+function track(r: Race, me: Result, all: Result[]) {
+  const box = document.getElementById('race-track');
+  if (!box) return;
+  const key = [me, ...all].map((s) => `${s.floor}${s.dead ? 'x' : ''}:${s.kills}`).join(' ');
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const deep = Math.max(5, me.floor + 1, ...all.map((s) => s.floor + 1));
+  box.style.setProperty('--floors', String(deep - 1));
+  [me, ...all].forEach((s, i) => {
+    const dot = box.querySelector<HTMLElement>(`[data-lane="${i}"]`)!;
+    const was = dot.dataset.floor;
+    dot.style.left = `${((s.floor - 1) / (deep - 1)) * 100}%`;
+    dot.classList.toggle('down', s.dead);
+    dot.dataset.floor = String(s.floor);
+    // (a rival gone deeper: their board flashes in their colour)
+    if (i && was && was !== String(s.floor)) flash(r.rivals[i - 1].el);
+  });
+  all.forEach((s, i) => r.rivals[i].el?.classList.toggle('lead', better(s, me) && all.every((o, j) => j === i || better(s, o))));
+  const place = 1 + all.filter((s) => better(s, me)).length;
+  const at = document.getElementById('race-place')!;
+  at.textContent = `${place}/${all.length + 1}`;
+  at.classList.toggle('first', place === 1);
+}
+
+function flash(el: HTMLElement | null) {
+  if (!el) return;
+  el.classList.remove('deeper');
+  void el.offsetWidth;
+  el.classList.add('deeper');
 }
 
 /** The game says my run has ended: I fell (or gave up), or the race stopped it. */
@@ -1179,6 +1291,7 @@ function showWatch() {
   showOverlay('race', `
     <h2 class="dead">You have fallen</h2>
     <p class="sub">On floor ${r.mine.floor}. ${r.rivals.length === 1 ? `${esc(r.rivals[0].name)} is still going: if they pass floor ${r.mine.floor}, they win.` : 'The others are still going.'}</p>
+    ${newLook() ? '<div id="race-shafts"></div>' : ''}
     <div id="race-watch"></div>
     <p class="race-watch-line" id="race-watch-line"></p>
     <button class="btn primary" id="race-now">See the result now</button>
@@ -1202,6 +1315,7 @@ function updateWatch() {
   const r = race;
   const line = document.getElementById('race-watch-line');
   if (!r || !line) return;
+  if (newLook()) showShafts(r, r.mine!, true);
   const going = r.rivals.filter((v) => !standing(v).dead && v.game);
   line.textContent = going.map((v) => `${v.name}: floor ${v.game!.floor} · ${v.game!.player.hp}/${v.game!.player.maxHp} HP`).join('   ');
 }
@@ -1261,7 +1375,7 @@ function finish() {
   r.phase = 'over';
   for (const v of r.rivals) if (v.ghostEvery && !v.done) v.done = ghostEnd(r, v);
   const mine = r.mine;
-  const rows = [{ name: 'You', res: mine, me: true }, ...r.rivals.map((v) => ({ name: v.name, res: standing(v), me: false }))].sort((a, b) => (better(a.res, b.res) ? -1 : better(b.res, a.res) ? 1 : 0));
+  const rows = [{ name: 'You', res: mine, me: true, lane: 0 }, ...r.rivals.map((v, i) => ({ name: v.name, res: standing(v), me: false, lane: i + 1 }))].sort((a, b) => (better(a.res, b.res) ? -1 : better(b.res, a.res) ? 1 : 0));
   // My place: one more than the number who did better. Sharing first place is a draw.
   const place = 1 + r.rivals.filter((v) => better(standing(v), mine)).length;
   const tied = r.rivals.some((v) => level(standing(v), mine));
@@ -1274,9 +1388,10 @@ function finish() {
   showOverlay('race', `
     <h2 class="${place > 1 ? 'dead' : ''}">${title}</h2>
     <p class="sub">${r.kind === 'ghost' ? `Against the ghost of ${esc(r.rivals[0].name)}.` : `Against ${esc(names(r))}.`}</p>
-    <ol class="race-result">${rows.map((row, i) => {
+    ${newLook() ? '<div id="race-shafts"></div>' : ''}
+    <ol class="race-result ${newLook() ? 'lanes' : ''}">${rows.map((row, i) => {
       if (i === 0 || better(rows[i - 1].res, row.res)) rank = i + 1;
-      return `<li class="${row.me ? 'me' : ''} ${rank === 1 ? 'won' : ''}"><i>${rank}</i><b>${esc(row.name)}</b><span class="race-big">Floor ${row.res.floor}</span><small>${row.res.kills} kills · ${row.res.dead ? 'fell' : 'still standing'}</small></li>`;
+      return `<li class="${row.me ? 'me' : ''} ${rank === 1 ? 'won' : ''}" style="--lane:${LANES[row.lane]}"><i>${rank}</i><b>${esc(row.name)}</b><span class="race-big">Floor ${row.res.floor}</span><small>${row.res.kills} kills · ${row.res.dead ? 'fell' : 'still standing'}</small></li>`;
     }).join('')}</ol>
     <p class="earned-line"><b>+${pay} Souls</b>${got.laurels ? `<b class="laurels">+${got.laurels} 🌿 ${got.laurels === 1 ? 'Laurel' : 'Laurels'}</b>` : ''}</p>
     ${levelResultHtml(got.level.before, got.level.after)}
@@ -1284,6 +1399,7 @@ function finish() {
     <p class="fine">${got.next ? `🌿 ${got.total} Laurels · ${got.next.at - got.total} more for <b>${esc(got.next.name)}</b>` : `🌿 ${got.total} Laurels · every race prize is yours`}${got.laurels ? '' : r.kind === 'ghost' ? ' · beat the ghost to earn one' : ''}</p>
     <button class="btn primary" id="race-again">⚔️ Race again</button>
     <button class="btn" id="race-title">Title</button>`);
+  if (newLook()) showShafts(r, mine, false);
   const again = r.kind;
   on('#race-again', () => {
     leaveRace();

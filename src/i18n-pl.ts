@@ -2332,5 +2332,15 @@ const T: Record<string, string> = {
   "Walk left": "Idź w lewo",
   "Walk right": "Idź w prawo",
   "Your Crypt Hall": "Twoja Sala krypty",
+  "Open gate": "Wolna brama",
+  "Playing": "W grze",
+  "Ready": "Gotowe",
+  "Not ready": "Jeszcze nie",
+  "+{0} waiting for the next one": "+{0} czeka na następny",
+  "The starting hall": "Sala startowa",
+  "How deep everyone is": "Jak głęboko jest każdy",
+  "How deep everyone got": "Jak głęboko dotarł każdy",
+  "The top three": "Pierwsza trójka",
+  "This week's grave": "Grób tego tygodnia",
 };
 export default T;
