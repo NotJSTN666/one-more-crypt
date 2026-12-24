@@ -224,6 +224,37 @@ export function ultSound(hero: string) {
 
 export const sfx = {
   step: () => varied(0.08, () => tone(90, 0.05, 'triangle', 0.08)),
+  /** Walking about the Hollow: soft, since there's a lot of it. */
+  tread: (on: 'snow' | 'grass' | 'stone' | 'wood' = 'grass') =>
+    varied(0.14, () => {
+      if (on === 'snow') {
+        noiseAt(0, 0.07, 0.045, 'bandpass', 2600, 1300, 0.9);
+        noiseAt(0.045, 0.05, 0.03, 'bandpass', 3400, 1900, 1.2);
+      } else if (on === 'grass') noiseAt(0, 0.08, 0.03, 'bandpass', 1500, 800, 0.7);
+      else if (on === 'stone') {
+        noiseAt(0, 0.035, 0.05, 'bandpass', 1900, 900, 1.6);
+        tone(150, 0.04, 'triangle', 0.025, 95);
+      } else {
+        tone(125, 0.06, 'triangle', 0.05, 80);
+        noiseAt(0, 0.03, 0.03, 'lowpass', 900, 400);
+      }
+    }),
+  /** A door on old hinges, and the latch behind you. */
+  door: () => {
+    tone(210, 0.28, 'sawtooth', 0.012, 330);
+    noiseAt(0.05, 0.22, 0.03, 'bandpass', 700, 1100, 5);
+    tone(85, 0.12, 'triangle', 0.12, 50, 0.3);
+    noiseAt(0.3, 0.05, 0.07, 'lowpass', 1200, 300);
+  },
+  /** A crow going up: two rough calls and a clap of wings. */
+  crow: () =>
+    varied(0.1, () => {
+      for (const d of [0, 0.19]) {
+        tone(560, 0.13, 'sawtooth', 0.016, 400, d);
+        noiseAt(d, 0.13, 0.04, 'bandpass', 1250, 850, 3);
+      }
+      for (let i = 0; i < 5; i++) noiseAt(0.02 + i * 0.075, 0.045, 0.03, 'lowpass', 900, 300);
+    }),
   hit: () =>
     varied(0.07, () => {
       noise(0.08, 0.25, 2200);

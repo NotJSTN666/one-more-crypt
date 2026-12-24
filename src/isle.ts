@@ -401,7 +401,7 @@ export function drawIsleGround(ctx: CanvasRenderingContext2D, px: Px, isle: Isle
 }
 
 /** Every placed thing, back to front so taller ones overlap what's behind them. */
-export function drawIsleItems(ctx: CanvasRenderingContext2D, px: Px, placed: Placed[], t: number, homes?: Record<string, HomeLook>) {
+export function drawIsleItems(ctx: CanvasRenderingContext2D, px: Px, placed: Placed[], t: number, homes?: Record<string, HomeLook>, instead?: (id: string, X: number, Y: number, roof: string) => boolean) {
   const order = placed.map((p, i) => ({ p, i })).sort((a, b) => {
     const ha = size(ISLE_ITEM[a.p[0]]).h;
     const hb = size(ISLE_ITEM[b.p[0]]).h;
@@ -409,7 +409,10 @@ export function drawIsleItems(ctx: CanvasRenderingContext2D, px: Px, placed: Pla
     const wb = ISLE_ITEM[b.p[0]].walk ? 0 : 1;
     return wa - wb || a.p[2] + ha - (b.p[2] + hb) || a.i - b.i;
   });
-  for (const { p } of order) drawIsleItem(ctx, px, p[0], p[1] * T, p[2] * T, t, homes ? roofPaint(homes[homeKey(p)]?.roof) : '');
+  for (const { p } of order) {
+    const roof = homes ? roofPaint(homes[homeKey(p)]?.roof) : '';
+    if (!instead?.(p[0], p[1] * T, p[2] * T, roof)) drawIsleItem(ctx, px, p[0], p[1] * T, p[2] * T, t, roof);
+  }
 }
 
 /** A roof look's colour, or '' to keep the house's own. */

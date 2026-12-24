@@ -27,7 +27,7 @@ export interface NightField {
 }
 
 /** Smooth noise, 0 to 1: for snow and moss that lie in drifts instead of speckles. */
-function drift(x: number, y: number, salt: number): number {
+export function drift(x: number, y: number, salt: number): number {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   const fx = x - ix;
@@ -55,7 +55,7 @@ function isRoad(x: number, y: number, size: number): boolean {
   return Math.abs(edge - 17) < 0.6 && hash(x, y, 77) > 0.12;
 }
 
-function small(w: number, h: number, paint: (px: Px) => void): HTMLCanvasElement {
+export function small(w: number, h: number, paint: (px: Px) => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -98,7 +98,7 @@ function angel(px: Px, snow: boolean) {
 }
 
 /** An iron lamp post with a glass lantern. */
-function lampPost(px: Px, snow: boolean) {
+export function lampPost(px: Px, snow: boolean) {
   px(3, 25, 6, 2, '#15121c');
   px(4, 23, 4, 2, '#2c2738');
   px(5, 9, 2, 15, '#2c2738');
@@ -273,7 +273,7 @@ export function nightField(size: number, dress: Dress, look = '', grade?: (c: HT
 
 /** Round lights are drawn from small cached pictures: making a gradient for each would be slow. */
 const lightCache = new Map<string, HTMLCanvasElement>();
-function lightPicture(rgb: string): HTMLCanvasElement {
+export function lightPicture(rgb: string): HTMLCanvasElement {
   let c = lightCache.get(rgb);
   if (!c) {
     c = document.createElement('canvas');

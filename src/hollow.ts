@@ -7,6 +7,9 @@
 import { drawAura } from './aura';
 import { currentDress, darken, grave, groundFor, hash, lighten, night, paintGround, seasonWeather, setDress, tree, type Light } from './hollow-art';
 import { dailyHero } from './content';
+import { Crows, ITEM_LIGHT, OX, OY, building as built, cat, flames, gravePicture, isleGround, isleThing, lampPicture, lampSpots, lightRgb, nightTone, sceneGround, treePicture } from './hollow-scene';
+import { newLook } from './new-look';
+import { NightLight, groundFog, lightPicture, washed } from './night-art';
 import {
   HOME_CATS, ISLE_CATS, ISLE_DOCK, ISLE_ITEM, ISLE_ITEMS, ISLE_MAP, LAND, ROOM_ENTRY, ROOM_H, ROOM_MAP, ROOM_W, drawIsleGround, drawIsleItem, drawIsleItems, fits,
   homeKey, homeOf, isleIcon, isleSolid, itemAt, roomSolid, type IsleCat, type IsleState,
@@ -429,6 +432,8 @@ export interface HollowHooks {
   /** The bells are silent (Act II is over): Gravesend comes back out of doors. */
   peace?: () => boolean;
   quests: () => void;
+  /** The sounds of walking about: a step on this kind of ground, a door, a crow going up. */
+  sound?: (what: 'snow' | 'grass' | 'stone' | 'wood' | 'door' | 'crow') => void;
   /** Something built, picked up or bought on the isle. */
   built?: (what: 'place' | 'pickup' | 'land' | 'fail') => void;
   /** Grave Shift: whether it's open to this player, its shed and board, and sounds. */
@@ -1347,9 +1352,30 @@ function leaveVisit() {
 }
 
 /** The isle: its ground, what's built, the ferry, and while building a preview of what a tap will do. */
+function isleBase(ctx: CanvasRenderingContext2D, px: Px, isle: IsleState, t: number) {
+  const L = lookOf('ground', isle.ground);
+  ctx.drawImage(isleGround(L, ISLE_MAP, isle.land), 0, 0);
+  for (let y = 0; y < rows(); y++) {
+    for (let x = 0; x < cols(); x++) {
+      const g = ISLE_MAP[y][x];
+      if (g === '~') {
+        const w = Math.sin(t * 1.3 + x * 0.9 + y * 1.6);
+        ctx.globalAlpha = 0.4 + 0.3 * w;
+        px(x * TILE + 4 + Math.round(w * 2), y * TILE + 5, 5, 1, lighten(L.wave, 22));
+        px(x * TILE + 9 - Math.round(w * 2), y * TILE + 11, 4, 1, lighten(L.wave, 12));
+        ctx.globalAlpha = 1;
+        if (Math.sin(t * 2.1 + hash(x, y) * 40) > 0.95) shine(x * TILE + 3 + Math.floor(hash(x, y, 1) * 9), y * TILE + 8, 2, 1, L.foam, 0.8);
+      } else if (L.extra && g >= '0' && g <= '2' && Number(g) <= isle.land) drawGroundExtra(ctx, px, L, x, y, x * TILE, y * TILE, t);
+    }
+  }
+  // the ferry's lantern
+  lamp(14, 7 * TILE - 9, 44, '#ffc46a', 0.8);
+}
+
 function renderIsle(ctx: CanvasRenderingContext2D, px: Px, t: number) {
   const isle = isleData();
-  drawIsleGround(ctx, px, shownIsle(isle), t);
+  if (newLook()) isleBase(ctx, px, shownIsle(isle), t);
+  else drawIsleGround(ctx, px, shownIsle(isle), t);
   // the ferry, tied up at the end of the jetty
   const fy = 7 * TILE + 1 + Math.round(Math.sin(t * 1.5));
   px(2, fy, 26, 5, '#3a2818');
@@ -1372,7 +1398,7 @@ function renderIsle(ctx: CanvasRenderingContext2D, px: Px, t: number) {
     }
     ctx.globalAlpha = 1;
   }
-  drawIsleItems(ctx, px, isle.placed, t, shownHomes(isle));
+  drawIsleItems(ctx, px, isle.placed, t, shownHomes(isle), newLook() ? (id, X, Y, roof) => isleThing(ctx, id, X, Y, roof, shownIsle(isle).ground === 'snow') : undefined);
   buildPreview(ctx, px, t);
   sign(ctx, visiting ? 'BACK' : 'GRAVEYARD', 3 * TILE, 6 * TILE - 2, '#c9c3b2');
   // the isle's name, on a post where the jetty meets the land
@@ -1626,18 +1652,29 @@ function farmPanel() {
 }
 
 /** Plots, graves, the risen and the night, over the plot's ground. */
-function renderFarm(ctx: CanvasRenderingContext2D, px: Px, t: number) {
+function farmGround(ctx: CanvasRenderingContext2D, px: Px, t: number) {
   const s = graveState();
   const now = Date.now();
   PLOT_TILES.forEach((_, i) => drawPlot(ctx, px, s, i, now, t));
-  GRAVE_TILES.forEach((_, i) => drawGrave(ctx, px, s, i, now, t));
+  GRAVE_TILES.forEach((g, i) => {
+    drawGrave(ctx, px, s, i, now, t);
+    if (newLook() && isRestless(s, i, now)) lamp(g.x * TILE + 8, g.y * TILE + 8, 34, '#7fe08a', 0.7 + 0.2 * Math.sin(t * 3 + i));
+  });
   for (const r of risen) {
     const img = enemyFrames(r.kind).idle[Math.floor(t * 3) % 2].normal;
     ctx.globalAlpha = r.kind === 'wraith' ? 0.8 : 1;
     ctx.drawImage(img, r.x * TILE + 2, r.y * TILE + 2, 12, 12);
     ctx.globalAlpha = 1;
   }
-  drawNight(ctx, cols() * TILE, rows() * TILE, now);
+}
+
+function renderFarm(ctx: CanvasRenderingContext2D, px: Px, t: number) {
+  farmGround(ctx, px, t);
+  drawNight(ctx, cols() * TILE, rows() * TILE, Date.now());
+  farmFloats(ctx);
+}
+
+function farmFloats(ctx: CanvasRenderingContext2D) {
   const nowMs = performance.now();
   floats = floats.filter((f) => nowMs - f.t < 1400);
   for (const f of floats) {
@@ -1823,6 +1860,7 @@ function step(dx: number, dy: number) {
   moveTo(x, y);
   if (!door) return;
   path = [];
+  if (newLook() && ('out' in door || 'interior' in door)) hooks.sound?.('door');
   if ('out' in door) {
     return passThrough(() => {
       const back = outside ?? { area: 'graveyard', x: SPAWN.x, y: SPAWN.y };
@@ -1854,9 +1892,27 @@ function step(dx: number, dy: number) {
 }
 
 function moveTo(x: number, y: number) {
-  if (Math.abs(x - pos.x) + Math.abs(y - pos.y) === 1) trail = { x: pos.x, y: pos.y };
+  if (Math.abs(x - pos.x) + Math.abs(y - pos.y) === 1) {
+    trail = { x: pos.x, y: pos.y };
+    tread(x, y, x - pos.x, y - pos.y);
+  }
   pos.x = x;
   pos.y = y;
+}
+
+/** The crows about the place, and the prints left in the last one swept away. */
+const CROWS: Record<string, number> = { graveyard: 4, village: 2, kennels: 2, chapel: 4, cloister: 2, mere: 2, farm: 3 };
+let birdsAt = '';
+function birds(dt: number) {
+  if (birdsAt !== areaId) {
+    birdsAt = areaId;
+    prints = [];
+    puffs = [];
+    const spots: { x: number; y: number }[] = [];
+    if (CROWS[areaId]) for (let y = 2; y < rows() - 1; y++) for (let x = 1; x < cols() - 1; x++) if (at(x, y) === '.' && Math.abs(x - pos.x) + Math.abs(y - pos.y) > 3) spots.push({ x, y });
+    crows.settle(areaId, spots, CROWS[areaId] ?? 0);
+  }
+  if (crows.update(dt, draw.x * TILE + 8, draw.y * TILE + 12)) hooks.sound?.('crow');
 }
 
 /** Off a door tile onto the nearest open ground (doors face down, a few sit by a wall). */
@@ -2001,6 +2057,7 @@ function update(now: number, dt: number) {
   trailDraw.y += (trail.y - trailDraw.y) * Math.min(1, dt * 10);
   camX += (cameraTarget() - camX) * Math.min(1, dt * 6);
   if (folkArea !== areaId) callFolk();
+  if (newLook()) birds(dt);
   for (const f of folk) {
     if (now > f.next && !dialog) {
       f.next = now + 1800 + Math.random() * 2600;
@@ -2075,100 +2132,18 @@ function render(ctx: CanvasRenderingContext2D, t: number) {
     ctx.fillStyle = c;
     ctx.fillRect(x, y, w, h);
   };
+  if (newLook()) return renderScene(ctx, px, t);
   if (areaId === 'home') renderHome(ctx, px, t);
   else if (area().interior) renderInside(ctx, px, t);
   else if (area().isle) renderIsle(ctx, px, t);
   else renderOutside(ctx, px, t);
   if (area().farm) renderFarm(ctx, px, t);
 
-  // people, with a mark over anyone who has a quest for you (!) or is waiting to hear back (?)
-  for (const n of area().npcs ?? []) {
-    if (!hooks.npcPresent(n.id)) continue;
-    const X = n.x * TILE + 2;
-    const Y = n.y * TILE + 1 + Math.round(Math.sin(t * 2 + n.x) * 0.6);
-    px(X + 2, n.y * TILE + 13, 8, 2, 'rgba(0,0,0,0.4)');
-    ctx.globalAlpha = n.id === 'aldric' ? 0.75 + 0.15 * Math.sin(t * 3) : 1;
-    ctx.save();
-    if (pos.x < n.x) {
-      ctx.translate(X + 12, Y);
-      ctx.scale(-1, 1);
-      ctx.drawImage(npcFigure(n.id), 0, 0, 12, 12);
-    } else ctx.drawImage(npcFigure(n.id), X, Y, 12, 12);
-    ctx.restore();
-    ctx.globalAlpha = 1;
-    const mark = hooks.npcMarker(n.id);
-    if (mark) questMark(px, n.x * TILE, n.y * TILE - 5, mark, t);
-  }
-
-  // villagers out in the lanes
-  for (const f of folk) {
-    const moving = Math.abs(f.x - f.px) + Math.abs(f.y - f.py) > 0.05;
-    const X = f.px * TILE + 2;
-    const Y = f.py * TILE + 1 + (moving ? Math.round(Math.abs(Math.sin(t * 9)) * -1) : 0);
-    px(Math.round(X) + 2, Math.round(f.py * TILE) + 13, 8, 2, 'rgba(0,0,0,0.4)');
-    ctx.save();
-    if (f.face > 0) {
-      ctx.translate(Math.round(X) + 12, Math.round(Y));
-      ctx.scale(-1, 1);
-      ctx.drawImage(folkSprite(f.look), 0, 0, 12, 12);
-    } else ctx.drawImage(folkSprite(f.look), Math.round(X), Math.round(Y), 12, 12);
-    ctx.restore();
-  }
-
-  // ghosts of today's best, in the graveyard
-  if (areaId === 'graveyard') {
-    const daily = heroSprite(dailyHero(dailyNumber()), {}, []).white;
-    for (const g of ghosts) {
-      const bob = Math.sin(t * 2 + g.name.length) * 1;
-      ctx.globalAlpha = 0.45;
-      ctx.drawImage(daily, g.px * TILE + 2, g.py * TILE + 1 + bob, 12, 12);
-      ctx.globalAlpha = 1;
-      nameTag(ctx, g.name, g.px * TILE + 8, g.py * TILE + bob);
-    }
-  }
-
-  // the hound, one step behind
-  if (hooks.pet() && (trail.x !== pos.x || trail.y !== pos.y) && walkable(trail.x, trail.y) && !npcAt(trail.x, trail.y)) {
-    const frames = enemyFrames('hound');
-    const img = frames.idle[Math.floor(t * 2) % 2].normal;
-    const hx = snap(trailDraw.x * TILE) + 2;
-    const hy = snap(trailDraw.y * TILE) + 2;
-    px(hx + 2, hy + 11, 8, 2, 'rgba(0,0,0,0.35)');
-    ctx.save();
-    if (pos.x < trail.x) {
-      ctx.translate(hx + 12, hy);
-      ctx.scale(-1, 1);
-      ctx.drawImage(img, 0, 0, 12, 12);
-    } else ctx.drawImage(img, hx, hy, 12, 12);
-    ctx.restore();
-  }
-
-  // the player
-  const fit = outfitFor(meta.hero);
-  const hero = heroSprite(meta.hero, {}, [], fit.look, liveHead(fit.head)).normal;
-  // (on whole screen pixels, so the sprite doesn't shimmer as it moves)
+  const over: (() => void)[] = [];
+  for (const p of people(ctx, px, t, over)) p.draw();
+  for (const o of over) o();
   const hx = snap(draw.x * TILE) + 2;
   const hy = snap(draw.y * TILE) + 1;
-  px(hx + 2, hy + 12, 8, 2, 'rgba(0,0,0,0.4)');
-  drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'back', fit.head);
-  ctx.save();
-  if (facing < 0) {
-    ctx.translate(hx + 12, hy);
-    ctx.scale(-1, 1);
-    ctx.drawImage(hero, 0, 0, 12, 12);
-  } else ctx.drawImage(hero, hx, hy, 12, 12);
-  ctx.restore();
-  drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'front', fit.head);
-  // A cloak's faint motes, unless a proper aura is on.
-  const aura = fit.aura ? null : LOOK_BY_ID[fit.look]?.aura;
-  if (aura) {
-    for (let i = 0; i < 3; i++) {
-      const p = (t * 0.5 + i / 3) % 1;
-      ctx.globalAlpha = 0.8 * (1 - p);
-      px(hx + 2 + ((i * 4) % 9), hy + 10 - p * 12, 1, 1, aura);
-    }
-    ctx.globalAlpha = 1;
-  }
 
   // light: the night outside, lit by windows, doors, fires and you; a warm glow inside
   const W = cols() * TILE;
@@ -2202,6 +2177,619 @@ function render(ctx: CanvasRenderingContext2D, t: number) {
     }
     ctx.globalAlpha = 1;
   }
+}
+
+/** Something drawn among the rest, the ones standing nearest last. `y` is where its feet are. */
+interface Thing {
+  y: number;
+  draw: () => void;
+  /** Drawn again over the night, faintly. */
+  clear?: () => void;
+}
+
+/** Everyone here, for drawing. What must stay readable (names, marks) goes in `over`, drawn last. */
+function people(ctx: CanvasRenderingContext2D, px: Px, t: number, over: (() => void)[]): Thing[] {
+  const out: Thing[] = [];
+  const fresh = newLook();
+  const sprite = (img: HTMLCanvasElement, x: number, y: number, flip: boolean) => {
+    if (!flip) return ctx.drawImage(img, x, y, 12, 12);
+    ctx.save();
+    ctx.translate(x + 12, y);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, 12, 12);
+    ctx.restore();
+  };
+  const faint = (a: number, show: () => void) => () => {
+    ctx.globalAlpha = a;
+    show();
+    ctx.globalAlpha = 1;
+  };
+  // people, with a mark over anyone who has a quest for you (!) or is waiting to hear back (?)
+  for (const n of area().npcs ?? []) {
+    if (!hooks.npcPresent(n.id)) continue;
+    out.push({
+      y: n.y * TILE + 13,
+      draw: () => {
+        const Y = n.y * TILE + 1 + Math.round(Math.sin(t * 2 + n.x) * 0.6);
+        px(n.x * TILE + 4, n.y * TILE + 13, 8, 2, 'rgba(0,0,0,0.4)');
+        ctx.globalAlpha = n.id === 'aldric' ? 0.75 + 0.15 * Math.sin(t * 3) : 1;
+        sprite(npcFigure(n.id), n.x * TILE + 2, Y, pos.x < n.x);
+        ctx.globalAlpha = 1;
+      },
+      clear: faint(0.3, () => sprite(npcFigure(n.id), n.x * TILE + 2, n.y * TILE + 1 + Math.round(Math.sin(t * 2 + n.x) * 0.6), pos.x < n.x)),
+    });
+    const mark = hooks.npcMarker(n.id);
+    if (mark) over.push(() => questMark(px, n.x * TILE, n.y * TILE - 5, mark, t));
+  }
+
+  // villagers out in the lanes
+  for (const f of folk) {
+    out.push({
+      y: f.py * TILE + 13,
+      draw: () => {
+        const moving = Math.abs(f.x - f.px) + Math.abs(f.y - f.py) > 0.05;
+        const Y = f.py * TILE + 1 + (moving ? Math.round(Math.abs(Math.sin(t * 9)) * -1) : 0);
+        px(Math.round(f.px * TILE + 2) + 2, Math.round(f.py * TILE) + 13, 8, 2, 'rgba(0,0,0,0.4)');
+        sprite(folkSprite(f.look), Math.round(f.px * TILE + 2), Math.round(Y), f.face > 0);
+      },
+    });
+  }
+
+  // ghosts of today's best, in the graveyard
+  if (areaId === 'graveyard') {
+    const daily = heroSprite(dailyHero(dailyNumber()), {}, []).white;
+    for (const g of ghosts) {
+      const bob = Math.sin(t * 2 + g.name.length) * 1;
+      const show = () => {
+        const x = g.px * TILE + 2;
+        const y = g.py * TILE + 1 + bob;
+        if (!fresh) {
+          ctx.globalAlpha = 0.45;
+          ctx.drawImage(daily, x, y, 12, 12);
+        } else {
+          // cold light, clear at the head and trailing away to nothing at the feet
+          const img = washed(daily, '#a8dcff');
+          for (let r = 0; r < 12; r++) {
+            ctx.globalAlpha = 0.72 - Math.max(0, r - 5) * 0.1;
+            ctx.drawImage(img, 0, r, 12, 1, x + (r > 7 ? Math.sin(t * 4 + r + g.x) * (r - 7) * 0.3 : 0), y + r, 12, 1);
+          }
+        }
+        ctx.globalAlpha = 1;
+        nameTag(ctx, g.name, g.px * TILE + 8, g.py * TILE + bob);
+      };
+      if (fresh) {
+        lamp(g.px * TILE + 8, g.py * TILE + 7, 26, '#7fc8ff', 0.6);
+        over.push(show);
+      } else out.push({ y: g.py * TILE + 13, draw: show });
+    }
+  }
+
+  // the hound, one step behind
+  if (hooks.pet() && (trail.x !== pos.x || trail.y !== pos.y) && walkable(trail.x, trail.y) && !npcAt(trail.x, trail.y)) {
+    const img = enemyFrames('hound').idle[Math.floor(t * 2) % 2].normal;
+    const hx = snap(trailDraw.x * TILE) + 2;
+    const hy = snap(trailDraw.y * TILE) + 2;
+    out.push({
+      y: hy + 11,
+      draw: () => {
+        px(hx + 2, hy + 11, 8, 2, 'rgba(0,0,0,0.35)');
+        sprite(img, hx, hy, pos.x < trail.x);
+      },
+    });
+  }
+
+  // the player
+  const fit = outfitFor(meta.hero);
+  const self = heroSprite(meta.hero, {}, [], fit.look, liveHead(fit.head));
+  // (on whole screen pixels, so the sprite doesn't shimmer as it moves)
+  const hx = snap(draw.x * TILE) + 2;
+  const hy = snap(draw.y * TILE) + 1;
+  // Between squares they stride, one foot then the other.
+  const left = Math.abs(draw.x - pos.x) + Math.abs(draw.y - pos.y);
+  const stride = fresh && left > 0.04 && left < 1.5 ? (left < 0.5 === odd ? 'a' : 'b') : null;
+  const hop = stride && left > 0.25 && left < 0.75 ? 1 : 0;
+  out.push({
+    y: hy + 12.5,
+    draw: () => {
+      px(hx + 2, hy + 12, 8, 2, 'rgba(0,0,0,0.4)');
+      drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'back', fit.head);
+      sprite((stride ? self.pose(stride) : self).normal, hx, hy - hop, facing < 0);
+      drawAura(ctx, fit.aura, hx + 6, hy + 12, 12, t, 'front', fit.head);
+      // A cloak's faint motes, unless a proper aura is on.
+      const aura = fit.aura ? null : LOOK_BY_ID[fit.look]?.aura;
+      if (!aura) return;
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.5 + i / 3) % 1;
+        ctx.globalAlpha = 0.8 * (1 - p);
+        px(hx + 2 + ((i * 4) % 9), hy + 10 - p * 12, 1, 1, aura);
+      }
+      ctx.globalAlpha = 1;
+    },
+    clear: faint(0.5, () => sprite((stride ? self.pose(stride) : self).normal, hx, hy - hop, facing < 0)),
+  });
+  return out;
+}
+
+// ---------- the new look ----------
+// The place is painted in full colour, everything standing in it nearest last; then the night is
+// laid over it, brightest where something burns; then what gives light itself, the air, and names.
+
+const dusk = new NightLight();
+const crows = new Crows();
+/** Which foot the hero is on. */
+let odd = false;
+/** Prints in the snow, and what a step kicks up. */
+let prints: { x: number; y: number; at: number; across: boolean }[] = [];
+let puffs: { x: number; y: number; vx: number; vy: number; at: number; c: string }[] = [];
+/** Things that shine over the dark: window panes, lamp flames, fairy lights. */
+let shining: { x: number; y: number; w: number; h: number; c: string; a: number }[] = [];
+/** How strongly the old drawing's lights count in the new light. */
+const OLD_LIGHT = 3.2;
+const lamp = (x: number, y: number, r: number, color: string, a: number) => lights.push({ x, y, r, color, a: a / OLD_LIGHT });
+const shine = (x: number, y: number, w: number, h: number, c: string, a = 1) => shining.push({ x, y, w, h, c, a });
+
+const isPathTile = (c: string) => c === ':' || Boolean(area().doors[c]) || EXIT_KEYS.includes(c);
+
+/** What's carved over each door, and who builds in timber. */
+const TRADES: Record<string, [string, boolean?]> = {
+  'graveyard:D': ['skull'], 'graveyard:E': ['stair'], 'graveyard:F': ['anvil'], 'graveyard:O': ['skull'], 'graveyard:H': ['crown'],
+  'graveyard:G': ['book'], 'graveyard:R': ['cloak', true], 'graveyard:M': ['spade', true], 'village:A': ['mug', true], 'village:K': ['hammer'],
+  'village:N': ['herb', true], 'village:Q': ['', true], 'kennels:Z': ['paw', true], 'cloister:A': ['candle', true], 'cloister:D': ['bell'], 'cloister:I': ['cross'], 'farm:S': ['spade', true],
+};
+
+/** What's underfoot, for the sound of it. */
+function underfoot(x: number, y: number): 'snow' | 'grass' | 'stone' | 'wood' {
+  if (area().interior) return 'wood';
+  const c = at(x, y);
+  if (area().isle) return c === ':' || c === '<' ? 'wood' : 'grass';
+  if (isPathTile(c)) return 'stone';
+  return currentDress() === 'midwinter' ? 'snow' : 'grass';
+}
+
+/** A step taken: a sound, a print if there's snow to take it, and a little kicked up. */
+function tread(x: number, y: number, dx: number, dy: number) {
+  if (!newLook()) return;
+  odd = !odd;
+  const on = underfoot(x, y);
+  hooks.sound?.(on);
+  const now = performance.now();
+  const X = x * TILE + 8;
+  const Y = y * TILE + 13;
+  if (on === 'snow') {
+    for (const k of [0, 1]) prints.push({ x: X + (dx ? -dx * k * 8 : k ? 2 : -2), y: Y + (dy ? -dy * k * 8 : k ? 1 : -1), at: now, across: Boolean(dx) });
+    if (prints.length > 120) prints.splice(0, prints.length - 120);
+  }
+  if (calmMotion() || on === 'wood' || on === 'stone') return;
+  for (let i = 0; i < 3; i++) puffs.push({ x: X + (i - 1) * 2, y: Y, vx: -dx * 6 + (Math.random() - 0.5) * 14, vy: -8 - Math.random() * 10, at: now, c: on === 'snow' ? '#dbe6f8' : '#7d8a5c' });
+  if (puffs.length > 40) puffs.splice(0, puffs.length - 40);
+}
+
+function renderScene(ctx: CanvasRenderingContext2D, px: Px, t: number) {
+  const W = cols() * TILE;
+  const H = rows() * TILE;
+  const here = area();
+  const indoors = Boolean(here.interior);
+  const dress = seasonDress(centralDate());
+  setDress(dress);
+  const still = calmMotion();
+  const over: (() => void)[] = [];
+  const things: Thing[] = [];
+  lights = [];
+  shining = [];
+  // (the farm's own hands: the plots and graves lie flat, under everyone)
+  if (areaId === 'home') renderHome(ctx, px, t);
+  else if (indoors) renderInside(ctx, px, t);
+  else if (here.isle) renderIsle(ctx, px, t);
+  else sceneOutside(ctx, px, t, dress, things, over);
+  if (here.farm) farmGround(ctx, px, t);
+
+  // prints, filling in again slowly
+  const now = performance.now();
+  if (!indoors) {
+    prints = prints.filter((p) => now - p.at < 16000);
+    for (const p of prints) {
+      ctx.globalAlpha = 0.55 * (1 - (now - p.at) / 16000);
+      px(p.x, p.y, p.across ? 2 : 1, p.across ? 1 : 2, '#4a5878');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const folks = people(ctx, px, t, over);
+  things.push(...folks);
+  crows.each(false, (y, paint) => things.push({ y, draw: () => paint(px, t) }));
+  things.sort((a, b) => a.y - b.y);
+  for (const th of things) th.draw();
+  puffs = puffs.filter((p) => now - p.at < 420);
+  for (const p of puffs) {
+    const s = (now - p.at) / 1000;
+    ctx.globalAlpha = 1 - s / 0.42;
+    px(p.x + p.vx * s, p.y + p.vy * s + 40 * s * s, 1, 1, p.c);
+  }
+  ctx.globalAlpha = 1;
+
+  // the light
+  const hx = draw.x * TILE + 8;
+  const hy = draw.y * TILE + 8;
+  const placed = areaId === 'home' ? (room ? isleData().rooms[room] ?? [] : []) : here.isle ? isleData().placed : [];
+  for (const [id, x, y] of placed) {
+    const l = ITEM_LIGHT[id];
+    if (l) lamp(x * TILE + l[0], y * TILE + l[1], l[2] + Math.sin(t * 8 + x * 3) * 1.5, l[3], l[4]);
+  }
+  // (while building, the lamps are up, so you can see what you're doing)
+  if (!build) {
+    const tone: [number, number, number] = indoors
+      ? areaId === 'smithy' ? [150, 154, 190] : areaId === 'chapel-in' ? [152, 164, 202] : areaId === 'cell' ? [154, 170, 154] : areaId === 'home' ? [176, 160, 176] : [176, 152, 170]
+      : here.isle ? [150, 160, 212]
+      : here.farm && !isNight(Date.now()) ? [196, 186, 196]
+      : nightTone(areaId, dress);
+    dusk.begin(W, H, tone);
+    if (!indoors) {
+      // the moon through breaks in the cloud, moving over the ground
+      const m = still ? 0 : t;
+      for (let i = 0; i < 3; i++) {
+        const x = ((((m * 3.2 + i * 151) % (W + 200)) + W + 200) % (W + 200)) - 100;
+        dusk.add(x, H * (0.24 + i * 0.27) + Math.sin(m * 0.09 + i) * 14, 86, '118,136,200', 0.42);
+      }
+    }
+    lamp(hx, hy, indoors ? 40 : 46, '#ffd9a0', indoors ? 0.34 : 0.5);
+    for (const l of lights) dusk.add(l.x, l.y, l.r, lightRgb(l.color), l.a * OLD_LIGHT);
+    dusk.lay(ctx);
+    // a little of each light hangs in the air around it
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = true;
+    for (const l of lights) {
+      const a = l.a * OLD_LIGHT * 0.13;
+      if (a < 0.03 || l.x === hx) continue;
+      ctx.globalAlpha = Math.min(0.2, a);
+      ctx.drawImage(lightPicture(lightRgb(l.color)), l.x - l.r * 0.7, l.y - l.r * 0.7, l.r * 1.4, l.r * 1.4);
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+  // everyone stands out a little from the dark, so you never lose yourself in it
+  if (!build) for (const p of folks) p.clear?.();
+  for (const s of shining) {
+    ctx.globalAlpha = s.a;
+    px(s.x, s.y, s.w, s.h, s.c);
+  }
+  ctx.globalAlpha = 1;
+
+  // the air: fog low over the ground, whatever the season brings down, and fireflies
+  if (!indoors && !build) {
+    groundFog(ctx, W, H, 0, 0, t, areaId === 'graveyard' || areaId === 'cloister' || areaId === 'chapel' ? 0.5 : 0.34, still);
+    if (!here.isle) {
+      weather(ctx, px, W, H, t);
+      seasonWeather(ctx, px, W, H, t);
+    }
+    crows.each(true, (_, paint) => paint(px, t));
+    if (dress !== 'midwinter' || here.isle) fireflies(ctx, px, W, H, t);
+  }
+  const vx = camX + (viewCols * TILE) / 2;
+  const v = ctx.createRadialGradient(vx, H / 2, 50, vx, H / 2, indoors ? 125 : 185);
+  v.addColorStop(0, 'rgba(6,4,14,0)');
+  v.addColorStop(1, build ? 'rgba(6,4,14,0.2)' : indoors ? 'rgba(6,4,14,0.3)' : 'rgba(6,4,14,0.5)');
+  ctx.fillStyle = v;
+  ctx.fillRect(camX - 1, 0, viewCols * TILE + 2, H);
+  for (const o of over) o();
+  if (here.farm) farmFloats(ctx);
+}
+
+function fireflies(ctx: CanvasRenderingContext2D, px: Px, W: number, H: number, t: number) {
+  for (let i = 0; i < 12; i++) {
+    const fx = (Math.sin(t * 0.3 + i * 1.7) * 0.5 + 0.5) * W;
+    const fy = (Math.cos(t * 0.23 + i * 2.3) * 0.5 + 0.5) * H;
+    const a = 0.4 + 0.4 * Math.sin(t * 3 + i);
+    const col = areaId === 'cloister' ? '#9be36a' : i % 3 ? '#b5e07a' : '#f2c14e';
+    ctx.globalAlpha = Math.max(0, a * 0.25);
+    px(fx - 1, fy - 1, 3, 3, col);
+    ctx.globalAlpha = Math.max(0, a);
+    px(fx, fy, 1, 1, col);
+  }
+  ctx.globalAlpha = 1;
+}
+
+let lampsFor = '';
+let lampPosts: { x: number; y: number }[] = [];
+
+/** An outdoor place: its ground, then what stands on it handed over as things to draw in order. */
+function sceneOutside(ctx: CanvasRenderingContext2D, px: Px, t: number, dress: ReturnType<typeof seasonDress>, things: Thing[], over: (() => void)[]) {
+  const map = area().map;
+  const C = cols();
+  const R = rows();
+  const snow = dress === 'midwinter';
+  const yews = groundFor(areaId).yews;
+  ctx.drawImage(sceneGround(areaId, map, isPathTile, dress), 0, 0);
+  if (lampsFor !== areaId) {
+    lampsFor = areaId;
+    lampPosts = lampSpots(map, isPathTile, areaId === 'graveyard' || areaId === 'village' ? 5 : areaId === 'farm' || areaId === 'kennels' ? 2 : 3);
+  }
+  // whatever stands in front of the hero thins out, so they're never lost behind it
+  const hx = draw.x * TILE + 8;
+  const hy = draw.y * TILE + 13;
+  const hides = (x: number, foot: number, w: number, h: number) => hy < foot && hy - 9 > foot - h && Math.abs(hx - x) < w / 2 + 3;
+
+  for (let y = 0; y < R; y++) {
+    for (let x = 0; x < C; x++) {
+      const c = map[y][x];
+      const X = x * TILE;
+      const Y = y * TILE;
+      if (c === '~') {
+        const w = Math.sin(t * 1.4 + x * 0.9 + y * 1.7);
+        if (areaId !== 'mere') {
+          ctx.globalAlpha = 0.45 + 0.3 * w;
+          px(X + 4 + Math.round(w * 2), Y + 6, 5, 1, '#4d8199');
+          px(X + 8 - Math.round(w * 2), Y + 11, 4, 1, '#3c6a80');
+          ctx.globalAlpha = 1;
+        }
+        if (Math.sin(t * 2.3 + hash(x, y) * 40) > 0.94) shine(X + 3 + Math.floor(hash(x, y, 1) * 9), Y + 8, 2, 1, '#dcefff', 0.8);
+      } else if (EXIT_KEYS.includes(c)) roadHint(px, X, Y, c, t);
+      else if (c === 'T') {
+        const img = treePicture(x, y, yews, dress);
+        const sway = calmMotion() ? 0 : Math.round(Math.sin(t * 0.8 + x * 1.3 + y) * 0.7);
+        things.push({
+          y: Y + 14,
+          draw: () => {
+            px(X + 1, Y + 13, 15, 3, 'rgba(8,6,24,0.36)');
+            ctx.globalAlpha = hides(X + 8, Y + 15, 22, 38) ? 0.45 : 1;
+            // the crown leans in the wind; the foot stays put
+            ctx.drawImage(img, 0, 0, 26, 16, X - 5 + sway, Y - 23, 26, 16);
+            ctx.drawImage(img, 0, 16, 26, 22, X - 5, Y - 7, 26, 22);
+            ctx.globalAlpha = 1;
+          },
+        });
+      } else if ((c === '+' && !area().farm) || (areaId === 'graveyard' && EPITAPHS[c])) {
+        const unread = c !== '+' && !meta.epitaphs.includes(c);
+        const img = gravePicture(x, y, dress);
+        const k = 0.5 + 0.5 * Math.sin(t * 2 + x);
+        things.push({ y: Y + 13, draw: () => ctx.drawImage(img, X, Y) });
+        if (unread) {
+          lamp(X + 8, Y + 8, 30, '#9fe8ff', 0.55 + 0.25 * k);
+          // letters still bright in the stone, and a mote or two rising off them
+          for (const [lx, w] of [[6, 4], [7, 2]] as const) shine(X + lx, Y + (w === 4 ? 6 : 8), w, 1, '#c8f4ff', 0.5 + 0.4 * k);
+          const p = (t * 0.4 + x * 0.3) % 1;
+          shine(X + 6 + Math.round(Math.sin(t + x) * 3), Y + 4 - p * 12, 1, 1, '#c8f4ff', 0.8 * (1 - p));
+        }
+      } else if (c === 'W') bonfire(px, X, Y, t, things);
+      else if (c === '@') {
+        things.push({ y: Y + 14, draw: () => well(px, X, Y, t, snow) });
+        lamp(X + 8, Y + 9, 22, '#7fd0ff', 0.35);
+        over.push(() => board(ctx, 'WELL', X + 8, Y - 12, '#9fe8ff', 0));
+      } else if (c === 's' && areaId === 'graveyard') {
+        sealed(px, X, Y, t);
+        lamp(X + 8, Y + 2, 40, '#9fe8ff', 0.75 + 0.12 * Math.sin(t * 1.5));
+      }
+    }
+  }
+
+  for (const l of lampPosts) {
+    const X = l.x * TILE - 6;
+    const foot = l.y * TILE + 13;
+    const f = 0.88 + 0.08 * Math.sin(t * 7 + l.x) + 0.04 * Math.sin(t * 17 + l.y);
+    things.push({
+      y: foot,
+      draw: () => {
+        px(X + 2, foot - 1, 9, 2, 'rgba(8,6,24,0.32)');
+        ctx.drawImage(lampPicture(snow), X, foot - 26);
+      },
+    });
+    lamp(X + 6, foot - 12, 60, '#ffb65c', 0.82 * f);
+    shine(X + 4, foot - 23, 4, 4, '#ffc25e', f);
+    shine(X + 5, foot - 22, 2, 3, '#fff3c4', f);
+  }
+
+  for (const b of area().buildings ?? []) for (const p of blocks(b.letter)) placeBuilding(ctx, px, b, p, t, dress, things, over);
+  if (areaId === 'graveyard') {
+    obelisk(px, t, things, snow);
+    const L = box('L');
+    over.push(() => board(ctx, 'RANKS', L.X + 8, L.Y + L.H - 9, '#f2c14e', near(L.X + 8, L.Y + L.H)));
+    over.push(() => board(ctx, 'ISLE', 1.6 * TILE, 4 * TILE - 6, '#9fe8ff', near(1.5 * TILE, 4.5 * TILE)));
+  }
+
+  // where the story wants you
+  if (hooks.storyOpen()) {
+    const roads = questRoads();
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < C; x++) {
+        const c = map[y][x];
+        if (roads.has(c)) over.push(() => roadArrow(px, x * TILE, y * TILE, c, t));
+        const door = area().doors[c];
+        if (!door || map[y - 1]?.[x] === c) continue;
+        let mark = '';
+        if ('interior' in door) {
+          const marks = (AREAS[door.interior].npcs ?? []).filter((n) => hooks.npcPresent(n.id)).map((n) => hooks.npcMarker(n.id));
+          mark = marks.includes('?') ? '?' : marks.includes('!') ? '!' : '';
+        } else if ('dungeon' in door && hooks.questDoor?.(door.dungeon)) mark = '!';
+        if (mark) over.push(() => questMark(px, x * TILE, y * TILE - 34, mark, t));
+      }
+    }
+  }
+}
+
+/** How close the hero is to a spot: 0 far off, 1 right there. */
+const near = (x: number, y: number) => Math.max(0, Math.min(1, 1.5 - Math.hypot(draw.x * TILE + 8 - x, draw.y * TILE + 8 - y) / 36));
+
+function roadHint(px: Px, X0: number, Y0: number, c: string, t: number) {
+  const X = X0 + 8;
+  const Y = Y0 + 8;
+  const col = `rgba(222,214,194,${(0.45 + 0.35 * Math.sin(t * 3)).toFixed(2)})`;
+  for (let i = 0; i < 3; i++) {
+    const n = 6 - i * 2;
+    if (c === '>') px(X - 2 + i * 2, Y - n / 2, 2, n, col);
+    else if (c === '<') px(X + 2 - i * 2, Y - n / 2, 2, n, col);
+    else if (c === '^') px(X - n / 2, Y + 2 - i * 2, n, 2, col);
+    else px(X - n / 2, Y - 2 + i * 2, n, 2, col);
+  }
+}
+
+function placeBuilding(ctx: CanvasRenderingContext2D, px: Px, bd: Building, b: { X: number; Y: number; W: number; H: number }, t: number, dress: ReturnType<typeof seasonDress>, things: Thing[], over: (() => void)[]) {
+  const foot = b.Y + b.H;
+  const label = bd.label?.();
+  const col = doorUnder(bd.letter, b);
+  const door = bd.kind === 'stairs' || bd.kind === 'mine' ? b.W / 2 : col >= 0 ? col * TILE + 8 - b.X : -1;
+  if (bd.kind === 'lid') {
+    // the lid lies flat: the old drawing of it still serves
+    things.push({ y: b.Y, draw: () => drawBlock(ctx, px, { ...bd, wall: lighten(bd.wall, 26), label: undefined }, b, t) });
+    lamp(b.X + 6, b.Y + b.H / 2, 46, bd.glow, 0.5 + 0.15 * Math.sin(t * 1.8));
+    if (label) over.push(() => board(ctx, label, b.X + b.W / 2, b.Y - 7, bd.glow, near(b.X + b.W / 2, foot)));
+    return;
+  }
+  const [emblem, timber] = TRADES[`${areaId}:${bd.letter}`] ?? [''];
+  // Gravesend's shut-up houses have their lamps lit again once the bells are silent.
+  const glow = bd.glow || (hooks.peace?.() ? '#f2b04e' : '');
+  const m = built({ wall: bd.wall, roof: bd.roof, glow, kind: bd.kind ?? 'house', w: b.W, h: b.H, door, emblem: emblem || undefined, timber, dress });
+  // its shadow, long and low to the right
+  px(b.X + 3, foot - 1, b.W, 4, 'rgba(8,6,24,0.34)');
+  px(b.X + b.W - 2, b.Y + 10, 5, b.H - 9, 'rgba(8,6,24,0.24)');
+  things.push({
+    y: foot - 1,
+    draw: () => {
+      ctx.drawImage(m.img, b.X - OX, b.Y - OY);
+      if (m.chimney) {
+        for (let i = 0; i < 4; i++) {
+          const p = (t * 0.22 + i / 4 + b.X * 0.01) % 1;
+          ctx.globalAlpha = 0.42 * (1 - p) * Math.min(1, p * 6);
+          const r = 2 + Math.round(p * 4);
+          px(b.X + m.chimney.x + 2 - r / 2 + p * 9 + Math.sin(p * 5 + i) * 1.5, b.Y + m.chimney.y - p * 20, r, r, areaId === 'graveyard' && bd.letter === 'F' ? '#8fc4ff' : '#c4c0cc');
+        }
+        ctx.globalAlpha = 1;
+      }
+    },
+  });
+  m.windows.forEach((w, i) => {
+    // someone passes in front of the lamp now and then
+    const f = 0.86 + 0.1 * Math.sin(t * 1.1 + w.x) + (Math.sin(t * 0.23 + w.x * 5 + b.X) > 0.985 ? -0.45 : 0);
+    const X = b.X + w.x;
+    const Y = b.Y + w.y;
+    shine(X, Y, w.w, w.h, w.c, f);
+    if (w.w >= 4 && w.h > 4) {
+      shine(X + 1, Y + 1, 2, 2, '#fff0c4', f * 0.8);
+      shine(X + Math.floor(w.w / 2), Y, 1, w.h, '#5a3a22');
+      shine(X, Y + 3, w.w, 1, '#5a3a22');
+    }
+    // light falls out onto the ground below
+    if (w.h > 4 && (m.windows.length < 8 || i % 6 === 0)) lamp(X + w.w / 2, foot + 2, 26, w.c, 0.5 * f);
+  });
+  if (door >= 0 && bd.glow) {
+    const k = near(b.X + door, foot + 8);
+    const pulse = 0.9 + 0.1 * Math.sin(t * 2.4 + b.X);
+    lamp(b.X + door, foot + 1, 34 + k * 14, bd.glow, (0.72 + 0.28 * k) * pulse);
+  }
+  if (dress === 'midwinter' && m.eave && bd.glow) {
+    for (let x = m.eave.x0 + 2, i = 0; x < m.eave.x1 - 1; x += 6, i++) {
+      if (label && Math.abs(x - (door >= 0 ? door : b.W / 2)) < label.length * 2 + 4) continue;
+      const on = Math.sin(t * 2.4 + i * 1.3) > -0.2;
+      shine(b.X + x, b.Y + m.eave.y + (i % 2), 2, 2, on ? ['#ff5a66', '#ffd84f', '#66e072', '#6fe8ff'][i % 4] : '#4a4458', on ? 1 : 0.8);
+    }
+  }
+  if (label) over.push(() => board(ctx, label, b.X + (door >= 0 ? door : b.W / 2), b.Y + m.sign, bd.glow || '#8a857a', near(b.X + b.W / 2, foot)));
+}
+
+/** A painted board with a name on it, brighter as you come up to it. */
+function board(ctx: CanvasRenderingContext2D, label: string, cx: number, y: number, color: string, close: number) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.font = `${5 * SCALE}px Silkscreen, monospace`;
+  ctx.textAlign = 'center';
+  const w = Math.round((ctx.measureText(label).width + 6 * SCALE) / SCALE) * SCALE;
+  const x = Math.round(cx * SCALE - Math.round(camX * SCALE) - w / 2);
+  const top = Math.max(0, Math.round(y * SCALE));
+  const bar = (dx: number, dy: number, bw: number, bh: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x + dx, top + dy, bw, bh);
+  };
+  bar(0, 0, w, 8 * SCALE, '#0d0911');
+  bar(SCALE, SCALE, w - 2 * SCALE, 6 * SCALE, '#2a1e1e');
+  bar(SCALE, SCALE, w - 2 * SCALE, SCALE, close > 0.4 ? color : '#4a3730');
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.82 + 0.18 * close;
+  ctx.fillText(label, x + w / 2, top + 6 * SCALE);
+  ctx.restore();
+}
+
+function bonfire(px: Px, X: number, Y: number, t: number, things: Thing[]) {
+  const beat = Math.sin(t * 9) * 0.5 + Math.sin(t * 5.7) * 0.5;
+  things.push({
+    y: Y + 13,
+    draw: () => {
+      px(X - 1, Y + 12, 18, 3, 'rgba(8,6,24,0.4)');
+      for (const [sx, sy] of [[0, 11], [3, 13], [7, 14], [11, 13], [14, 11]]) {
+        px(X + sx - 1, Y + sy - 1, 4, 3, '#6d6880');
+        px(X + sx - 1, Y + sy - 1, 4, 1, '#968fac');
+      }
+      px(X + 2, Y + 10, 12, 2, '#5a3d28');
+      px(X + 4, Y + 9, 8, 1, '#7a5638');
+    },
+  });
+  lamp(X + 8, Y + 6, 96 + beat * 4, '#ff9348', 1);
+  lamp(X + 8, Y + 8, 40, '#ffd08a', 0.7);
+  const paint: Px = (x, y, w, h, c) => shine(x, y, w, h, c);
+  flames(paint, X + 2, Y + 11, 12, 17, t);
+  for (let i = 0; i < 7; i++) {
+    const p = (t * (0.35 + (i % 3) * 0.08) + i / 7) % 1;
+    shine(X + 8 + Math.sin(t * 1.4 + i * 2.1) * (3 + p * 7), Y - 2 - p * 34, 1, 1, i % 2 ? '#ffd27a' : '#ff8a3a', (1 - p) * 0.9);
+  }
+  // the cat takes the warm side, unless you're standing on it
+  const taken = pos.x === 9 && pos.y === 8;
+  const cx = taken ? X - 14 : X + 18;
+  things.push({ y: Y + 7, draw: () => cat(px, cx, Y - 3, Math.hypot(draw.x * TILE - cx, draw.y * TILE - Y) < 34, draw.x * TILE < cx, t) });
+}
+
+function well(px: Px, X: number, Y: number, t: number, snow: boolean) {
+  px(X, Y + 13, 17, 3, 'rgba(8,6,24,0.36)');
+  px(X + 1, Y + 6, 14, 9, '#6d6880');
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) px(X + 1 + i * 4 - (r % 2) * 2 + (r % 2 && !i ? 2 : 0), Y + 7 + r * 3, 3, 2, r % 2 ? '#7f7994' : '#8a849f');
+  px(X + 3, Y + 6, 10, 4, '#0b1a24');
+  px(X + 4 + Math.round(Math.sin(t * 2)), Y + 8, 5, 1, '#5fa8c8');
+  px(X + 1, Y + 5, 14, 1, '#a8a2bc');
+  for (const x of [1, 13]) {
+    px(X + x, Y - 5, 2, 11, '#6f5037');
+    px(X + x, Y - 5, 1, 11, '#94704e');
+  }
+  for (let i = 0; i < 5; i++) px(X - 1 + i, Y - 5 - i, 18 - i * 2, 1, i > 2 && snow ? '#e4ecfa' : i % 2 ? '#5a3d28' : '#6f5037');
+  if (snow) px(X - 1, Y - 6, 18, 1, '#ccd8ec');
+  px(X + 7, Y - 4, 1, 8, '#b0a890');
+  px(X + 5, Y + 3, 5, 3, '#7d5a38');
+}
+
+/** The sealed gate: bars of ice across a stone arch, cold breathing out from under it. */
+function sealed(px: Px, X: number, Y: number, t: number) {
+  px(X - 3, Y - 4, 22, 20, '#565d78');
+  px(X - 3, Y - 4, 22, 2, '#dbe8fa');
+  px(X, Y, 16, 16, '#0c1c2c');
+  for (const b of [1, 5, 9, 13]) {
+    px(X + b, Y, 2, 16, '#8fd4f0');
+    px(X + b, Y, 1, 16, '#dff6ff');
+  }
+  px(X, Y + 5, 16, 1, '#6fb4d4');
+  for (let i = 0; i < 4; i++) {
+    const p = (t * 0.25 + i / 4) % 1;
+    shine(X + 2 + i * 4 + Math.sin(t + i) * 2, Y - 3 - p * 14, 2, 1, '#dff6ff', 0.45 * (1 - p));
+  }
+}
+
+function obelisk(px: Px, t: number, things: Thing[], snow: boolean) {
+  const L = box('L');
+  const X = L.X;
+  const foot = L.Y + L.H;
+  things.push({
+    y: foot - 2,
+    draw: () => {
+      px(X + 1, foot - 2, 17, 3, 'rgba(8,6,24,0.36)');
+      px(X, foot - 5, 16, 4, '#5c5672');
+      px(X, foot - 5, 16, 1, snow ? '#e4ecfa' : '#8a839f');
+      px(X + 2, foot - 8, 12, 3, '#6b6482');
+      for (let y = L.Y - 10; y < foot - 8; y++) {
+        const half = 2 + Math.round(((y - L.Y + 10) / (L.H + 2)) * 3);
+        px(X + 8 - half, y, half * 2, 1, '#6b6482');
+        px(X + 8 - half, y, 1, 1, '#a59dbd');
+        px(X + 8 + half - 2, y, 2, 1, '#454059');
+      }
+      px(X + 7, L.Y - 13, 2, 3, snow ? '#f1f6ff' : '#a59dbd');
+    },
+  });
+  for (let i = 0; i < 4; i++) shine(X + 7 - (i % 2), L.Y - 4 + i * 5, 2 + (i % 2), 2, '#ffd05e', 0.55 + 0.4 * Math.sin(t * 2.2 - i * 0.9));
+  lamp(X + 8, L.Y + 6, 34, '#ffc94e', 0.5 + 0.1 * Math.sin(t * 2.2));
 }
 
 /** Indoors: a dim room, lit by its fire and window, with dust rather than fog. */
@@ -2743,6 +3331,8 @@ function doorUnder(letter: string, b: { X: number; Y: number; W: number; H: numb
   const row = area().map[(b.Y + b.H) / TILE];
   if (!row) return -1;
   for (let x = b.X / TILE; x < (b.X + b.W) / TILE; x++) if (row[x] === letter.toLowerCase()) return x;
+  // (the Endless stair's door goes by another letter)
+  if (newLook()) for (let x = b.X / TILE; x < (b.X + b.W) / TILE; x++) if (area().doors[row[x]]) return x;
   return -1;
 }
 
@@ -2873,6 +3463,8 @@ function renderInside(ctx: CanvasRenderingContext2D, px: Px, t: number) {
       const X = x * TILE;
       const Y = y * TILE;
       const lore = area().lore?.[c];
+      if (newLook() && c !== '.' && c !== '#' && c !== 'x' && c !== 'z') px(X + 2, Y + 13, 14, 3, 'rgba(6,3,14,0.34)');
+      if (lore && newLook() && !hooks.loreRead(lore.id)) lamp(X + 8, Y + 8, 26, '#9fe8ff', 0.5 + 0.2 * Math.sin(t * 2.5 + X));
       if (lore) drawLore(ctx, px, lore, X, Y, t);
       else furniture(ctx, px, c, X, Y, t);
     }
@@ -2960,6 +3552,24 @@ function dressRoom(ctx: CanvasRenderingContext2D, px: Px, t: number, win: number
 }
 const Y_SCONCE = 3;
 
+/** A chimney breast with a live fire in it, its light moving over the room. */
+function hearth(px: Px, X: number, Y: number, t: number, blue: boolean) {
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) px(X + i * 4, Y + r * 4, 3, 3, ['#6a6378', '#5c566c', '#746d84'][(i + r * 2) % 3]);
+  px(X + 3, Y + 4, 10, 11, '#0b070c');
+  px(X - 1, Y + 1, 18, 2, '#7d5a38');
+  px(X - 1, Y + 1, 18, 1, '#a57c50');
+  px(X + 4, Y + 13, 8, 2, '#4a2e20');
+  px(X + 2, Y + 15, 12, 1, '#8a849f');
+  flames((x, y, w, h, c) => shine(x, y, w, h, c), X + 4, Y + 14, 8, 9, t, blue);
+  const beat = Math.sin(t * 9) * 0.5 + Math.sin(t * 5.7) * 0.5;
+  lamp(X + 8, Y + 14, 92 + beat * 4, blue ? '#6fd0ff' : '#ff9a4e', 0.95);
+  lamp(X + 8, Y + 14, 40, blue ? '#c8f6ff' : '#ffd08a', 0.6);
+  for (let i = 0; i < 3; i++) {
+    const p = (t * 0.5 + i / 3) % 1;
+    shine(X + 7 + Math.sin(t * 2 + i * 2) * 3, Y + 12 - p * 14, 1, 1, blue ? '#9fe8ff' : '#ffb45a', 0.8 * (1 - p));
+  }
+}
+
 function furniture(ctx: CanvasRenderingContext2D, px: Px, c: string, X: number, Y: number, t: number) {
   switch (c) {
     case 'x': {
@@ -2971,6 +3581,18 @@ function furniture(ctx: CanvasRenderingContext2D, px: Px, c: string, X: number, 
       break;
     }
     case 'z':
+      if (newLook()) {
+        // a hatch in the floor, steps going down into a cold light
+        px(X, Y, 16, 16, '#6f5037');
+        px(X, Y, 16, 1, '#94704e');
+        px(X + 1, Y + 1, 14, 14, '#0a070e');
+        for (let i = 0; i < 4; i++) {
+          px(X + 2 + i, Y + 2 + i * 3, 12 - i * 2, 2, ['#59657e', '#48647e', '#3c6e8a', '#4f9cb8'][i]);
+          px(X + 2 + i, Y + 2 + i * 3, 12 - i * 2, 1, ['#76839c', '#5f809c', '#5290ae', '#7cc8e0'][i]);
+        }
+        lamp(X + 8, Y + 11, 30, '#7fd8ff', 0.5 + 0.15 * Math.sin(t * 2.5));
+        break;
+      }
       px(X + 1, Y + 1, 14, 14, '#07040b');
       for (let i = 0; i < 4; i++) px(X + 2 + i, Y + 3 + i * 3, 12 - i * 2, 2, i % 2 ? '#2a2433' : '#3a3346');
       ctx.globalAlpha = 0.3 + 0.2 * Math.sin(t * 2.5);
@@ -3000,6 +3622,10 @@ function furniture(ctx: CanvasRenderingContext2D, px: Px, c: string, X: number, 
       px(X + 3, Y + 5, 10, 9, '#07040b');
       const fl = Math.sin(t * 9) > 0 ? 1 : 0;
       const blue = areaId === 'smithy';
+      if (newLook()) {
+        hearth(px, X, Y, t, blue);
+        break;
+      }
       px(X + 5, Y + 8 - fl, 6, 5 + fl, blue ? '#5fe3ff' : '#ff8a2a');
       px(X + 6, Y + 10, 4, 3, blue ? '#e8fbff' : '#f2c14e');
       px(X + 1, Y + 1, 14, 1, '#4b4259');
@@ -3034,6 +3660,7 @@ function furniture(ctx: CanvasRenderingContext2D, px: Px, c: string, X: number, 
       px(X + 12, Y + 9, 2, 5, '#2a2018');
       break;
     case 'l':
+      if (newLook()) lamp(X + 8, Y + 3, 52, '#ffc878', 0.8 + 0.06 * Math.sin(t * 7));
       px(X + 1, Y + 6, 14, 8, '#4b4259');
       px(X + 1, Y + 5, 14, 2, '#c9c3b2');
       for (const cx of [3, 11]) {
@@ -3049,7 +3676,13 @@ function furniture(ctx: CanvasRenderingContext2D, px: Px, c: string, X: number, 
 /** Things worth a closer look. Unread ones glow faintly. */
 function drawLore(ctx: CanvasRenderingContext2D, px: Px, lore: { id: string; look: LoreLook }, X: number, Y: number, t: number) {
   const unread = !hooks.loreRead(lore.id);
-  if (unread) {
+  if (unread && newLook()) {
+    // a glint that goes round it, and the light it sits in
+    for (let i = 0; i < 3; i++) {
+      const p = (t * 0.35 + i / 3) % 1;
+      shine(X + 2 + ((i * 7 + 3) % 12), Y + 12 - p * 14, 1, 1, '#c8f4ff', 0.9 * Math.sin(p * Math.PI));
+    }
+  } else if (unread) {
     ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 2.5 + X);
     px(X + 1, Y + 1, 14, 14, '#9fe8ff');
     ctx.globalAlpha = 1;

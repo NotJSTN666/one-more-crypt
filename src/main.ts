@@ -3423,6 +3423,11 @@ function hollowHooks(): HollowHooks {
     loreRead: (id) => meta.story.journal.includes(id),
     pet: () => storyOpen() && meta.pet === 'hound' && houndJoined(),
     quests: () => showQuests(),
+    sound: (what) => {
+      if (what === 'door') sfx.door();
+      else if (what === 'crow') sfx.crow();
+      else sfx.tread(what);
+    },
     graveOpen: graveShiftOpen,
     graveShop: () => showGraveShop(enterHollow),
     graveRequests: () => showGraveRequests(enterHollow),

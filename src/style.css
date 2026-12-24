@@ -2370,11 +2370,14 @@ a.btn.share-btn { text-decoration: none; display: flex; align-items: center; jus
   margin: 0;
   padding: 8px 12px;
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .hollow-title {
   font-family: var(--gothic);
-  font-size: 30px;
+  font-size: clamp(20px, 6.4vw, 30px);
+  line-height: 1;
+  text-align: center;
   color: var(--gold);
 }
 
