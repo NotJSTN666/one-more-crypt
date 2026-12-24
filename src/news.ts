@@ -34,6 +34,7 @@ export const NEWS: NewsDay[] = [
       '🎨 The crypt has a new look. Every hero has their own body and swings their weapon, bosses rise out of the dark and crack apart when they fall, and the forge, chests, shrines and relic picks are places you can see.',
       '🌙 The Night Shift has a new graveyard, with lamps, fog and sounds for your weapons. Eight relics from the crypt can turn up there, and they forge into four new weapons. The second and third bosses are a little easier.',
       "🏚️ The Hollow looks different too, with lamps, lit windows and deep snow. Crows fly off when you get close, and there's a cat by the bonfire.",
+      '⚔️ The Horde has its own hall now. Foes smash in through the planks, bosses make an entrance, and you can always see how many turns until the next wave.',
     ],
     go: ['daily', 'endless', 'night'],
   },
