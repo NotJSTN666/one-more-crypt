@@ -362,6 +362,17 @@ export const sfx = {
     tone(196, 1.2, 'triangle', 0.06);
     tone(293, 0.9, 'sine', 0.04);
   },
+  /** The world boss's great bell, high in its tower: a strike, a hum under it and its long uneven ring. */
+  greatBell: (strong = 1) => {
+    noiseAt(0, 0.05, 0.1 * strong, 'bandpass', 1800, 700);
+    for (const [k, long, vol] of [[0.5, 3.2, 0.11], [1, 2.6, 0.12], [1.19, 2, 0.06], [1.5, 1.7, 0.04], [2, 1.5, 0.05], [2.66, 0.8, 0.025], [4.1, 0.4, 0.014]]) tone(110 * k, long, 'sine', vol * strong);
+  },
+  /** Another player's blow landing on the world boss, somewhere off to the side. */
+  allyBlow: () => {
+    noiseAt(0, 0.12, 0.07, 'bandpass', 700, 2400);
+    tone(170, 0.16, 'triangle', 0.07, 70, 0.1);
+    tone(784, 0.3, 'sine', 0.025, undefined, 0.1);
+  },
   timestop: () => tone(1400, 0.5, 'sine', 0.06, 180),
   /** A dash: a quick rush of air. */
   dash: () => {

@@ -1,5 +1,6 @@
 import './style.css';
 import './rooms.css';
+import './belfry.css';
 import { levelBadgeHtml, levelResultHtml } from './levels-ui';
 import { raceCode as runRaceCode } from './ghost-match';
 import { relicIcon, boonIcon, iconCanvas, iconsFromEmoji, restOffScreen } from './relic-icons';
@@ -34,7 +35,9 @@ import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
 import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, levelFor, levelText, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
 import { BOSS_FALL, BRIGHTNESS, Renderer, brightLevel } from './render';
 import { enemyFrames, resetCanvases, sprites } from './sprites';
-import { RAID_TURNS, currentRaid, nextRaid, raidBossName, raidConfig, raidJoinable, type RaidSlot } from './raid';
+import { bellOpen, bellStrikes, freshBlows } from './belfry';
+import { BelfryScene, type Fighter } from './belfry-scene';
+import { RAID_TURNS, currentRaid, nextRaid, raidBoss, raidBossName, raidConfig, raidHp, raidJoinable, type RaidSlot } from './raid';
 import { hashSeed } from './rng';
 import { knownDailySeed } from './daily-seed';
 import { OMEN_BY_ID, omenKnown } from './omens';
@@ -339,8 +342,8 @@ let tutorial: { step: number; busy: boolean; then: () => void; label: string } |
 /** A computer screen with room for the board between two side columns (see the desktop layout in style.css). */
 const DESKTOP = '(min-width: 1000px) and (min-height: 560px)';
 
-/** Whether the Horde's own line (the waves, score and multiplier) is over the board, which gives way for it. */
-let warRoom = false;
+/** Room kept over the board for a mode's own line: the Horde's waves and score, or the world boss's shared bar. */
+let warRoom = 0;
 
 function fitBoard() {
   const app = $('app');
@@ -351,7 +354,7 @@ function fitBoard() {
   // (bigger on-screen arrows take more of the height: three rows of 48px, grown by the Arrow size setting;
   // with the arrows hidden, only a slim Wait button is left under the board)
   const pad = padSize().hide ? 210 : 330 + Math.round(3 * 48 * (padSize().k - 1));
-  const reserved = desk ? 48 : (touch ? pad : 190) + (tutorial ? 40 : 0) + (warRoom ? 29 : 0);
+  const reserved = desk ? 48 : (touch ? pad : 190) + (tutorial ? 40 : 0) + warRoom;
   const room = desk ? $('stage').clientWidth - 8 : width;
   const size = Math.max(200, Math.min(room, window.innerHeight - reserved));
   renderer.resize(size);
@@ -384,10 +387,13 @@ function showGame(g: Game) {
   renderer.pet = meta.pet;
   renderer.trail = meta.race.trail;
   renderer.finisher = meta.race.finisher;
-  if (warRoom !== (newLook() && g.mode === 'horde')) {
-    warRoom = !warRoom;
+  const world = g.mode === 'story' && raidRun && bellOpen() ? raidRun : null;
+  const line = newLook() && g.mode === 'horde' ? 29 : world ? (window.innerHeight <= 620 ? 12 : 30) : 0;
+  if (warRoom !== line) {
+    warRoom = line;
     fitBoard();
   }
+  renderer.tower = world?.slot.kind ?? null;
   renderer.setGame(game);
   renderer.consume(game.events.splice(0));
   updateHud(true);
@@ -1211,6 +1217,11 @@ function processEvents() {
   if (deathTest()) deathTestTurn();
   if (game.phase !== 'dead' && game.mode !== 'horde' && !deathTest() && !raceOn()) celebrate(checkRun(game));
   updateHud();
+  if (raidRun && bellOpen() && game.phase === 'play') {
+    const left = RAID_TURNS - game.turns;
+    if (bellStrikes(left)) sfx.greatBell(left <= 5 ? 1 : 0.6);
+    if (left === 10) renderer.banner('10 TURNS LEFT', '#ff8a6a');
+  }
   if (raidRun && (game.phase === 'dead' || game.phase === 'won' || game.turns >= RAID_TURNS)) {
     if (game.phase === 'dead') setMusicMood('silent');
     return finishRaid(game.phase === 'dead');
@@ -2083,7 +2094,10 @@ function updateHud(reset = false) {
 
   const boss = game.enemies.find((e) => isBoss(e) && !e.dead);
   $('boss-bar').hidden = !boss;
-  if (boss && raidRun) {
+  const world = Boolean(boss && raidRun && bellOpen());
+  $('boss-bar').classList.toggle('world', world);
+  if (world) paintWorldBar();
+  else if (boss && raidRun) {
     // A world boss: the shared bar, less what this fight has dealt so far.
     const st = raidStateFor(raidRun.slot.id);
     const mine = raidDamage(game, raidRun.slot.kind);
@@ -5270,7 +5284,7 @@ setInterval(tickCountdowns, 1000);
 // short arena (a story-mode game, so it's never saved or uploaded as a run); the damage dealt
 // lands on one shared bar.
 
-let raidRun: { slot: RaidSlot } | null = null;
+let raidRun: { slot: RaidSlot; broke?: boolean; first?: boolean } | null = null;
 /** The shared bar for today's boss, as last fetched. */
 let raidLive: { id: string; state: RaidState } | null = null;
 let raidDaySeen = '';
@@ -5339,6 +5353,76 @@ function raidBarHtml(st: RaidState | null): string {
   return `<div class="raid-bar"><div data-raid-fill style="width:${raidPct(st)}%"></div><span data-raid-text>${st ? (st.felled ? 'FALLEN' : `${left} / ${st.hp}`) : '…'}</span></div>`;
 }
 
+/** The bell tower's picture, kept while its screen is redrawn. */
+let bellScene: BelfryScene | null = null;
+
+const raidHero = (h: string): HeroId | null => (HERO_BY_ID[h as HeroId] ? (h as HeroId) : null);
+
+/** Put the tower up (or bring it up to date). `mine` is your own blow, on the results. */
+function paintBelfry(st: RaidState | null, kind: RaidSlot['kind'], mine?: { dmg: number; lost: boolean }) {
+  const slot = overlay.querySelector('#bell-slot');
+  if (!slot && !bellScene?.canvas.isConnected) return;
+  const fighters: Fighter[] = (st?.feed ?? []).flatMap((f) => {
+    const h = raidHero(f.hero);
+    return h && f.damage > 0 ? [{ img: heroSprite(h, {}, []).normal, name: f.name, dmg: f.damage }] : [];
+  });
+  if (mine) {
+    // (your own blow heads the feed once it has landed)
+    if (st && fighters[0]?.dmg === mine.dmg) fighters.shift();
+    const fit = outfitFor(meta.hero);
+    fighters.unshift({ img: heroSprite(meta.hero, {}, [], fit.look, fit.head).normal, name: playerName() || t('You'), dmg: mine.dmg, mine: true });
+  }
+  if (!bellScene || (slot && !bellScene.canvas.isConnected)) bellScene = new BelfryScene(raidBossName(kind));
+  bellScene.show({ kind, left: st ? (raidLeft(st) ?? 0) / st.hp : 1, felled: Boolean(st?.felled), fighters: fighters.slice(0, 8), players: st?.players ?? 0, lost: mine?.lost });
+  if (slot) bellScene.mount(slot);
+}
+
+/** The shared bar, big: what's left of it, quarter by quarter. `mine` is the piece you just took out. */
+function bellBarHtml(st: RaidState | null, mine = 0): string {
+  const left = raidLeft(st);
+  const cut = st ? Math.min(100 - raidPct(st), (mine / st.hp) * 100) : 0;
+  return `<div class="bell-bar"><div class="bell-track"><i data-raid-fill style="width:${raidPct(st)}%"></i>${cut ? `<u style="left:${raidPct(st)}%;width:${cut}%"></u>` : ''}</div>
+    <p><b data-bell-left>${st ? (st.felled ? 'FALLEN' : `${left!.toLocaleString()} left`) : '…'}</b><span data-bell-of>${st ? `of ${st.hp.toLocaleString()}` : ''}</span></p></div>`;
+}
+
+/** The bar over the fight: the shared one with your own damage out of it in gold, and the bell's count of your turns. */
+function paintWorldBar() {
+  const run = raidRun!;
+  const bar = $('boss-bar');
+  if (!$('boss-name').nextElementSibling?.classList.contains('world-left')) {
+    $('boss-name').insertAdjacentHTML('afterend', '<b class="world-left"></b>');
+    $('boss-fill').insertAdjacentHTML('afterend', '<u></u>');
+    bar.insertAdjacentHTML('beforeend', '<p class="world-line"><span class="world-you"></span><span class="world-bells" aria-hidden="true"></span><span class="world-turns"></span></p>');
+  }
+  const st = raidStateFor(run.slot.id);
+  const mine = raidDamage(game, run.slot.kind);
+  // (every new fighter adds their share to the bar, so your first fight of the day counts yours already)
+  const hp = st ? Math.max(st.hp, raidHp(st.players + (run.first ? 1 : 0))) : 0;
+  const left = st ? (st.felled ? 0 : Math.max(0, hp - st.damage - mine)) : null;
+  const pct = st ? (left! / hp) * 100 : 100;
+  $('boss-name').textContent = raidBossName(run.slot.kind);
+  bar.querySelector('.world-left')!.textContent = left === null ? '' : left ? `${left.toLocaleString()} left` : 'FALLEN';
+  $('boss-fill').style.width = `${pct}%`;
+  const cut = bar.querySelector<HTMLElement>('.boss-track u')!;
+  cut.style.left = `${pct}%`;
+  cut.style.width = `${st && !st.felled ? Math.min(100 - pct, (mine / hp) * 100) : 0}%`;
+  bar.querySelector('.world-you')!.textContent = `You dealt ${mine}`;
+  const turns = Math.max(0, RAID_TURNS - game.turns);
+  bar.querySelector('.world-turns')!.textContent = turns === 1 ? 'Last turn' : `${turns} turns left`;
+  bar.querySelector('.world-bells')!.innerHTML = Array.from({ length: 5 }, (_, i) => {
+    const full = Math.max(0, Math.min(1, (turns - i * 15) / 15));
+    return `<i style="--full:${Math.round(full * 100)}%"></i>`;
+  }).join('');
+  bar.classList.toggle('late', turns <= 10);
+  // Your own blows have taken it to nothing (it's settled when the fight ends and they land).
+  if (left === 0 && st && !st.felled && !run.broke) {
+    run.broke = true;
+    renderer.bossBroken();
+    renderer.banner('ITS HEALTH IS GONE!', '#f2c14e');
+    sfx.bossDown();
+  }
+}
+
 /** Fill in the live numbers wherever they're shown. */
 function paintRaid() {
   const p = raidPhase();
@@ -5348,6 +5432,18 @@ function paintRaid() {
   overlay.querySelectorAll<HTMLElement>('[data-raid-fill]').forEach((el) => (el.style.width = `${raidPct(st)}%`));
   overlay.querySelectorAll<HTMLElement>('[data-raid-text]').forEach((el) => (el.textContent = st.felled ? 'FALLEN' : `${raidLeft(st)} / ${st.hp}`));
   overlay.querySelectorAll<HTMLElement>('[data-raid-players]').forEach((el) => (el.textContent = raidPlayersText(st)));
+  overlay.querySelectorAll<HTMLElement>('[data-bell-left]').forEach((el) => (el.textContent = st.felled ? 'FALLEN' : `${raidLeft(st)!.toLocaleString()} left`));
+  overlay.querySelectorAll<HTMLElement>('[data-bell-of]').forEach((el) => (el.textContent = `of ${st.hp.toLocaleString()}`));
+  if (screen === 'raid' && bellOpen()) {
+    paintBelfry(st, p.slot.kind);
+    const feed = overlay.querySelector<HTMLElement>('[data-bell-feed]');
+    const top = overlay.querySelector<HTMLElement>('[data-bell-top]');
+    if (feed) feed.innerHTML = bellFeedHtml(st);
+    if (top) {
+      top.innerHTML = bellTopHtml(st);
+      top.parentElement!.hidden = !st.top.length;
+    }
+  }
   overlay.querySelectorAll<HTMLElement>('[data-raid-feed]').forEach((el) => (el.innerHTML = raidFeedHtml(st)));
   overlay.querySelectorAll<HTMLElement>('[data-raid-top]').forEach((el) => (el.innerHTML = raidTopHtml(st)));
   if (raidRun && game) updateHud();
@@ -5361,6 +5457,12 @@ async function refreshRaid() {
   if (!st) return;
   const was = raidStateFor(slot.id);
   raidLive = { id: slot.id, state: st };
+  // someone else's blow landed while you fight: it lands on your board too
+  if (raidRun && was && bellOpen() && screen === '') {
+    const fresh = freshBlows(was.feed, st.feed).filter((f) => f.damage > 0).slice(0, 3);
+    for (const f of fresh.reverse()) renderer.allyBlow(raidHero(f.hero) ?? 'knight', f.name, f.damage);
+    if (fresh.length) sfx.allyBlow();
+  }
   paintRaid();
   // the first look, or the boss just fell: redraw the cards that depend on it
   if (!was || (st.felled && !was.felled)) {
@@ -5396,6 +5498,7 @@ function showRaid(back: () => void) {
   const next = RAID_REWARDS[wins];
   const fought = raidFought(p);
   const tomorrow = esc(raidBossName(nextRaid().kind));
+  if (bellOpen()) return showBelfry(back, p, st);
   const rewards = RAID_REWARDS.map((r) => `<li class="${r.n <= wins ? 'got' : r.n === wins + 1 ? 'next' : ''}" title="${esc(RAID_KIND_LABEL[r.kind])}"><span>${r.n <= wins ? '✓' : r.n === wins + 1 ? '▶' : '🔒'}</span>${esc(r.name)}<small>${esc(RAID_KIND_LABEL[r.kind])}</small></li>`).join('');
   showOverlay('raid', `
     <canvas class="raid-art" id="raid-art" width="320" height="150" aria-label="${name}"></canvas>
@@ -5418,6 +5521,60 @@ function showRaid(back: () => void) {
   on('#raid-join', () => showHeroSelect(() => startRaid(p.slot), () => showRaid(back), `The Bell Tolls · ${raidBossName(p.slot.kind)}`));
   on('#back', back);
   drawRaidArt($('raid-art') as HTMLCanvasElement, p.slot.kind);
+  void refreshRaid();
+}
+
+/** A Bell-Breaker reward as you'd wear it (or its Hall piece). */
+function raidPieceHtml(r: (typeof RAID_REWARDS)[number], size: number): string {
+  if (r.kind === 'decor') return `<span class="bell-piece">${RAID_DECOR_BY_ID[r.id]?.emoji ?? '🏰'}</span>`;
+  const fit = outfitFor(meta.hero);
+  const aura = r.kind === 'aura' ? auraClass(r.id) : auraClass('');
+  return `<img class="bell-piece ${aura.cls}" style="${aura.style}" src="${heroPortrait(meta.hero, {}, [], 8, r.kind === 'look' ? r.id : fit.look, r.kind === 'head' ? r.id : fit.head)}" alt="" width="${size}" height="${size}" />`;
+}
+
+/** Today's best, each with a bar beside the day's top. */
+function bellTopHtml(st: RaidState | null): string {
+  if (!st?.top.length) return '';
+  const most = Math.max(1, st.top[0].damage);
+  return st.top.map((t, i) => `<li style="--of:${Math.round((t.damage / most) * 100)}%"><span class="no-tr">${['🥇', '🥈', '🥉', '4', '5'][i]}</span><b class="no-tr">${esc(t.name)}</b><em class="no-tr">${t.damage}</em></li>`).join('');
+}
+
+function bellFeedHtml(st: RaidState | null): string {
+  if (!st?.feed.length) return '<li class="none">No blows yet. Be the first.</li>';
+  return st.feed.map((f) => { const h = raidHero(f.hero); return `<li>${h ? `<img src="${heroPortrait(h, {}, [], 2)}" alt="" width="24" height="24" />` : ''}<b class="no-tr">${esc(f.name)}</b><em class="no-tr">${f.damage}</em></li>`; }).join('');
+}
+
+/** The World Boss's page in the bell tower. */
+function showBelfry(back: () => void, p: RaidPhase, st: RaidState | null) {
+  const name = esc(raidBossName(p.slot.kind));
+  const wins = raidWins();
+  const next = RAID_REWARDS[wins];
+  const fought = raidFought(p);
+  const came = screen !== 'raid';
+  const after = nextRaid().kind;
+  const all = RAID_REWARDS.map((r) => `<li class="${r.n <= wins ? 'got' : r.n === wins + 1 ? 'next' : ''}"><span>${r.n <= wins ? '✓' : r.n}</span>${esc(r.name)}<small>${esc(RAID_KIND_LABEL[r.kind])}</small></li>`).join('');
+  const label = st?.felled ? (fought ? 'Fight it again' : 'Fight it for your share') : fought ? 'Fight again' : 'Join the fight';
+  showOverlay('raid', `
+    <div id="bell-slot"></div>
+    <p class="act2-kicker">${st?.felled ? 'Fallen' : "Today's world boss"}</p>
+    <h2 class="act2-title">${name}</h2>
+    ${bellBarHtml(st)}
+    <p class="fine raid-meta"><span data-raid-players>${raidPlayersText(st)}</span> · leaves in <span data-raid-clock>${raidClockText(p)}</span></p>
+    <button class="btn primary" id="raid-join">${pxi('sword')} ${label}<small>${RAID_TURNS} turns, your hero, 4 relics to start</small></button>
+    <p class="sub">${st?.felled ? (fought ? 'You all brought it down. Your reward is yours.' : 'It has fallen, but the day is not over. Fight it before midnight and the reward is yours too.') : 'Everyone fights it, and every hit comes off this one bar. If it falls before midnight, everyone who fought it earns a reward.'}</p>
+    <div class="bell-prize">${next ? `${raidPieceHtml(next, 64)}<div><small>${!st?.felled ? 'If it falls' : fought ? 'Up next' : 'Your share'}</small><b>${esc(next.name)}</b><span>${esc(RAID_KIND_LABEL[next.kind])}</span></div>` : '<div><b>You have every Bell-Breaker reward. The crypt bows.</b></div>'}<em class="no-tr">${wins}/${RAID_REWARDS.length}</em></div>
+    <details class="bell-all"><summary>All the Bell-Breaker rewards</summary><ul class="raid-rewards">${all}</ul></details>
+    <div class="bell-lists">
+      <section><h3 class="shop-head">Latest blows</h3><ul class="bell-feed" data-bell-feed>${bellFeedHtml(st)}</ul></section>
+      <section${st?.top.length ? '' : ' hidden'}><h3 class="shop-head">Top damage today</h3><ol class="bell-top" data-bell-top>${bellTopHtml(st)}</ol></section>
+    </div>
+    <div class="bell-next"><img src="${sprites()[after].normal.toDataURL()}" alt="" width="48" height="48" /><div><small>Tomorrow</small><b>${esc(raidBossName(after))}</b></div></div>
+    <button class="btn" id="back">Back</button>`);
+  overlay.querySelector('.panel')?.classList.add('bell-page');
+  paintBelfry(st, p.slot.kind);
+  on('#raid-join', () => showHeroSelect(() => startRaid(p.slot), () => showRaid(back), `The Bell Tolls · ${raidBossName(p.slot.kind)}`));
+  on('#back', back);
+  if (came) sfx.greatBell(0.5);
   void refreshRaid();
 }
 
@@ -5468,7 +5625,7 @@ function startRaid(slot: RaidSlot) {
   }
   unlockAudio();
   const { seed, config } = raidConfig(slot, meta.hero);
-  raidRun = { slot };
+  raidRun = { slot, first: !meta.raid.joined.includes(slot.id) };
   storyRun = null;
   challenge = null;
   noteRaidJoin(slot.id);
@@ -5477,8 +5634,14 @@ function startRaid(slot: RaidSlot) {
   setMusicDepth(game.floor);
   setMusicMood('boss');
   hideOverlay();
-  sfx.stairs();
-  renderer.banner(`${raidBossName(slot.kind).toUpperCase()} RISES`, '#f2c14e');
+  if (bellOpen()) {
+    renderer.raiseBoss((raidStateFor(slot.id)?.feed ?? []).flatMap((f) => raidHero(f.hero) ?? []).slice(0, 6));
+    sfx.greatBell();
+    if (renderer.bossRising()) sfx.bossRise();
+  } else {
+    sfx.stairs();
+    renderer.banner(`${raidBossName(slot.kind).toUpperCase()} RISES`, '#f2c14e');
+  }
   void refreshRaid();
 }
 
@@ -5498,16 +5661,30 @@ function finishRaid(fell: boolean) {
   const show = (st: RaidState | null, err = '') => {
     const p = raidPhase();
     const again = p.slot.id === run.slot.id && !st?.felled;
-    showOverlay('raid-result', `
+    const bell = bellOpen();
+    const share = st ? Math.min(100, Math.round((dmg / st.hp) * 100)) : 0;
+    const head = bell
+      ? `<div id="bell-slot"></div>
+      <h2 class="podium-title">${st?.felled ? esc(`${name} has fallen!`) : fell ? 'You fell' : 'The bell rings you out'}</h2>
+      <p class="bell-dealt"><b class="no-tr">${dmg}</b><span>damage dealt</span></p>
+      ${err ? '' : st ? bellBarHtml(st, dmg) : '<p class="fine">Landing your blows…</p>'}
+      ${st && !st.felled ? `<p class="fine raid-meta"><span>${share ? `You took ${share}% of its health` : 'Every hit counts'}</span> · <span data-raid-players>${raidPlayersText(st)}</span></p>` : ''}`
+      : `
       <div class="podium-medal">${fell ? '💀' : '🔔'}</div>
       <h2 class="podium-title">${fell ? 'You fell' : 'The bell rings you out'}</h2>
-      <p class="sub">You dealt <b>${dmg}</b> damage to ${esc(name)}.</p>
+      <p class="sub">You dealt <b>${dmg}</b> damage to ${esc(name)}.</p>`;
+    showOverlay('raid-result', `
+      ${head}
       ${again ? '<button class="btn primary retry-btn" id="raid-again">↻ Retry<small>Same boss. Every hit counts.</small></button>' : ''}
       <div class="souls-earned"><b>+${reward.souls} Souls</b><span>💀 ${meta.souls} to spend in the Ossuary</span></div>
-      ${err ? `<p class="form-status">${esc(err)}</p>` : st ? raidBarHtml(st) : '<p class="fine">Landing your blows…</p>'}
-      ${st?.felled ? `<p class="act2-ready">☠️ ${esc(name)} has fallen! Everyone who fought it today earns a reward.</p>` : st ? `<p class="fine raid-meta"><span data-raid-players>${raidPlayersText(st)}</span> · the bar is shared, and it stays up until midnight</p>` : ''}
+      ${err ? `<p class="form-status">${esc(err)}</p>` : bell ? '' : st ? raidBarHtml(st) : '<p class="fine">Landing your blows…</p>'}
+      ${bell ? (st?.felled ? '<p class="act2-ready">Everyone who fought it today earns a reward.</p>' : '') : st?.felled ? `<p class="act2-ready">☠️ ${esc(name)} has fallen! Everyone who fought it today earns a reward.</p>` : st ? `<p class="fine raid-meta"><span data-raid-players>${raidPlayersText(st)}</span> · the bar is shared, and it stays up until midnight</p>` : ''}
       <button class="btn" id="raid-watch">🔔 Watch the bar</button>
       <button class="btn" id="back">Back to the title</button>`);
+    if (bell) {
+      overlay.querySelector('.panel')?.classList.add('bell-page');
+      paintBelfry(st, run.slot.kind, { dmg, lost: fell });
+    }
     on('#raid-again', () => showHeroSelect(() => startRaid(run.slot), () => showRaid(showTitle), `The Bell Tolls · ${name}`));
     on('#raid-watch', () => showRaid(showTitle));
     on('#back', showTitle);
@@ -5563,9 +5740,11 @@ function showRaidReward(n: number, then: () => void) {
     r.kind === 'decor'
       ? `<div class="podium-medal">${RAID_DECOR_BY_ID[r.id]?.emoji ?? '🏰'}</div>`
       : `<img class="hero-portrait ${aura.cls}" style="${aura.style}" src="${heroPortrait(meta.hero, {}, [], 8, r.kind === 'look' ? r.id : fit.look, r.kind === 'head' ? r.id : fit.head)}" alt="" width="96" height="96" />`;
+  const bell = bellOpen();
   sfx.relic();
+  if (bell) sfx.greatBell();
   showOverlay('raid-reward', `
-    <div class="podium-medal">☠️</div>
+    ${bell ? '<div id="bell-slot"></div>' : '<div class="podium-medal">☠️</div>'}
     <h2 class="podium-title">The world boss has fallen!</h2>
     <p class="sub">You brought it down together. Bell-Breaker reward ${n} of ${RAID_REWARDS.length}:</p>
     ${preview}
@@ -5573,6 +5752,12 @@ function showRaidReward(n: number, then: () => void) {
     ${r.kind === 'decor' ? `<p class="fine">${esc(RAID_DECOR_BY_ID[r.id]?.desc ?? '')} It now stands in your Crypt Hall.</p>` : ''}
     ${r.kind === 'decor' ? '<button class="btn primary" id="raid-use">🏰 See your Hall</button>' : `<button class="btn primary" id="raid-use">Wear it now<small>On your ${esc(HERO_BY_ID[meta.hero].name)}</small></button>`}
     <button class="btn" id="back">Continue</button>`);
+  if (bell) {
+    overlay.querySelector('.panel')?.classList.add('bell-page');
+    const day = meta.raid.won[n - 1] ?? currentRaid().id;
+    const st = raidStateFor(day);
+    paintBelfry(st ? { ...st, felled: true } : { damage: 1, hp: 1, players: 8, felled: true, feed: [], top: [] }, raidBoss(day));
+  }
   on('#raid-use', () => {
     if (r.kind === 'decor') {
       then();

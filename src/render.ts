@@ -3,6 +3,8 @@
 
 import { t as tr } from './i18n';
 import { HordeHall, hallLook, type HallFx } from './horde-hall';
+import { Belfry, belfryLook } from './belfry';
+import { RAID_TURNS } from './raid';
 import { newLook } from './new-look';
 import { drawAura as drawAuraFx } from './aura';
 import { companionFrames } from './companion-art';
@@ -223,7 +225,7 @@ export class Renderer {
   private bannerPulse = 0;
   /** Display-only things waiting to happen a moment from now. */
   /** A boss making its entrance: the lights go out and it rises. Anything the player does cuts it short. */
-  private bossIntro: { id: number; kind: EnemyKind; t: number; landed?: boolean; wave?: number } | null = null;
+  private bossIntro: { id: number; kind: EnemyKind; t: number; landed?: boolean; wave?: number; world?: boolean } | null = null;
   /** Slain bosses coming apart: light breaks through the cracks, then `burst`. */
   private bossFalls: { kind: EnemyKind; x: number; y: number; face: number; t: number; burst: () => void }[] = [];
   private pending: { t: number; fn: () => void }[] = [];
@@ -242,6 +244,9 @@ export class Renderer {
     shake: (n) => (this.shake = Math.max(this.shake, n)),
     flare: (tx, ty, r, rgb, life) => this.flare(tx, ty, r, rgb, life),
   };
+  /** The world boss's bell tower (belfry.ts). `tower` says who's in it, and is set before the fight is. */
+  private belfry: Belfry | null = null;
+  tower: EnemyKind | null = null;
   /** The multiplier last shown, so it's called out as it climbs. */
   private multWas = 1;
   private bannerText: { text: string; color: string; t: number; row?: number } | null = null;
@@ -335,6 +340,7 @@ export class Renderer {
     this.deaths = [];
     this.bgKey = '';
     this.hall = game.mode === 'horde' && newLook() ? new HordeHall(game) : null;
+    this.belfry = this.tower ? new Belfry(this.tower) : null;
     this.multWas = game.mode === 'horde' ? game.hordeMult() : 1;
   }
 
@@ -344,6 +350,27 @@ export class Renderer {
     this.floaters = [];
     this.bannerText = null;
     this.bannerQueue = [];
+  }
+
+  /** The world boss rises: those who fought it before you stand with you, and nothing else is written on the board. */
+  raiseBoss(crowd: HeroId[]) {
+    if (!this.belfry) return;
+    this.belfry.crowd = crowd.map((h) => heroSprite(h, {}, []).normal);
+    this.belfry.strike(1.4);
+    this.floaters = [];
+    this.bannerText = null;
+    this.bannerQueue = [];
+    if (this.bossIntro) this.bossIntro.world = true;
+  }
+
+  /** Another player's blow lands on the world boss while you fight it. */
+  allyBlow(hero: HeroId, name: string, dmg: number) {
+    this.belfry?.ally(heroSprite(hero, {}, []).normal, name, dmg);
+  }
+
+  /** The world boss's shared bar has run out. */
+  bossBroken() {
+    this.belfry?.crack();
   }
 
   /** Map a client point to a board tile. */
@@ -980,7 +1007,7 @@ export class Renderer {
     }
     // A banner can wait a beat before it shows (zone names follow the floor's opening).
     if (b.t < 0) return;
-    if (this.hall) return this.drawCard(b, life);
+    if (this.hall || this.belfry) return this.drawCard(b, life);
     const ctx = this.ctx;
     const grow = Math.min(1, b.t / 0.18);
     const fade = b.t > life - 0.4 ? (life - b.t) / 0.4 : 1;
@@ -1247,6 +1274,27 @@ export class Renderer {
     this.deaths.push({ kind, style, x, y, face, t: 0 });
   }
 
+  /** Where the boss is drawn now (it may still be gliding there). */
+  private bossAt(g: Game): Pos | null {
+    const e = g.enemies.find((q) => isBoss(q) && !q.dead);
+    return e ? this.disp.get(e.id) ?? e : null;
+  }
+
+  /** The tower's lanterns: a small warm light in each. */
+  private lampGlow() {
+    const ctx = this.ctx;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const c of this.candles) {
+      const r = 15 + (this.calm ? 0 : Math.sin(this.time * 3 + c.phase) * 1.5);
+      const l = ctx.createRadialGradient(c.x + 1, c.y, 1, c.x + 1, c.y, r);
+      l.addColorStop(0, 'rgba(255, 206, 130, 0.28)');
+      l.addColorStop(1, 'rgba(255, 206, 130, 0)');
+      ctx.fillStyle = l;
+      ctx.fillRect(c.x + 1 - r, c.y - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   /** Whether a boss is making its entrance now. */
   bossRising(): boolean {
     return this.bossIntro !== null && this.motion();
@@ -1376,6 +1424,15 @@ export class Renderer {
       ctx.globalAlpha = 0.6 * k;
       ctx.drawImage(heroSprite(g.hero, g.relics, g.relicLog, this.outfit.look, liveHead(this.outfit.head), g.bowDown).normal, Math.round(h.x * TILE + PAD), Math.round(h.y * TILE + PAD));
       ctx.globalAlpha = 1;
+      // the world boss: today's other fighters either side of you, there for a moment
+      const crowd = this.belfry?.crowd ?? [];
+      const free = [1, -1, 2, -2, 3, -3].map((d) => g.player.x + d).filter((x) => x >= 0 && x < W && !g.isWall(x, g.player.y));
+      free.slice(0, crowd.length).forEach((x, i) => {
+        const up = Math.max(0, Math.min(1, (b.t - 0.15 - i * 0.07) / 0.3));
+        ctx.globalAlpha = 0.62 * k * up;
+        ctx.drawImage(crowd[i], x * TILE + PAD, Math.round(g.player.y * TILE + PAD + (1 - up) * 4));
+      });
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -1412,13 +1469,13 @@ export class Renderer {
     ctx.fillText(name, 0, 1);
     ctx.restore();
     ctx.restore();
-    if (!b.wave) return;
-    // the Horde: which wave it came with, over its name
+    if (!b.wave && !b.world) return;
+    // the Horde: which wave it came with, over its name (or that it's the whole world's)
     ctx.save();
     ctx.globalAlpha = Math.min(1, (RISE.end - b.t) / 0.35) * grow;
     ctx.textAlign = 'center';
     ctx.font = '6px Silkscreen, monospace';
-    const line = tr(`BOSS WAVE ${b.wave}`);
+    const line = tr(b.world ? 'WORLD BOSS' : `BOSS WAVE ${b.wave}`);
     ctx.fillStyle = '#000';
     ctx.fillText(line, BOARD_W / 2 + 1, y - 15);
     ctx.fillStyle = BOSS_LIGHT[b.kind] ?? '#f2c14e';
@@ -2322,6 +2379,11 @@ export class Renderer {
     if (this.hall) {
       this.hall.drawPlanks(ctx);
       this.hall.drawFires(ctx, this.candles, this.time, this.calm);
+    } else if (this.belfry) {
+      this.belfry.turn(RAID_TURNS - g.turns, this.motion());
+      this.belfry.tick(dt, this.bossAt(g), this.hallFx, this.motion());
+      if (!this.contrast) this.belfry.drawFloor(ctx, this.calm);
+      this.lampGlow();
     } else this.drawCandles();
     this.drawStairs(g);
     this.drawSpikes(g);
@@ -2407,6 +2469,7 @@ export class Renderer {
     this.drawFog();
     this.drawLighting(g);
     if (!this.contrast) this.hall?.drawBeyond(ctx, g, this.time, this.calm);
+    this.belfry?.drawOver(ctx, this.bossAt(g), this.time, this.calm, this.contrast);
     this.drawIntroDark(g, realDt);
     this.drawBossFalls(realDt);
     // Blows, bolts and sparks give off their own light, so they're drawn over the dark, not under it.
@@ -4185,7 +4248,7 @@ export class Renderer {
     }
     // Candles and lanterns push the darkness back.
     const light = Math.min(5, g.r('candle') + g.r('lantern'));
-    const zone = this.hall ? hallLook(zoneLook(g.zone)) : zoneLook(g.zone);
+    const zone = this.hall ? hallLook(zoneLook(g.zone)) : this.belfry ? belfryLook(zoneLook(g.zone)) : zoneLook(g.zone);
     // In the Abyss the dark closes right in; candles and lanterns push it back.
     const dark = zone.id === 'abyss';
     const inner = dark ? 8 + light * 6 + flicker : 18 + light * 4 + flicker;
@@ -4254,7 +4317,7 @@ export class Renderer {
     const heroTint = g.r('ember') || g.r('wildfire') ? '255,140,60' : g.r('frost') ? '140,200,255' : g.r('storm') ? '180,210,255' : '255,180,110';
     lights.push([cx, cy, outer, 1, heroTint, 0.1]);
     const k = dark ? 0.6 : 1;
-    for (const c of this.candles) lights.push([c.x + 1, c.y + 2, ((this.hall?.reach() ?? 30) + fl(c.phase) * 3) * k, 0.85, this.hall?.rgb() ?? theme().flame?.glow.replace(/ /g, '') ?? '255,150,60', 0.12]);
+    for (const c of this.candles) lights.push([c.x + 1, c.y + 2, ((this.hall?.reach() ?? 30) + fl(c.phase) * 3) * k, 0.85, this.hall?.rgb() ?? (this.belfry && '255,206,130') ?? theme().flame?.glow.replace(/ /g, '') ?? '255,150,60', 0.12]);
     if (g.zone !== undefined) {
       let lava = 0;
       for (let y = 0; y < H && lava < 18; y++) {
@@ -4371,7 +4434,7 @@ export class Renderer {
     let rng = mulberry32(hashSeed(g.seed, 'decor', g.lookFloor));
     this.candles = [];
     const boss = g.isBossFloor();
-    const zone = this.hall ? hallLook(zoneLook(g.zone)) : zoneLook(g.zone);
+    const zone = this.hall ? hallLook(zoneLook(g.zone)) : this.belfry ? belfryLook(zoneLook(g.zone)) : zoneLook(g.zone);
     const floorTones = boss ? zone.bossFloor : zone.floor;
     const wall = zone.wall;
     // Real walls only: bone piles block like walls but are drawn as heaps.
@@ -4565,7 +4628,7 @@ export class Renderer {
           ctx.fillStyle = wall.moss;
           ctx.fillRect(px + 2 + Math.floor(rng() * 10), py + 3, 3, 2);
         }
-        if (rng() < 0.15 && !this.hall) {
+        if (rng() < 0.15 && !this.hall && !this.belfry) {
           // wall candle; its flame and glow are drawn live
           const cx = px + 6 + Math.floor(rng() * 4);
           ctx.fillStyle = '#e8dcc4';
@@ -4593,6 +4656,10 @@ export class Renderer {
     this.drawStaticGround(ctx, g);
     if (this.hall) {
       this.candles = HordeHall.paint(ctx, g, wallAt);
+      return c;
+    }
+    if (this.belfry) {
+      this.candles = this.belfry.paint(ctx, g, wallAt);
       return c;
     }
     this.deepDetail(ctx, g, wallAt);
@@ -4920,7 +4987,7 @@ export class Renderer {
     // (no snow or leaves over lava: the Burning Depths have embers of their own)
     const season = newLook() && this.seasonWeather && g.zone.def.id === 'burning' ? 'embers' : this.seasonWeather;
     // (the Horde's hall has a roof: only sparks from its fires)
-    const kind = this.hall ? 'embers' : deepLook(g.zone)?.weather ?? season ?? theme().weather ?? null;
+    const kind = this.hall ? 'embers' : this.belfry ? (season === 'snow' ? season : null) : deepLook(g.zone)?.weather ?? season ?? theme().weather ?? null;
     if (!kind) {
       this.weather = [];
       this.weatherKind = null;

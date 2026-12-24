@@ -1,0 +1,79 @@
+/* The world boss in its bell tower: the page, the bar over the fight, and the results. */
+
+.bell-stage { max-width: 440px; border: 1px solid #3b4468; -webkit-mask-image: none; mask-image: none; }
+@media (max-height: 700px) { .bell-stage { max-width: 300px; } }
+.bell-page .act2-kicker { margin: 10px 0 0; }
+.bell-page .act2-title { margin: 0 0 6px; }
+.bell-page > .sub { margin: 10px 0; }
+
+/* (the first visit's tip says the same thing) */
+.bell-page:has(.screen-tip) > .sub { display: none; }
+
+.bell-bar { margin: 4px 0 6px; }
+.bell-track, #boss-bar.world .boss-track { position: relative; overflow: hidden; --tick: rgba(150, 120, 80, 0.75); background: #12131f; border: 1px solid #8a6a34; }
+.bell-track { height: 22px; }
+.bell-track::after, #boss-bar.world .boss-track::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(25% - 1px), var(--tick) calc(25% - 1px), var(--tick) calc(25% + 1px), transparent calc(25% + 1px)) 0 0 / 100% 100%, linear-gradient(90deg, transparent calc(50% - 1px), var(--tick) calc(50% - 1px), var(--tick) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(90deg, transparent calc(75% - 1px), var(--tick) calc(75% - 1px), var(--tick) calc(75% + 1px), transparent calc(75% + 1px)); }
+.bell-track i { display: block; height: 100%; background: linear-gradient(180deg, #ff6a5e 0 30%, var(--blood) 30% 72%, #7d1822 72%); transition: width 0.6s ease; }
+/* (the piece you took out: gold, then gone dark) */
+.bell-track u { position: absolute; top: 0; bottom: 0; background: linear-gradient(180deg, #fff0b0 0 30%, #f2c14e 30% 72%, #a8762a 72%); animation: bell-cut 1.5s ease-out 0.4s both; }
+@keyframes bell-cut { from { opacity: 0; box-shadow: 0 0 22px #f2c14e; } 25% { opacity: 1; } to { opacity: 0.85; box-shadow: none; } }
+html.calm .bell-track u { animation: none; }
+.bell-bar p { display: flex; justify-content: space-between; align-items: baseline; margin: 5px 1px 0; color: var(--muted); font-size: 13px; }
+.bell-bar b { font-size: 17px; font-weight: normal; color: #fff2c0; }
+
+.bell-prize { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border: 1px solid #8a6a34; text-align: left; }
+.bell-prize > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.bell-prize small, .bell-next small { font-size: 12px; color: var(--muted); }
+.bell-prize b { font-weight: normal; font-size: 16px; color: var(--gold); overflow-wrap: anywhere; }
+.bell-prize span { font-size: 13px; }
+.bell-prize > em { font-style: normal; font-size: 13px; color: var(--muted); }
+.bell-piece { flex: none; image-rendering: pixelated; }
+span.bell-piece { width: 64px; text-align: center; font-size: 44px; line-height: 1; }
+span.bell-piece .pxi { width: 48px; height: 48px; }
+.bell-all { margin: 8px 0 4px; text-align: left; }
+.bell-all summary { min-height: 40px; display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+.bell-lists { display: grid; gap: 4px 18px; text-align: left; }
+.bell-feed, .bell-top { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.bell-feed li, .bell-top li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 8px; background: rgba(28, 32, 52, 0.6); }
+.bell-feed li:nth-child(n + 6) { display: none; }
+.bell-feed img { image-rendering: pixelated; }
+.bell-feed b, .bell-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: normal; }
+.bell-feed em, .bell-top em { font-style: normal; color: var(--gold); }
+.bell-feed .none { color: var(--muted); }
+.bell-top li > * { position: relative; }
+.bell-top li > span { width: 20px; text-align: center; color: var(--muted); }
+.bell-top li::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--of); background: linear-gradient(90deg, rgba(201, 42, 56, 0.2), rgba(201, 42, 56, 0.5)); }
+.bell-next { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0 14px; text-align: left; }
+.bell-next img { image-rendering: pixelated; filter: brightness(0) drop-shadow(0 0 1px #aebbe6) drop-shadow(0 0 5px #5a6aa0); }
+.bell-next div { display: grid; }
+.bell-next b { font-weight: normal; }
+@media (min-width: 720px) { #overlay .panel.bell-page { max-width: 560px; } .bell-page .bell-lists { grid-template-columns: 1fr 1fr; } }
+
+.bell-dealt { display: grid; justify-items: center; margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.bell-dealt b { font-weight: normal; font-size: 44px; line-height: 1; color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 18px rgba(242, 193, 78, 0.45); }
+
+/* ---- over the fight ---- */
+#boss-bar .world-left, #boss-bar .world-line, #boss-bar .boss-track u { display: none; }
+#boss-bar.world:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; }
+#boss-bar.world .world-left { display: block; font-weight: normal; font-size: 13px; color: #fff2c0; }
+#boss-bar.world #boss-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#boss-bar.world .boss-track { grid-column: 1 / -1; height: 13px; }
+#boss-bar.world #boss-fill { background: linear-gradient(180deg, #ff6a5e 0 30%, var(--blood) 30% 72%, #7d1822 72%); }
+#boss-bar.world .boss-track u { display: block; position: absolute; top: 0; bottom: 0; background: linear-gradient(180deg, #fff0b0 0 30%, #f2c14e 30% 72%, #a8762a 72%); transition: left 0.2s, width 0.2s; }
+#boss-bar.world .world-line { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
+#boss-bar .world-you { color: #f2c14e; }
+#boss-bar .world-turns { justify-self: end; color: #dfe4f7; }
+.world-bells { display: flex; flex-direction: row-reverse; justify-content: center; gap: 3px; min-width: 0; }
+.world-bells i { flex: 0 1 16px; height: 6px; background: linear-gradient(90deg, #e2b04e var(--full), #2a2433 var(--full)); }
+#boss-bar.late .world-turns { color: #ff8a6a; }
+#boss-bar.late .world-bells i { background: linear-gradient(90deg, #ff5d4a var(--full), #2a2433 var(--full)); }
+/* (short phones: the same in two lines, so the board keeps its size) */
+@media (max-height: 620px) and (max-width: 999px) {
+  #boss-bar.world:not([hidden]) { gap: 2px 8px; }
+  #boss-bar.world #boss-name, #boss-bar.world .world-you { display: none; }
+  #boss-bar.world .world-left { grid-row: 1; grid-column: 1; }
+  #boss-bar.world .world-line { grid-row: 1; grid-column: 2; grid-template-columns: 1fr auto; }
+  #boss-bar.world .boss-track { height: 11px; }
+}
+.bell-all li { min-width: 0; overflow-wrap: anywhere; }
