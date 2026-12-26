@@ -43,6 +43,7 @@ import { RAID_TURNS, currentRaid, nextRaid, raidBoss, raidBossName, raidConfig, 
 import { hashSeed } from './rng';
 import { knownDailySeed } from './daily-seed';
 import { OMEN_BY_ID, omenKnown } from './omens';
+import { notePractice, practiceOpen, readPractice } from './practice';
 import { omenIcon, omenOfferLine, omenTitleHtml, omenVoted, omenVoteHtml, showOmen, wireOmenVote } from './omen-ui';
 import { digHtml, goodsTitleHtml, showGoods, showPiece, wireDig } from './goods-ui';
 import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, fetchOmen, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
@@ -379,6 +380,7 @@ function showGame(g: Game) {
   delete document.body.dataset.dying;
   raceHalt = false;
   game = g;
+  $('practice-tag').hidden = !practice();
   portalPlaying(true);
   runCombos = [];
   turnLog = [];
@@ -399,6 +401,83 @@ function showGame(g: Game) {
   renderer.setGame(game);
   renderer.consume(game.events.splice(0));
   updateHud(true);
+}
+
+/**
+ * Practice: today's Daily again, as often as you like, once the try that counts is done. Nothing
+ * about it is saved, counted or sent (see practice.ts), and a saved Endless run is left as it was.
+ */
+let practiceGame: Game | null = null;
+/** Whether the run on screen is practice (tied to that one game, as with the try-out below). */
+const practice = () => Boolean(game) && game === practiceGame;
+
+function startPractice() {
+  // (past midnight there's a new Daily, and its real try comes first)
+  if (!practiceOpen(dailyNumber(), save.daily)) return showTitle();
+  if (knownDailySeed(dailyNumber(), ONLINE) === null || !omenKnown(dailyNumber())) {
+    // A device that only knows the result (played on another): fetch the crypt first.
+    void Promise.all([knownDailySeed(dailyNumber(), ONLINE) ?? fetchDailySeed(dailyNumber()), fetchOmen(dailyNumber())]).then(([seed, omen]) => {
+      if (seed !== null && omen) startPractice();
+      else toast("Today's crypt comes from the server, so it can't be opened without a connection.");
+    });
+    return;
+  }
+  challenge = null;
+  unlockAudio();
+  newGame('daily');
+  practiceGame = game;
+  $('practice-tag').hidden = false;
+  startClock(0, null);
+  setMusicDepth(game.floor, game.zone.def.key);
+  setMusicMood(game.isBossFloor() ? 'boss' : 'crypt');
+  hideOverlay();
+  sfx.stairs();
+}
+
+/** Leave practice for the title, with nothing kept. */
+function leavePractice() {
+  practiceGame = null;
+  hideOverlay();
+  newGame('endless');
+  showTitle();
+}
+
+/** How a practice run went, beside the Daily that counted. */
+function showPracticeEnd(floor: number, day: ReturnType<typeof notePractice>) {
+  portalPlaying(false);
+  setMusicDepth(0);
+  setMusicMood('fallen');
+  const real = save.daily[game.dailyNo]?.floor ?? 0;
+  const o = outfitFor(game.hero);
+  const said = floor > real ? `${floor - real} ${floor - real === 1 ? 'floor' : 'floors'} deeper than your Daily` : floor === real ? 'As deep as your Daily' : `Your Daily is still ${real - floor} ${real - floor === 1 ? 'floor' : 'floors'} ahead`;
+  showOverlay('practice', `
+    <div class="death-head">
+      <img class="hero-portrait" src="${heroPortrait(game.hero, game.relics, game.relicLog, 8, o.look, o.head)}" alt="Your hero" width="96" height="96" />
+      <div>
+        <h2 class="dead">You have fallen</h2>
+        <p class="sub">${`Practice · Daily #${game.dailyNo}`} · slain by ${killedByPhrase(game.killedBy)}</p>
+      </div>
+    </div>
+    <div class="big-stats practice-stats">
+      <div><b>${floor}</b>THIS RUN</div>
+      <div class="counts"><b>${real}</b>YOUR DAILY</div>
+      ${day.goes > 1 ? `<div><b>${day.best}</b>PRACTICE BEST</div>` : ''}
+    </div>
+    <p class="practice-said">${said}</p>
+    ${fellHtml({ floor, kills: game.kills, turns: game.turns, relics: '', killedBy: killedByPhrase(game.killedBy) } as RunResult)}
+    ${practiceOpen(dailyNumber(), save.daily) && game.dailyNo === dailyNumber() ? '<button class="btn primary" id="practice-again">Practice again<small>Same crypt, same hero</small></button>' : ''}
+    <button class="btn" id="title">Title</button>
+    <p class="fine">Practice doesn't count: no board, Souls, streak or Grave Goods. Your first try stands.</p>`);
+  on('#practice-again', startPractice);
+  on('#title', leavePractice);
+}
+
+/** The way into practice, on the Daily's results and on the title once it's done. */
+function practiceButtonHtml(): string {
+  const today = dailyNumber();
+  if (!practiceOpen(today, save.daily)) return '';
+  const day = readPractice(today);
+  return `<button class="btn practice-btn" id="practice">Practice today's crypt<small>${day.goes ? `Practice best: floor ${day.best}` : 'Only your first try counts'}</small></button>`;
 }
 
 /**
@@ -820,7 +899,7 @@ onAccountSynced(() => {
 
 function saveRun() {
   // Story chapters are short, and start over rather than resume.
-  if (!game || game.phase === 'dead' || game.mode === 'story' || deathTest() || raceOn()) return;
+  if (!game || game.phase === 'dead' || game.mode === 'story' || deathTest() || practice() || raceOn()) return;
   // A Horde run keeps its own slot, so it never overwrites a saved Endless or Daily run.
   if (game.mode === 'horde') {
     try {
@@ -940,6 +1019,13 @@ function finishRun(abandoned = false) {
     // A race has its own ending: nothing is recorded, and the race decides what happens next.
     window.clearTimeout(overlayTimer);
     raceRunEnded(abandoned);
+    return;
+  }
+  if (practice()) {
+    const floor = game.floor;
+    const day = notePractice(game.dailyNo, floor);
+    window.clearTimeout(overlayTimer);
+    overlayTimer = window.setTimeout(() => showPracticeEnd(floor, day), game.killedBy === 'Death' ? 2400 : 1500);
     return;
   }
   if (deathTest()) {
@@ -1210,9 +1296,9 @@ function processEvents() {
     if (ev.t === 'fuse') {
       const def = RELIC_BY_ID[ev.id];
       renderer.banner(`${def.name.toUpperCase()}!`, def.rarity === 'ascended' ? '#fff2c0' : '#7fb4ff');
-      fusedReveal = { id: ev.id, first: noteFusion(ev.id) };
+      fusedReveal = { id: ev.id, first: !practice() && noteFusion(ev.id) };
     }
-    if (ev.t !== 'relic' || deathTest() || raceOn()) continue;
+    if (ev.t !== 'relic' || deathTest() || practice() || raceOn()) continue;
     const { achievements, combos } = noteRelic(game, ev.id);
     for (const c of combos) {
       runCombos.push(c);
@@ -1222,7 +1308,7 @@ function processEvents() {
   }
   // (The Horde's depth isn't a floor reached, so floor feats don't count there.)
   if (deathTest()) deathTestTurn();
-  if (game.phase !== 'dead' && game.mode !== 'horde' && !deathTest() && !raceOn()) celebrate(checkRun(game));
+  if (game.phase !== 'dead' && game.mode !== 'horde' && !deathTest() && !practice() && !raceOn()) celebrate(checkRun(game));
   updateHud();
   if (raidRun && bellOpen() && game.phase === 'play') {
     const left = RAID_TURNS - game.turns;
@@ -1426,6 +1512,7 @@ function menuKey(e: KeyboardEvent) {
   // Ignore keys still held from the run that just ended.
   if (e.repeat || performance.now() - overlayShownAt < 350) return;
   if (screen === 'death' && (e.key === 'r' || e.key === 'R')) return quickRestart();
+  if (screen === 'practice' && (e.key === 'r' || e.key === 'R')) return startPractice();
   if (e.key === 'Escape') {
     if (screen === 'pause') hideOverlay();
     else (overlay.querySelector<HTMLElement>('#back') ?? overlay.querySelector<HTMLElement>('[data-top-back]'))?.click();
@@ -2789,6 +2876,7 @@ function showTitle() {
         </div>
         <div class="sub" style="margin:6px 0 0">Next crypt opens in <span class="countdown">--:--:--</span></div>
         ${omenVoteHtml(today) ? '<button class="btn mini omen-ballot" id="omen-ballot">Choose tomorrow\'s omen</button>' : ''}
+        ${practiceButtonHtml()}
       </div>`
     : resumable?.mode === 'daily'
       ? ''
@@ -2954,6 +3042,7 @@ function showTitle() {
   on('#omen-today', () => showOmen(today, showTitle));
   on('#goods', () => showGoods(showTitle));
   on('#omen-ballot', () => showBallot(showTitle));
+  on('#practice', startPractice);
   if (!PORTAL && ONLINE) void showRecapButton(today);
   wireGiveawayCard();
   on('#continue', () => resumable && resumeRun(resumable));
@@ -4220,7 +4309,7 @@ function showPause() {
   const hordeFight = game.mode === 'horde';
   showOverlay('pause', `
     <h2>Paused</h2>
-    <p class="sub">${daily ? `Daily #${game.dailyNo}` : story ? esc(story.quest.dungeon.name) : raidFight ? 'The Bell Tolls' : hordeFight ? `Horde #${game.dailyNo}` : 'Endless'} · ${hordeFight ? `Wave ${game.horde.wave}` : `Floor ${game.floor}`}</p>
+    <p class="sub">${practice() ? `Practice · Daily #${game.dailyNo}` : daily ? `Daily #${game.dailyNo}` : story ? esc(story.quest.dungeon.name) : raidFight ? 'The Bell Tolls' : hordeFight ? `Horde #${game.dailyNo}` : 'Endless'} · ${hordeFight ? `Wave ${game.horde.wave}` : `Floor ${game.floor}`}</p>
     ${onlineCountHtml()}
     <button class="btn primary" id="resume">Resume</button>
     <button class="btn" id="help">How to play</button>
@@ -4235,7 +4324,7 @@ function showPause() {
       <button class="btn" id="pad-side">↔️ Arrows: ${padSideName()}</button>
     </div>
     <button class="btn" id="pad-move">✋ Move the controls</button>` : ''}
-    <button class="btn" id="abandon">${hordeFight ? 'End the run<small>Your score so far still counts</small>' : raidFight ? 'End the fight<small>Your damage so far still counts</small>' : `Abandon run<small>${daily ? "Counts as today's attempt" : story ? 'Back to Gravesend' : 'Back to the title'}</small>`}</button>
+    <button class="btn" id="abandon">${hordeFight ? 'End the run<small>Your score so far still counts</small>' : raidFight ? 'End the fight<small>Your damage so far still counts</small>' : practice() ? 'End practice<small>Your first try still stands</small>' : `Abandon run<small>${daily ? "Counts as today's attempt" : story ? 'Back to Gravesend' : 'Back to the title'}</small>`}</button>
   `);
   portalPlaying(false);
   on('#resume', () => {
@@ -4295,6 +4384,7 @@ function showPause() {
       game.phase = 'dead';
       return finishHorde();
     }
+    if (practice()) return leavePractice();
     clearRun();
     if (daily) {
       game.phase = 'dead';
@@ -4450,6 +4540,7 @@ function showDeath(r: RunResult, best: boolean) {
   wireDig();
   wireOmenVote();
   if (daily) wireHordeButton();
+  on('#practice', startPractice);
   on('#keep-night', () => (nightIntroSeen() ? showNightShift(showTitle) : showNightIntro()));
   if (daily) showEndlessRecord();
   // A moment after the Daily's results land, one ask at most: bring a friend (every third Daily),
@@ -6089,6 +6180,7 @@ function keepGoingHtml(): string {
         <button class="btn keep-btn horde-btn" id="horde">${pxi('shield')} Horde #${n}<small>${horde}</small></button>
         <button class="btn keep-btn night-btn" id="keep-night">${pxi('moon')} Night Shift<small>Survive the night</small></button>
       </div>
+      ${practiceButtonHtml()}
     </div>`;
 }
 
@@ -7478,7 +7570,7 @@ document.addEventListener('visibilitychange', () => !document.hidden && refreshC
 window.addEventListener('pageshow', refreshCanvases);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden || !game || tutorial) return;
-  if ((game.mode === 'daily' || game.mode === 'endless') && game.phase !== 'dead') noteRun(game.mode, 'quit', game.floor);
+  if ((game.mode === 'daily' || game.mode === 'endless') && !practice() && game.phase !== 'dead') noteRun(game.mode, 'quit', game.floor);
 });
 
 // Expose for automated play-testing, on the dev server only: on the live site it let a player
@@ -7556,7 +7648,8 @@ setPresenceSource(() => {
   if (night) return { doing: 'nightshift', detail: night, hero: meta.hero };
   const inRun = Boolean(game) && !document.body.classList.contains('menu') && game.phase !== 'dead';
   if (!inRun) return { doing: screen || 'title', detail: '', hero: '' };
-  const doing = game.mode === 'story' ? (raidRun ? 'raid' : 'story') : game.mode;
+  // (not 'daily': the recap waits for real Daily runs to end)
+  const doing = practice() ? 'practice' : game.mode === 'story' ? (raidRun ? 'raid' : 'story') : game.mode;
   // A Daily says which one, so the nightly recap can wait for yesterday's last runs to end.
   const detail = game.mode === 'horde' ? `Wave ${game.horde.wave}` : raidRun ? `Turn ${game.turns}` : game.mode === 'daily' ? `Floor ${game.floor} · #${game.dailyNo}` : `Floor ${game.floor}`;
   return { doing, detail, hero: game.hero };
@@ -7652,7 +7745,7 @@ setRaceHost({
     if (screen === 'nightshift' && nightPresence()) return 'lost';
     if (!game || raceOn() || document.body.classList.contains('menu') || game.phase === 'dead') return null;
     // A Daily, Endless or Horde run is saved as it's played, and waits on the title.
-    return tutorial || deathTest() || game.mode === 'story' ? 'lost' : 'saved';
+    return tutorial || deathTest() || practice() || game.mode === 'story' ? 'lost' : 'saved';
   },
   ping: () => sfx.ping(),
 });

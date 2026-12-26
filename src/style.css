@@ -325,6 +325,8 @@ html.calm .hp-ghost { transition: none; }
 #turn-note.on { opacity: 1; }
 #turn-note span { white-space: nowrap; }
 #turn-note.top { bottom: auto; top: 10px; }
+/* Practice: a tag on the board's top edge, all the while, so nobody takes it for the run that counts. */
+#practice-tag { position: absolute; z-index: 2; top: 0; left: 50%; transform: translate(-50%, -50%); margin: 0; padding: 3px 9px 4px; font-family: var(--pixel); font-size: 10px; line-height: 1.2; letter-spacing: 1px; text-transform: uppercase; color: #10202a; background: #8fd3e8; border: 1px solid #d8f4ff; box-shadow: 0 2px 0 #2c5a6a; pointer-events: none; }
 
 #board {
   display: block;
@@ -8720,3 +8722,10 @@ html.calm .ns-streak.up b { animation: none; }
 @media (min-width: 640px) {
   .ns-results.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* ---------- Practice (today's Daily again, for nothing but practice) ---------- */
+.btn.practice-btn { display: block; width: 100%; margin: 8px 0 0; border-color: color-mix(in srgb, #8fd3e8 45%, var(--line)); }
+.card.daily-done .practice-btn { margin-top: 8px; }
+.practice-stats { padding: 10px 0 8px; border: solid var(--line); border-width: 1px 0; justify-content: space-around; }
+.practice-stats .counts b { color: var(--gold); }
+.practice-said { margin: 0 0 10px; font-family: var(--read); font-size: 16px; color: #8fd3e8; }

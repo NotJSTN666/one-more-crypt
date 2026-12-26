@@ -775,7 +775,7 @@ function dropPill() {
 // ---- inviting someone online ----
 
 const DOING: Record<string, string> = {
-  title: 'on the title', daily: 'in the Daily', endless: 'in Endless', story: 'in the story', horde: 'in the Horde',
+  title: 'on the title', daily: 'in the Daily', practice: 'practicing', endless: 'in Endless', story: 'in the story', horde: 'in the Horde',
   nightshift: 'on the Night Shift', raid: 'at the Bell', race: 'in the race menu', death: 'between runs', chat: 'in the chat',
 };
 
