@@ -92,6 +92,9 @@ export function omenVoteHtml(today = dailyNumber()): string {
     </div>`;
 }
 
+/** Whether you've voted on tomorrow's omen, as far as this visit knows. */
+export const omenVoted = (today = dailyNumber()) => (heard.get(today + 1)?.mine ?? null) !== null;
+
 /** Show a tally on the two cards: before you vote nothing, after it the shares so far. */
 function paint(box: HTMLElement, t: OmenTally) {
   const voted = t.mine !== null;
@@ -113,32 +116,44 @@ function paint(box: HTMLElement, t: OmenTally) {
   if (voted) note.textContent = `${votes.toLocaleString()} ${votes === 1 ? 'vote' : 'votes'} so far. You can change yours until midnight Central.`;
 }
 
-/** Make the vote inside `root` work, and fetch where it stands. */
-export function wireOmenVote(root: ParentNode = overlay) {
+/**
+ * Make the vote inside `root` work, and fetch where it stands. A vote waits for `ready` first (the
+ * server takes one only from a player whose Daily it has), and `cast` hears that you've voted.
+ */
+export function wireOmenVote(root: ParentNode = overlay, ready?: Promise<unknown>, cast?: () => void) {
   const box = root.querySelector<HTMLElement>('.omen-vote');
   if (!box) return;
   const n = Number(box.dataset.for);
   runOmenCards(box, calmMotion());
   const known = heard.get(n);
   if (known) paint(box, known);
+  if (known && known.mine !== null) cast?.();
   void omenTally(n).then((t) => {
     if (!t || !box.isConnected || box.dataset.busy) return;
     heard.set(n, t);
     paint(box, t);
+    if (t.mine !== null) cast?.();
   });
   box.querySelectorAll<HTMLButtonElement>('.omen-pick').forEach((b) =>
     b.addEventListener('click', async () => {
       const pick = Number(b.dataset.pick) as 0 | 1;
       if (box.dataset.busy || heard.get(n)?.mine === pick) return;
       box.dataset.busy = '1';
+      b.classList.add('sending');
       try {
+        // (but not forever, on a poor connection)
+        await Promise.race([ready?.catch(() => undefined), new Promise((go) => window.setTimeout(go, ready ? 6000 : 0))]);
         const t = await voteOmen(n, pick);
         heard.set(n, t);
         sfx.relic();
-        if (box.isConnected) paint(box, t);
+        if (box.isConnected) {
+          paint(box, t);
+          cast?.();
+        }
       } catch (e) {
         toast((e as Error).message || 'Your vote could not be sent.');
       }
+      b.classList.remove('sending');
       delete box.dataset.busy;
     }),
   );

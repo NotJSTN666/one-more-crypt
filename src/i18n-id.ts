@@ -2132,6 +2132,7 @@ const T: Record<string, string> = {
   "of {0} vote.": "dari {0} suara.",
   "Nobody voted, so the crypt picked it.": "Tidak ada yang memilih, jadi kripta yang menentukan.",
   "Choose tomorrow's omen": "Pilih pertanda besok",
+  "See your results": "Lihat hasilmu",
   "Your vote": "Pilihanmu",
   "Tap a card to vote. The crypt goes with the majority at midnight Central.": "Ketuk kartu untuk memilih. Suara terbanyak menang pada tengah malam waktu Central AS.",
   "{0} votes so far. You can change yours until midnight Central.": "{0} suara sejauh ini. Kamu bisa mengubah pilihanmu sampai tengah malam waktu Central AS.",

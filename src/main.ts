@@ -43,7 +43,7 @@ import { RAID_TURNS, currentRaid, nextRaid, raidBoss, raidBossName, raidConfig, 
 import { hashSeed } from './rng';
 import { knownDailySeed } from './daily-seed';
 import { OMEN_BY_ID, omenKnown } from './omens';
-import { omenIcon, omenOfferLine, omenTitleHtml, omenVoteHtml, showOmen, wireOmenVote } from './omen-ui';
+import { omenIcon, omenOfferLine, omenTitleHtml, omenVoted, omenVoteHtml, showOmen, wireOmenVote } from './omen-ui';
 import { digHtml, goodsTitleHtml, showGoods, showPiece, wireDig } from './goods-ui';
 import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, fetchOmen, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
@@ -1065,7 +1065,7 @@ function finishRun(abandoned = false) {
     ...(splits ? { splits } : {}),
   });
   window.clearTimeout(overlayTimer);
-  overlayTimer = window.setTimeout(() => {
+  const results = () => {
     showDeath(result, best);
     if (ch) {
       void uploaded.then(() => fillChallengeBoard(ch));
@@ -1075,6 +1075,11 @@ function finishRun(abandoned = false) {
       .then((ok) => (ok || (mode === 'daily' && !signedIn()) ? rankLine(mode, dailyNo, result.floor) : ''))
       .then((line) => setRank(line))
       .catch(() => setRank('Saved. It will upload when you are back online.'));
+  };
+  overlayTimer = window.setTimeout(() => {
+    // The Daily is over: the vote on tomorrow's omen comes first, then how the run went.
+    if (mode === 'daily' && omenVoteHtml() && !omenVoted()) showFallenVote(result, uploaded, results);
+    else results();
   // Death's touch gets a longer beat on the board: his scythe sweeps and the colour drains before the results.
   // (and every other ending gets its own second: run through, shot, burned, impaled...)
   }, abandoned ? 0 : game.killedBy === 'Death' ? 2400 : 1500);
@@ -4943,6 +4948,25 @@ function showBallot(back: () => void) {
     <button class="btn" id="back">Back</button>`);
   wireOmenVote();
   on('#back', back);
+}
+
+/** Straight after the Daily ends: the vote on tomorrow's omen, and from there on to the results. */
+function showFallenVote(r: RunResult, uploaded: Promise<unknown>, results: () => void) {
+  portalPlaying(false);
+  setMusicDepth(0);
+  setMusicMood('fallen');
+  showOverlay('omen', `
+    <h2 class="dead">You have fallen</h2>
+    <p class="sub">${lastLabel} · slain by ${r.killedBy}</p>
+    ${omenVoteHtml()}
+    <button class="btn" id="to-results" data-top-back>See your results</button>`);
+  // (a tap that lands as the screen comes up was meant for the board)
+  const shownAt = overlayShownAt;
+  overlay.querySelector('.panel')!.addEventListener('click', (e) => {
+    if ((e as MouseEvent).detail > 0 && performance.now() - shownAt < 600) e.stopPropagation();
+  }, true);
+  wireOmenVote(overlay, uploaded, () => overlay.querySelector('#to-results')?.classList.add('primary'));
+  on('#to-results', results);
 }
 
 function tomorrowHtml(): string {

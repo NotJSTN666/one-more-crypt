@@ -2183,6 +2183,7 @@ export const STRINGS: Record<string, Row> = {
   "of {0} vote.": ["de {0} voto.", "de {0} voto.", "de {0} vote."],
   "Nobody voted, so the crypt picked it.": ["Nadie votó, así que eligió la cripta.", "Ninguém votou, então a cripta escolheu.", "Personne n'a voté, alors la crypte a décidé."],
   "Choose tomorrow's omen": ["Elige el presagio de mañana", "Escolha o presságio de amanhã", "Choisis le présage de demain"],
+  "See your results": ["Ver tus resultados", "Ver seus resultados", "Voir tes résultats"],
   "Your vote": ["Tu voto", "Seu voto", "Ton vote"],
   "Tap a card to vote. The crypt goes with the majority at midnight Central.": ["Toca una carta para votar. A medianoche (hora central de EE. UU.) gana la mayoría.", "Toque numa carta para votar. À meia-noite (horário central dos EUA) vale a maioria.", "Touche une carte pour voter. La majorité l'emporte à minuit (heure du Centre des États-Unis)."],
   "{0} votes so far. You can change yours until midnight Central.": ["{0} votos hasta ahora. Puedes cambiar el tuyo hasta medianoche (hora central de EE. UU.).", "{0} votos até agora. Você pode mudar o seu até a meia-noite (horário central dos EUA).", "{0} votes pour l'instant. Tu peux changer le tien jusqu'à minuit (heure du Centre des États-Unis)."],

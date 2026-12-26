@@ -8361,6 +8361,7 @@ html.calm .giveaway-card { animation: none; }
 .omen-pick b { font-family: var(--gothic); font-weight: normal; font-size: 20px; line-height: 1.05; color: var(--omen); margin-bottom: 4px; }
 @media (hover: hover) { .omen-pick:hover .omen-card { transform: translateY(-4px); } }
 .omen-pick.mine { border-color: var(--omen); box-shadow: 0 0 18px color-mix(in srgb, var(--omen) 35%, transparent), inset 0 0 0 1px var(--omen); }
+.omen-pick.sending { border-color: var(--omen); opacity: 0.75; }
 .omen-vote.voted .omen-pick:not(.mine) .omen-card { filter: brightness(0.62) saturate(0.7); }
 .omen-seal { position: absolute; top: 12px; left: 50%; transform: translateX(-50%) rotate(-5deg); padding: 4px 8px 5px; white-space: nowrap; font-size: 11px; color: #fff4e0; background: #a82234; border: 1px solid #ff9aa4; box-shadow: 0 2px 0 #5e1020; animation: omen-seal 0.28s ease-out; }
 @keyframes omen-seal { from { transform: translateX(-50%) rotate(-5deg) scale(2.2); opacity: 0; } }

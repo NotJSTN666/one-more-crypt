@@ -2132,6 +2132,7 @@ const T: Record<string, string> = {
   "of {0} vote.": "z {0} głosu.",
   "Nobody voted, so the crypt picked it.": "Nikt nie głosował, więc wybrała krypta.",
   "Choose tomorrow's omen": "Wybierz jutrzejszy omen",
+  "See your results": "Zobacz swój wynik",
   "Your vote": "Twój głos",
   "Tap a card to vote. The crypt goes with the majority at midnight Central.": "Dotknij karty, by zagłosować. O północy czasu centralnego USA wygrywa większość.",
   "{0} votes so far. You can change yours until midnight Central.": "Głosy do tej pory: {0}. Swój możesz zmienić do północy czasu centralnego USA.",
