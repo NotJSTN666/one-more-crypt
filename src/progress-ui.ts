@@ -327,7 +327,7 @@ export function showOssuary(back: () => void, tab: OssuaryTab = 'unlocks') {
   const again = screen === 'ossuary' && !overlay.hidden;
   showOverlay('ossuary', `
     <h2>The Ossuary</h2>
-    ${rooms ? '<div class="room-slot"></div>' : ''}
+    ${rooms ? '<div class="shop-view"><div class="room-slot"></div></div>' : ''}
     <p class="sub">Trade the Souls of the fallen for heroes, relics and finery.</p>
     ${soulsChip()}
     ${marketHtml(buy)}

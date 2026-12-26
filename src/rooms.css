@@ -52,6 +52,14 @@
 .shop-tray .buy.gift-send { white-space: normal; max-width: 120px; }
 
 /* ---- the Ossuary: goods on shelves ---- */
+/* The counter stays in view while the shelves scroll under it, so whatever you tap is seen on the
+   stand. Its ground turns solid once the page moves, or the goods would show through the edges. */
+.shop-view { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 0 16px 6px; }
+.shop-view::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg); box-shadow: 0 -40px 0 var(--bg), 0 10px 14px -4px rgba(8, 4, 12, 0.9); opacity: 0; transition: opacity 0.15s; }
+#overlay.scrolled .shop-view::before { opacity: 1; }
+.shop-view .room-stage { margin-top: 0; }
+@media (min-height: 701px) { .shop-view .room-stage { max-width: min(520px, 60vh); } }
+#overlay:has(.shop-view) { scroll-padding: 200px 0 100px; }
 .bone-shop .sub { margin: 0 0 4px; font-size: 13px; }
 .bone-shop .shop-head { margin-top: 18px; }
 .bone-shop .shop {
