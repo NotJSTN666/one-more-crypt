@@ -28,6 +28,7 @@ export const NEWS: NewsDay[] = [
     notes: [
       "🃏 From today's crypt (#74), every Daily has an omen: one thing that helps you and one that hurts, the same for everyone. Today's is Cracked Halls. Most floors hide a secret vault, and you get one relic fewer to choose from.",
       "🗳️ Finish the Daily and you can vote on tomorrow's omen. There are two to pick from, and the one with more votes at midnight Central wins. You can change your vote until then.",
+      "🔁 Practice today's Daily. Once your run is done, you can go back into the same crypt as often as you like until midnight Central. Only your first try counts.",
       "⚰️ Grave Goods: each week the crypt gives up six things that belonged to one of its dead. Reach floor 3 in the Daily or Endless and you dig one up, up to three a day. The first each day is always one you're missing. This week it's the Drowned Captain.",
       '🧥 Three pieces earn you a cloak, and all six earn headwear to go with it.',
       '🎁 Got a spare? Give it to another player, or trade two for a piece you still need. Spares left when the week ends turn into 25 Souls each.',
@@ -38,6 +39,7 @@ export const NEWS: NewsDay[] = [
       "🔔 The World Boss has moved into a bell tower. You can see who's hitting it today, and if someone lands a blow while you're fighting, it shows up on your board.",
       '💀 The Ossuary is a proper shop now, with a keeper and goods on shelves.',
       "🪞 The Wardrobe has a mirror, and you can try on pieces you haven't earned yet.",
+      '👀 In the Ossuary and the Wardrobe, the picture stays on screen while you scroll, so you can see each piece as you tap it.',
       '📖 The Grimoire is a book with pages you turn.',
       '🏰 The Crypt Hall is now a real hall you can walk through. Tap a statue, trophy or decoration to see how it was won. The stone gets finer as your Soul Rank rises.',
       '🏁 Crypt Race has a starting hall with a gate for each racer. You can see your place as you race, and how deep everyone got at the end.',
