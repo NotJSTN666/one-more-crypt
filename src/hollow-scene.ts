@@ -977,6 +977,14 @@ export const ITEM_LIGHT: Record<string, [number, number, number, string, number]
   hearth: [8, 11, 84, '#ff8a3a', 1],
 };
 
+function homeBuilt(id: string, roof: string, dress: Dress): Built | null {
+  const home: Partial<House> | undefined = { shack: { wall: '#4a3a2a', roof: '#3a2818', timber: true, emblem: 'spade' }, cottage: { wall: '#4b4259', roof: '#5a1622', emblem: 'candle' }, hut: { wall: '#5a4a3a', roof: '#2c4a36', timber: true, emblem: 'herb' } }[id];
+  if (!home) return null;
+  return building({ wall: home.wall!, roof: roof || home.roof!, timber: home.timber, emblem: home.emblem, glow: '#f2c14e', kind: 'house', w: 48, h: 32, door: 24, dress });
+}
+/** A house's picture on the isle, for what it hides. */
+export const isleHome = (id: string, roof: string, snowy: boolean) => homeBuilt(id, roof, snowy ? 'midwinter' : null)?.img;
+
 /** Something on the isle, as the new look has it; false for things that keep their old picture. */
 export function isleThing(ctx: CanvasRenderingContext2D, id: string, X: number, Y: number, roof: string, snowy: boolean): boolean {
   const dress: Dress = snowy ? 'midwinter' : null;
@@ -992,9 +1000,8 @@ export function isleThing(ctx: CanvasRenderingContext2D, id: string, X: number, 
     return put(once(`isle-tree|${yew}|${v}|${snowy}`, () => small(26, 38, (px) => (yew ? pineTree(px, v, snowy) : bareTree(px, v, dress)))), X - 5, Y - 23, 14);
   }
   if (id === 'lamp') return put(lampPicture(snowy), X + 2, Y - 11, 8);
-  const home: Partial<House> | undefined = { shack: { wall: '#4a3a2a', roof: '#3a2818', timber: true, emblem: 'spade' }, cottage: { wall: '#4b4259', roof: '#5a1622', emblem: 'candle' }, hut: { wall: '#5a4a3a', roof: '#2c4a36', timber: true, emblem: 'herb' } }[id];
-  if (!home) return false;
-  const b = building({ wall: home.wall!, roof: roof || home.roof!, timber: home.timber, emblem: home.emblem, glow: '#f2c14e', kind: 'house', w: 48, h: 32, door: 24, dress });
+  const b = homeBuilt(id, roof, dress);
+  if (!b) return false;
   ctx.fillStyle = 'rgba(8,6,24,0.32)';
   ctx.fillRect(X + 3, Y + 31, 49, 3);
   ctx.drawImage(b.img, X - OX, Y - OY);

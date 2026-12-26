@@ -7,7 +7,7 @@
 import { drawAura } from './aura';
 import { currentDress, darken, grave, groundFor, hash, lighten, night, paintGround, seasonWeather, setDress, tree, type Light } from './hollow-art';
 import { dailyHero } from './content';
-import { Crows, ITEM_LIGHT, OX, OY, building as built, cat, flames, gravePicture, isleGround, isleThing, lampPicture, lampSpots, lightRgb, nightTone, sceneGround, treePicture } from './hollow-scene';
+import { Crows, ITEM_LIGHT, OX, OY, building as built, cat, flames, gravePicture, isleGround, isleHome, isleThing, lampPicture, lampSpots, lightRgb, nightTone, sceneGround, treePicture } from './hollow-scene';
 import { newLook } from './new-look';
 import { NightLight, groundFog, lightPicture, washed } from './night-art';
 import {
@@ -1372,7 +1372,8 @@ function isleBase(ctx: CanvasRenderingContext2D, px: Px, isle: IsleState, t: num
   lamp(14, 7 * TILE - 9, 44, '#ffc46a', 0.8);
 }
 
-function renderIsle(ctx: CanvasRenderingContext2D, px: Px, t: number) {
+/** `things` takes what stands on the isle, to be drawn in order with whoever walks among it. */
+function renderIsle(ctx: CanvasRenderingContext2D, px: Px, t: number, things?: Thing[]) {
   const isle = isleData();
   if (newLook()) isleBase(ctx, px, shownIsle(isle), t);
   else drawIsleGround(ctx, px, shownIsle(isle), t);
@@ -1398,15 +1399,29 @@ function renderIsle(ctx: CanvasRenderingContext2D, px: Px, t: number) {
     }
     ctx.globalAlpha = 1;
   }
-  drawIsleItems(ctx, px, isle.placed, t, shownHomes(isle), newLook() ? (id, X, Y, roof) => isleThing(ctx, id, X, Y, roof, shownIsle(isle).ground === 'snow') : undefined);
+  drawIsleItems(ctx, px, isle.placed, t, shownHomes(isle), newLook() ? (id, X, Y, roof) => {
+    const snowy = shownIsle(isle).ground === 'snow';
+    const def = ISLE_ITEM[id];
+    if (build || !things || def.walk) return isleThing(ctx, id, X, Y, roof, snowy);
+    const foot = Y + (def.h ?? 1) * TILE - 1;
+    const img = isleHome(id, roof, snowy);
+    if (img) standing.push({ img, x: X - OX, y: Y - OY, foot });
+    things.push({ y: foot, draw: () => void (isleThing(ctx, id, X, Y, roof, snowy) || drawIsleItem(ctx, px, id, X, Y, t, roof)) });
+    return true;
+  } : undefined);
   buildPreview(ctx, px, t);
-  sign(ctx, visiting ? 'BACK' : 'GRAVEYARD', 3 * TILE, 6 * TILE - 2, '#c9c3b2');
-  // the isle's name, on a post where the jetty meets the land
-  if (isle.name) {
-    px(5 * TILE + 7, 5 * TILE + 4, 2, 12, '#3a2818');
-    px(5 * TILE + 6, 6 * TILE - 1, 4, 1, '#2a1c12');
-    sign(ctx, isle.name, 5 * TILE + 8, 5 * TILE + 4, '#f2c14e');
-  }
+  const signs = () => {
+    sign(ctx, visiting ? 'BACK' : 'GRAVEYARD', 3 * TILE, 6 * TILE - 2, '#c9c3b2');
+    // the isle's name, on a post where the jetty meets the land
+    if (isle.name) {
+      px(5 * TILE + 7, 5 * TILE + 4, 2, 12, '#3a2818');
+      px(5 * TILE + 6, 6 * TILE - 1, 4, 1, '#2a1c12');
+      sign(ctx, isle.name, 5 * TILE + 8, 5 * TILE + 4, '#f2c14e');
+    }
+  };
+  // (over everything built, so they can always be read)
+  if (things && !build && newLook()) things.push({ y: rows() * TILE * 2, draw: signs });
+  else signs();
 }
 
 /** Inside a house: the room, its furniture, and the build preview. */
@@ -2187,49 +2202,98 @@ interface Thing {
   clear?: () => void;
 }
 
+/** Roofs lean back over the square behind them, so whoever walks there keeps to its far edge. */
+const LEAN = 3;
+/** The isle's houses that have one (the rest keep to their own ground). */
+const LEANING = ['shack', 'cottage', 'hut'];
+/** Whether a roof leans over this square. */
+function roofOver(x: number, y: number): boolean {
+  if (area().isle) return isleData().placed.some(([id, X, Y]) => y === Y - 1 && LEANING.includes(id) && x >= X && x < X + 3);
+  const c = at(x, y + 1);
+  return c !== at(x, y) && (area().buildings ?? []).some((b) => b.letter === c && b.kind !== 'lid');
+}
+/** How far up someone standing at (x, y) is drawn, easing in and out between squares. */
+function lean(x: number, y: number): number {
+  if (!newLook() || area().interior) return 0;
+  const X = Math.floor(x);
+  const Y = Math.floor(y);
+  const row = (v: number) => (roofOver(X, v) ? 1 - (x - X) : 0) + (x > X && roofOver(X + 1, v) ? x - X : 0);
+  return LEAN * (row(Y) * (1 - (y - Y)) + (y > Y ? row(Y + 1) * (y - Y) : 0));
+}
+
+/** The buildings standing in the scene, for what they hide. */
+let standing: { img: HTMLCanvasElement; x: number; y: number; foot: number }[] = [];
+const veil = document.createElement('canvas');
+const VEIL = 20;
+
+/**
+ * Paint someone over the night, less whatever a building nearer than their feet is hiding: walking
+ * the road behind a house, you're behind its roof, never on it.
+ */
+function behindRoofs(ctx: CanvasRenderingContext2D, foot: number, x: number, y: number, alpha: number, paint: (c: CanvasRenderingContext2D) => void) {
+  const X = Math.floor(x) - 4;
+  const Y = Math.floor(y) - 4;
+  const front = standing.filter((b) => b.foot > foot && b.x < X + VEIL && b.x + b.img.width > X && b.y < Y + VEIL && b.y + b.img.height > Y);
+  if (!front.length) {
+    ctx.globalAlpha = alpha;
+    paint(ctx);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  veil.width = veil.height = VEIL * SCALE;
+  const c = veil.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+  c.setTransform(SCALE, 0, 0, SCALE, -X * SCALE, -Y * SCALE);
+  paint(c);
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = 'destination-out';
+  for (const b of front) c.drawImage(b.img, b.x, b.y);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(veil, X, Y, VEIL, VEIL);
+  ctx.globalAlpha = 1;
+}
+
 /** Everyone here, for drawing. What must stay readable (names, marks) goes in `over`, drawn last. */
 function people(ctx: CanvasRenderingContext2D, px: Px, t: number, over: (() => void)[]): Thing[] {
   const out: Thing[] = [];
   const fresh = newLook();
-  const sprite = (img: HTMLCanvasElement, x: number, y: number, flip: boolean) => {
-    if (!flip) return ctx.drawImage(img, x, y, 12, 12);
-    ctx.save();
-    ctx.translate(x + 12, y);
-    ctx.scale(-1, 1);
-    ctx.drawImage(img, 0, 0, 12, 12);
-    ctx.restore();
+  const sprite = (img: HTMLCanvasElement, x: number, y: number, flip: boolean, c = ctx) => {
+    if (!flip) return c.drawImage(img, x, y, 12, 12);
+    c.save();
+    c.translate(x + 12, y);
+    c.scale(-1, 1);
+    c.drawImage(img, 0, 0, 12, 12);
+    c.restore();
   };
-  const faint = (a: number, show: () => void) => () => {
-    ctx.globalAlpha = a;
-    show();
-    ctx.globalAlpha = 1;
-  };
+  const faint = (a: number, x: number, y: number, show: (c: CanvasRenderingContext2D) => void) => () => behindRoofs(ctx, y + 12, x, y, a, show);
   // people, with a mark over anyone who has a quest for you (!) or is waiting to hear back (?)
   for (const n of area().npcs ?? []) {
     if (!hooks.npcPresent(n.id)) continue;
+    const up = Math.round(lean(n.x, n.y));
     out.push({
-      y: n.y * TILE + 13,
+      y: n.y * TILE + 13 - up,
       draw: () => {
-        const Y = n.y * TILE + 1 + Math.round(Math.sin(t * 2 + n.x) * 0.6);
-        px(n.x * TILE + 4, n.y * TILE + 13, 8, 2, 'rgba(0,0,0,0.4)');
+        const Y = n.y * TILE + 1 - up + Math.round(Math.sin(t * 2 + n.x) * 0.6);
+        px(n.x * TILE + 4, n.y * TILE + 13 - up, 8, 2, 'rgba(0,0,0,0.4)');
         ctx.globalAlpha = n.id === 'aldric' ? 0.75 + 0.15 * Math.sin(t * 3) : 1;
         sprite(npcFigure(n.id), n.x * TILE + 2, Y, pos.x < n.x);
         ctx.globalAlpha = 1;
       },
-      clear: faint(0.3, () => sprite(npcFigure(n.id), n.x * TILE + 2, n.y * TILE + 1 + Math.round(Math.sin(t * 2 + n.x) * 0.6), pos.x < n.x)),
+      clear: faint(0.3, n.x * TILE + 2, n.y * TILE + 1 - up, (c) => sprite(npcFigure(n.id), n.x * TILE + 2, n.y * TILE + 1 - up + Math.round(Math.sin(t * 2 + n.x) * 0.6), pos.x < n.x, c)),
     });
     const mark = hooks.npcMarker(n.id);
-    if (mark) over.push(() => questMark(px, n.x * TILE, n.y * TILE - 5, mark, t));
+    if (mark) over.push(() => questMark(px, n.x * TILE, n.y * TILE - 5 - up, mark, t));
   }
 
   // villagers out in the lanes
   for (const f of folk) {
+    const up = lean(f.px, f.py);
     out.push({
-      y: f.py * TILE + 13,
+      y: f.py * TILE + 13 - up,
       draw: () => {
         const moving = Math.abs(f.x - f.px) + Math.abs(f.y - f.py) > 0.05;
-        const Y = f.py * TILE + 1 + (moving ? Math.round(Math.abs(Math.sin(t * 9)) * -1) : 0);
-        px(Math.round(f.px * TILE + 2) + 2, Math.round(f.py * TILE) + 13, 8, 2, 'rgba(0,0,0,0.4)');
+        const Y = f.py * TILE + 1 - up + (moving ? Math.round(Math.abs(Math.sin(t * 9)) * -1) : 0);
+        px(Math.round(f.px * TILE + 2) + 2, Math.round(f.py * TILE - up) + 13, 8, 2, 'rgba(0,0,0,0.4)');
         sprite(folkSprite(f.look), Math.round(f.px * TILE + 2), Math.round(Y), f.face > 0);
       },
     });
@@ -2239,7 +2303,7 @@ function people(ctx: CanvasRenderingContext2D, px: Px, t: number, over: (() => v
   if (areaId === 'graveyard') {
     const daily = heroSprite(dailyHero(dailyNumber()), {}, []).white;
     for (const g of ghosts) {
-      const bob = Math.sin(t * 2 + g.name.length) * 1;
+      const bob = Math.sin(t * 2 + g.name.length) * 1 - lean(g.px, g.py);
       const show = () => {
         const x = g.px * TILE + 2;
         const y = g.py * TILE + 1 + bob;
@@ -2249,16 +2313,18 @@ function people(ctx: CanvasRenderingContext2D, px: Px, t: number, over: (() => v
         } else {
           // cold light, clear at the head and trailing away to nothing at the feet
           const img = washed(daily, '#a8dcff');
-          for (let r = 0; r < 12; r++) {
-            ctx.globalAlpha = 0.72 - Math.max(0, r - 5) * 0.1;
-            ctx.drawImage(img, 0, r, 12, 1, x + (r > 7 ? Math.sin(t * 4 + r + g.x) * (r - 7) * 0.3 : 0), y + r, 12, 1);
-          }
+          behindRoofs(ctx, y + 12, x, y, 1, (c) => {
+            for (let r = 0; r < 12; r++) {
+              c.globalAlpha = 0.72 - Math.max(0, r - 5) * 0.1;
+              c.drawImage(img, 0, r, 12, 1, x + (r > 7 ? Math.sin(t * 4 + r + g.x) * (r - 7) * 0.3 : 0), y + r, 12, 1);
+            }
+          });
         }
         ctx.globalAlpha = 1;
         nameTag(ctx, g.name, g.px * TILE + 8, g.py * TILE + bob);
       };
       if (fresh) {
-        lamp(g.px * TILE + 8, g.py * TILE + 7, 26, '#7fc8ff', 0.6);
+        lamp(g.px * TILE + 8, g.py * TILE + 7 + bob, 26, '#7fc8ff', 0.6);
         over.push(show);
       } else out.push({ y: g.py * TILE + 13, draw: show });
     }
@@ -2268,7 +2334,7 @@ function people(ctx: CanvasRenderingContext2D, px: Px, t: number, over: (() => v
   if (hooks.pet() && (trail.x !== pos.x || trail.y !== pos.y) && walkable(trail.x, trail.y) && !npcAt(trail.x, trail.y)) {
     const img = enemyFrames('hound').idle[Math.floor(t * 2) % 2].normal;
     const hx = snap(trailDraw.x * TILE) + 2;
-    const hy = snap(trailDraw.y * TILE) + 2;
+    const hy = snap(trailDraw.y * TILE - lean(trailDraw.x, trailDraw.y)) + 2;
     out.push({
       y: hy + 11,
       draw: () => {
@@ -2283,7 +2349,7 @@ function people(ctx: CanvasRenderingContext2D, px: Px, t: number, over: (() => v
   const self = heroSprite(meta.hero, {}, [], fit.look, liveHead(fit.head));
   // (on whole screen pixels, so the sprite doesn't shimmer as it moves)
   const hx = snap(draw.x * TILE) + 2;
-  const hy = snap(draw.y * TILE) + 1;
+  const hy = snap(draw.y * TILE - lean(draw.x, draw.y)) + 1;
   // Between squares they stride, one foot then the other.
   const left = Math.abs(draw.x - pos.x) + Math.abs(draw.y - pos.y);
   const stride = fresh && left > 0.04 && left < 1.5 ? (left < 0.5 === odd ? 'a' : 'b') : null;
@@ -2305,7 +2371,7 @@ function people(ctx: CanvasRenderingContext2D, px: Px, t: number, over: (() => v
       }
       ctx.globalAlpha = 1;
     },
-    clear: faint(0.5, () => sprite((stride ? self.pose(stride) : self).normal, hx, hy - hop, facing < 0)),
+    clear: faint(0.5, hx, hy, (c) => sprite((stride ? self.pose(stride) : self).normal, hx, hy - hop, facing < 0, c)),
   });
   return out;
 }
@@ -2376,10 +2442,11 @@ function renderScene(ctx: CanvasRenderingContext2D, px: Px, t: number) {
   const things: Thing[] = [];
   lights = [];
   shining = [];
+  standing = [];
   // (the farm's own hands: the plots and graves lie flat, under everyone)
   if (areaId === 'home') renderHome(ctx, px, t);
   else if (indoors) renderInside(ctx, px, t);
-  else if (here.isle) renderIsle(ctx, px, t);
+  else if (here.isle) renderIsle(ctx, px, t, things);
   else sceneOutside(ctx, px, t, dress, things, over);
   if (here.farm) farmGround(ctx, px, t);
 
@@ -2409,7 +2476,7 @@ function renderScene(ctx: CanvasRenderingContext2D, px: Px, t: number) {
 
   // the light
   const hx = draw.x * TILE + 8;
-  const hy = draw.y * TILE + 8;
+  const hy = draw.y * TILE + 8 - lean(draw.x, draw.y);
   const placed = areaId === 'home' ? (room ? isleData().rooms[room] ?? [] : []) : here.isle ? isleData().placed : [];
   for (const [id, x, y] of placed) {
     const l = ITEM_LIGHT[id];
@@ -2638,6 +2705,7 @@ function placeBuilding(ctx: CanvasRenderingContext2D, px: Px, bd: Building, b: {
   // Gravesend's shut-up houses have their lamps lit again once the bells are silent.
   const glow = bd.glow || (hooks.peace?.() ? '#f2b04e' : '');
   const m = built({ wall: bd.wall, roof: bd.roof, glow, kind: bd.kind ?? 'house', w: b.W, h: b.H, door, emblem: emblem || undefined, timber, dress });
+  standing.push({ img: m.img, x: b.X - OX, y: b.Y - OY, foot });
   // its shadow, long and low to the right
   px(b.X + 3, foot - 1, b.W, 4, 'rgba(8,6,24,0.34)');
   px(b.X + b.W - 2, b.Y + 10, 5, b.H - 9, 'rgba(8,6,24,0.24)');
