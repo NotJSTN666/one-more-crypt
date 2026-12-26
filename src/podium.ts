@@ -2,7 +2,6 @@
 // they dress their heroes. social.ts makes the plates under it and wires what a tap does.
 
 import { drawAura } from './aura';
-import { grow } from './belfry-scene';
 import type { HeroId } from './content';
 import { heroSprite } from './hero';
 import { Stage, U, scatter } from './rooms';
@@ -43,7 +42,7 @@ export class Podium extends Stage {
     if (kind !== this.kind || !this.hall) this.hall = this.still((p, ctx) => this.room(p, ctx, CLOTH[kind]));
     this.kind = kind;
     // (third steps up first)
-    this.stood = winners.slice(0, 3).map((w, i) => ({ ...w, img: grow(heroSprite(w.hero, {}, [], w.look, w.head).normal), since: this.time + (2 - i) * 0.22 }));
+    this.stood = winners.slice(0, 3).map((w, i) => ({ ...w, img: heroSprite(w.hero, {}, [], w.look, w.head).normal, since: this.time + (2 - i) * 0.22 }));
   }
 
   private room(p: (x: number, y: number, w: number, h: number, c: string) => void, ctx: CanvasRenderingContext2D, [cloth, dark, light]: [string, string, string]) {

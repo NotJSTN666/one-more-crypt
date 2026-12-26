@@ -2,7 +2,6 @@
 // with. What you've dug up lies where it was; the rest is still under earth. You stand over it with
 // the spade, in whatever the set has earned you. goods-ui.ts does the card and the taps.
 
-import { grow } from './belfry-scene';
 import { heroSprite } from './hero';
 import type { GoodsSet } from './goods';
 import { iconCanvas } from './relic-icons';
@@ -52,9 +51,9 @@ export class Grave extends Stage {
       this.picked = -1;
       this.icons = [];
       this.back = this.still((p, ctx) => this.yard(p, ctx, v.set));
-      this.owner = grow(heroSprite('knight', {}, [], v.set.look, v.set.head).normal);
+      this.owner = heroSprite('knight', {}, [], v.set.look, v.set.head).normal;
     }
-    this.you = grow(heroSprite(v.hero.id, {}, [], v.hero.look, v.hero.head).normal);
+    this.you = heroSprite(v.hero.id, {}, [], v.hero.look, v.hero.head).normal;
   }
 
   private yard(p: Paint, ctx: CanvasRenderingContext2D, set: GoodsSet) {

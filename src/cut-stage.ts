@@ -2,7 +2,6 @@
 // player's own hero and companion standing in it. cutscenes.ts keeps the old ones, the captions,
 // the sounds and the timing; this file only paints a scene as it is at a given moment.
 
-import { grow } from './belfry-scene';
 import { companionFrames } from './companion-art';
 import { heroBack, heroSprite } from './hero';
 import { meta, outfitFor } from './meta';
@@ -40,10 +39,10 @@ export abstract class CutStage extends Stage {
     this.dark.height = H;
     const o = outfitFor(meta.hero);
     this.cast = {
-      hero: grow(heroSprite(meta.hero, {}, [], o.look, o.head).normal),
-      back: grow(heroBack(meta.hero, o.look, o.head)),
-      mort: grow(npcFigure('gravedigger')),
-      guest: grow(sprites().guest.normal),
+      hero: heroSprite(meta.hero, {}, [], o.look, o.head).normal,
+      back: heroBack(meta.hero, o.look, o.head),
+      mort: npcFigure('gravedigger'),
+      guest: sprites().guest.normal,
     };
     const pet = meta.pet ? companionFrames(meta.pet)?.frames[0] : null;
     this.pet = pet?.normal ?? null;
@@ -544,7 +543,7 @@ class Chair extends CutStage {
     this.seat(112);
     if (gone < 1) {
       const sip = calm ? 0 : Math.max(0, Math.sin(t * 1.1)) * 1.4;
-      this.stand(this.cast.guest, 112, 170 + sip, 58, false, 1 - gone);
+      this.stand(this.cast.guest, 112, 170 + sip, 60, false, 1 - gone);
     }
     if (gone > 0) {
       // what's left on the cushion: frost, and an empty bowl
@@ -658,7 +657,7 @@ class Sink extends CutStage {
     // it bows, once, before it goes
     const bow = Math.sin(clamp((t - 1.9) / 0.8) * Math.PI) * 4;
     const down = ease(clamp((t - 3.5) / 3.7));
-    const size = 58;
+    const size = 60;
     // the water, black and quite calm
     if (k > 0) {
       for (let y = -8; y <= 8; y++) {

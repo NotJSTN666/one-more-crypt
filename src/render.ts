@@ -2701,14 +2701,7 @@ export class Renderer {
     if (outline && this.contrast) {
       for (const [ox2, oy2] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(sprite.white, ox2, oy2);
     }
-    // The hero always carries a thin pale rim, so the eye finds them first on dark stone.
-    if (id === PLAYER_ID && !this.contrast && !this.quiet) {
-      ctx.globalAlpha = 0.42 * alpha;
-      for (const [ox2, oy2] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(sprite.white, ox2, oy2);
-      ctx.globalAlpha = alpha;
-    }
-    put(img);
-    // The hero's light: a small warm glow that flickers like a carried flame.
+    // The hero's light: a small warm glow that flickers like a carried flame (under them, so their own colours stay true).
     if (id === PLAYER_ID && !this.quiet && !this.contrast) {
       const fl = 0.5 + 0.3 * Math.sin(this.time * 9.1) + 0.2 * Math.sin(this.time * 23.7);
       ctx.save();
@@ -2717,12 +2710,19 @@ export class Renderer {
       const gx = dx + SPRITE_SIZE / 2;
       const gy = dy + SPRITE_SIZE / 2;
       const glow = ctx.createRadialGradient(gx, gy, 1, gx, gy, 10 + fl * 2);
-      glow.addColorStop(0, `rgba(255, 170, 80, ${(0.07 + 0.05 * fl) * alpha})`);
+      glow.addColorStop(0, `rgba(255, 170, 80, ${(0.16 + 0.07 * fl) * alpha})`);
       glow.addColorStop(1, 'rgba(255, 140, 60, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(gx - 14, gy - 14, 28, 28);
       ctx.restore();
     }
+    // The hero always carries a thin pale rim, so the eye finds them first on dark stone.
+    if (id === PLAYER_ID && !this.contrast && !this.quiet) {
+      ctx.globalAlpha = 0.42 * alpha;
+      for (const [ox2, oy2] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(sprite.white, ox2, oy2);
+      ctx.globalAlpha = alpha;
+    }
+    put(img);
     // The hero blinks now and then (a hooded face with two bright eyes: they close for a moment).
     if (id === PLAYER_ID && !tilt && !hop && !swinging && this.ouch <= 0 && w === SPRITE_SIZE && img === sprite.normal && (this.time + 0.4) % 3.7 < 0.13) {
       ctx.fillStyle = '#0d0812';
@@ -4240,7 +4240,10 @@ export class Renderer {
     if (!this.quiet) {
       ctx.globalCompositeOperation = 'lighter';
       const warm = ctx.createRadialGradient(cx, cy - 2, 1, cx, cy - 2, 30 + flicker);
-      warm.addColorStop(0, 'rgba(255, 180, 110, 0.2)');
+      // (round the hero, not over them)
+      warm.addColorStop(0, 'rgba(255, 180, 110, 0.03)');
+      warm.addColorStop(0.24, 'rgba(255, 180, 110, 0.03)');
+      warm.addColorStop(0.44, 'rgba(255, 176, 104, 0.13)');
       warm.addColorStop(1, 'rgba(255, 140, 60, 0)');
       ctx.fillStyle = warm;
       ctx.fillRect(cx - 40, cy - 40, 80, 80);
@@ -4378,7 +4381,13 @@ export class Renderer {
     for (const [x, y, r, , rgb, tint] of lights) {
       if (tint <= 0.01 || r <= 1) continue;
       const g3 = ctx.createRadialGradient(x, y, 0, x, y, r * 0.7);
-      g3.addColorStop(0, `rgba(${rgb},${tint})`);
+      // (the hero's own light falls round them, not on them: laid over, it turned their dark lines brown)
+      const own = x === cx && y === cy && r === outer;
+      g3.addColorStop(0, `rgba(${rgb},${own ? 0.02 : tint})`);
+      if (own) {
+        g3.addColorStop(Math.min(0.5, 7 / (r * 0.7)), `rgba(${rgb},0.02)`);
+        g3.addColorStop(Math.min(0.7, 13 / (r * 0.7)), `rgba(${rgb},${tint * 0.8})`);
+      }
       g3.addColorStop(1, `rgba(${rgb},0)`);
       ctx.fillStyle = g3;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
