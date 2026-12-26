@@ -934,7 +934,11 @@ export class Renderer {
 
   banner(text: string, color: string) {
     const next = { text, color, t: 0 };
-    if (this.bannerText && this.bannerText.t < 0.9) {
+    // (a new wave makes any older wave still waiting its turn old news)
+    const wave = /\bWAVE \d/;
+    if (wave.test(text)) this.bannerQueue = this.bannerQueue.filter((b) => !wave.test(b.text));
+    // Banners show in the order they came: one that's waiting goes before this one.
+    if (this.bannerText && (this.bannerText.t < 0.9 || this.bannerQueue.length)) {
       if (this.bannerQueue.length < 3) this.bannerQueue.push(next);
     } else {
       this.bannerText = next;
@@ -1001,7 +1005,7 @@ export class Renderer {
     if (!b || this.quiet) return;
     b.t += dt;
     const life = 1.3;
-    if (b.t > life) {
+    if (b.t > (this.bannerQueue.length ? 0.9 : life)) {
       this.bannerText = this.bannerQueue.shift() ?? null;
       return;
     }
