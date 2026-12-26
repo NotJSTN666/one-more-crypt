@@ -45,6 +45,10 @@ export const NEWS: NewsDay[] = [
       "🎬 The story's cutscenes are redrawn, and your hero is in them now.",
       "🪦 The Grave Goods page shows the grave itself, with what you've found laid out in it. Tap a piece to read about it.",
     ],
+    fixes: [
+      "🎨 Your hero's colors no longer look washed out by the lantern light.",
+      '⚔️ In a fast Horde run, the wave banners now come up in the right order.',
+    ],
     go: ['daily', 'endless', 'night', 'wardrobe'],
   },
   {
