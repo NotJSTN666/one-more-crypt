@@ -102,7 +102,7 @@ export function showDressingRoom(back: () => void, hero: HeroId = meta.hero, cha
 
   showOverlay('wardrobe', `
     <h2>Wardrobe</h2>
-    <div class="room-slot"></div>
+    <div class="shop-view"><div class="room-slot"></div></div>
     ${owned.length > 1 ? `<div class="ward-heroes">${owned.map((h) => {
       const o = outfitFor(h.id);
       return `<button class="ward-hero ${h.id === hero ? 'selected' : ''}" data-hero="${h.id}" aria-pressed="${h.id === hero}" title="${esc(h.name)}"><img src="${heroPortrait(h.id, {}, [], 3, o.look, o.head)}" alt="${esc(h.name)}" width="36" height="36" /></button>`;
