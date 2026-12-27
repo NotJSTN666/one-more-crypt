@@ -23,6 +23,13 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2026-12-27',
+    title: 'HP you spend',
+    notes: [
+      "🩸 HP you spend yourself (the Sanguine Blade, prying a chest, the Hellfire Pact, the Wraith Shroud) now shows as a drop of blood, so it no longer looks like an enemy hit. The Crimson Rose now says its shield won't cover it. Thanks to Frikaleet for the report.",
+    ],
+  },
+  {
     date: '2026-12-26',
     title: 'Omens and Grave Goods',
     notes: [
