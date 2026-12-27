@@ -51,7 +51,8 @@ const BOARD_W = W * TILE;
 const BOARD_H = H * TILE;
 const PAD = (TILE - SPRITE_SIZE) / 2;
 
-interface Floater { x: number; y: number; text: string; color: string; t: number; life: number }
+/** `drop`: a small number behind a drop of blood, for HP the hero spends rather than loses to a blow. */
+interface Floater { x: number; y: number; text: string; color: string; t: number; life: number; drop?: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; color: string; t: number; life: number; size: number; grav?: number; floor?: number; wait?: number }
 /** A flash of light: a blow, a kill or a spell lights up the dark round it for a moment. */
 type MarkKind = 'ember' | 'rune' | 'frost' | 'snowrune' | 'grave' | 'diamond' | 'hammer' | 'phoenix' | 'bat' | 'rod';
@@ -659,6 +660,17 @@ export class Renderer {
           this.say(this.floater(g.player.x, g.player.y, 'UNSEEN', '#9aa3b5', 0.7));
           break;
         case 'hurt':
+          // HP you spend yourself (the Sanguine Blade's price, a chest's) isn't a blow: a drop of
+          // blood and a small number, with no flash, shake or flinch.
+          if (ev.cost) {
+            const f = this.floater(g.player.x, g.player.y, `-${ev.amount}`, '#ff7d8c', 1);
+            this.say({ ...f, x: f.x + 3, y: Math.max(14, f.y - 5), drop: true });
+            if (this.motion()) {
+              const px = g.player.x * TILE + TILE / 2, py = g.player.y * TILE + TILE / 2;
+              for (let i = 0; i < 3; i++) this.particles.push({ x: px - 4 + i * 4, y: py + (i % 2) * 2, vx: (i - 1) * 5, vy: -8, color: i % 2 ? '#c22f45' : '#8a1626', t: 0, life: 0.55, size: 1, grav: 90, floor: py + 10 });
+            }
+            break;
+          }
           this.flashes.set(PLAYER_ID, 0.15);
           this.ouch = 0.36;
           this.hurtFlash = 1;
@@ -4035,7 +4047,7 @@ export class Renderer {
       const big = f.text.endsWith('!') || /^x\d+$/.test(f.text);
       const num = /^([+-]?\d+!?|x\d+)$/.test(f.text);
       const pop = f.t < 0.1 ? 1 + (1 - f.t / 0.1) * 0.7 : 1;
-      const size = Math.round((num ? (big ? 13 : 11) : big ? 10 : 8) * pop);
+      const size = f.drop ? 8 : Math.round((num ? (big ? 13 : 11) : big ? 10 : 8) * pop);
       ctx.font = `${size}px Silkscreen, monospace`;
       const y = Math.round(f.y - p * 8 - (pop - 1) * 3);
       const half = ctx.measureText(tr(f.text)).width / 2;
@@ -4045,6 +4057,15 @@ export class Renderer {
       for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) ctx.fillText(tr(f.text), x + ox, y + oy);
       ctx.fillStyle = f.color;
       ctx.fillText(tr(f.text), x, y);
+      if (f.drop) {
+        const dx = Math.round(x - half) - 7, dy = y - 7;
+        for (const [grow, color] of [[1, '#000'], [0, '#b3233a']] as const) {
+          ctx.fillStyle = color;
+          for (const [ox, oy, w, h] of [[2, 0, 1, 2], [1, 2, 3, 1], [0, 3, 5, 3], [1, 6, 3, 1]]) ctx.fillRect(dx + ox - grow, dy + oy - grow, w + grow * 2, h + grow * 2);
+        }
+        ctx.fillStyle = '#ff8a98';
+        ctx.fillRect(dx + 1, dy + 3, 1, 2);
+      }
     }
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';

@@ -108,7 +108,8 @@ export type GameEvent =
   | { t: 'eblock'; id: number; x: number; y: number }
   | { t: 'kill'; id: number; x: number; y: number; kind: EnemyKind; ally?: boolean; elite?: EliteMod | null }
   /** You took damage; `src` names what did it, for the turn report. */
-  | { t: 'hurt'; amount: number; src?: string; id?: number; elite?: EliteMod | null; before?: number }
+  /** `cost`: HP you spend yourself (the Sanguine Blade, a chest, the Hellfire Pact, the walls), not a blow: it goes past every shield. */
+  | { t: 'hurt'; amount: number; src?: string; id?: number; elite?: EliteMod | null; before?: number; cost?: true }
   | { t: 'heal'; amount: number }
   | { t: 'maxhp'; amount: number }
   | { t: 'dodge'; src?: string }
@@ -1134,7 +1135,7 @@ export class Game {
       for (const e of this.alive) this.damageEnemy(e, this.hellfireSting(e, hell), 'hellfire');
       if (this.player.hp > 1) {
         this.player.hp -= 1;
-        this.events.push({ t: 'hurt', amount: 1, src: 'your Hellfire Pact' });
+        this.events.push({ t: 'hurt', amount: 1, src: 'your Hellfire Pact', cost: true });
       }
       this.checkCleared();
     }
@@ -1613,7 +1614,7 @@ export class Game {
     const toll = Math.min(before - 1, Math.max(1, Math.ceil((this.player.maxHp * SHROUD_TOLL) / 100)));
     if (toll <= 0) return;
     this.player.hp -= toll;
-    this.events.push({ t: 'hurt', amount: toll, src: 'the walls', before });
+    this.events.push({ t: 'hurt', amount: toll, src: 'the walls', before, cost: true });
   }
 
   private doAct(dx: number, dy: number): boolean {
@@ -1947,7 +1948,7 @@ export class Game {
     const blood = this.r('sanguine') ? Math.min(2, this.player.hp - 1) : 0;
     if (blood > 0) {
       this.player.hp -= blood;
-      this.events.push({ t: 'hurt', amount: blood, src: 'your Sanguine Blade' });
+      this.events.push({ t: 'hurt', amount: blood, src: 'your Sanguine Blade', cost: true });
     }
     this.checkCleared();
   }
@@ -2322,7 +2323,7 @@ export class Game {
           const cut = Math.min(2, this.player.hp - 1);
           if (cut > 0) {
             this.player.hp -= cut;
-            this.events.push({ t: 'hurt', amount: cut, src: 'the chest' });
+            this.events.push({ t: 'hurt', amount: cut, src: 'the chest', cost: true });
           }
         }
         const gifts = (this.r('key') ? 2 : 1) + (this.config.omen === 'drywells' ? 1 : 0);
@@ -3047,7 +3048,7 @@ export class Game {
       for (const e of this.alive) this.damageEnemy(e, hell * 2, 'hellfire');
       if (this.player.hp > 1) {
         this.player.hp -= 1;
-        this.events.push({ t: 'hurt', amount: 1, src: 'your Hellfire Pact' });
+        this.events.push({ t: 'hurt', amount: 1, src: 'your Hellfire Pact', cost: true });
       }
     }
     if (candle && this.config.retune) this.heal(candle * 2);

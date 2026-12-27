@@ -1381,7 +1381,8 @@ function playSounds(events: GameEvent[]) {
   // (the crash comes as the boss bursts, a moment after the blow)
   if (newLook() && events.some((e) => e.t === 'kill' && !e.ally && isBoss(e))) window.setTimeout(sfx.bossDown, calmMotion() ? 0 : BOSS_FALL * 1000);
   if (has('dart')) sfx.shot();
-  if (has('hurt')) sfx.hurt();
+  if (events.some((e) => e.t === 'hurt' && !e.cost)) sfx.hurt();
+  else if (has('hurt')) sfx.spend();
   if (has('block') || has('dodge')) sfx.block();
   if (has('heal')) sfx.heal();
   if (has('stairs')) sfx.stairs();
@@ -6033,6 +6034,7 @@ function noteTurn(events: GameEvent[]) {
   for (const ev of events) {
     if (ev.t === 'hit') lines.push(`⚔️ ${HIT_BY[ev.kind] ?? 'Hit'} ${foeName(ev.id, fallen)} for ${ev.amount}${ev.crit ? ' (critical, ×3)' : ''}`);
     else if (ev.t === 'kill') lines.push(`☠️ ${ev.ally ? 'Your thrall' : ENEMY_INFO[ev.kind].name} ${ev.ally ? 'fell' : 'was slain'}`);
+    else if (ev.t === 'hurt' && ev.cost) lines.push(`🩸 ${(ev.src ?? 'Something').replace(/^your /, '').replace(/^the /, 'The ')} cost you ${ev.amount} HP`);
     else if (ev.t === 'hurt') lines.push(`💔 ${ev.src ? `${ev.src[0].toUpperCase()}${ev.src.slice(1)}` : 'Something'} hit you for ${ev.amount}`);
     else if (ev.t === 'dodge') lines.push(`💨 You dodged ${ev.src ?? 'a blow'}`);
     else if (ev.t === 'block') lines.push(`🛡️ Your shield blocked ${ev.src ?? 'a blow'}`);

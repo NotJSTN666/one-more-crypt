@@ -329,6 +329,8 @@ export const sfx = {
       tone(160, 0.25, 'square', 0.12, 50);
       noise(0.1, 0.2, 600);
     }),
+  /** HP you spend yourself: a soft drip, not a blow. */
+  spend: () => varied(0.05, () => tone(300, 0.09, 'triangle', 0.06, 190)),
   heal: () => {
     tone(523, 0.1, 'triangle', 0.08);
     tone(784, 0.15, 'triangle', 0.08, undefined, 0.08);

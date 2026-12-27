@@ -271,6 +271,23 @@ describe('the path relics', () => {
     expect(g.player.hp).toBe(55);
   });
 
+  it('Crimson Rose: HP you spend yourself goes past the shield, and is marked as a price', () => {
+    const g = arena(['rose', 'sanguine']);
+    inner(g).heal(100);
+    foe(g, 4, 3, 5000);
+    const [hp, shield] = [g.player.hp, g.bloodShield];
+    g.events.length = 0;
+    g.act(1, 0);
+    expect(g.player.hp).toBe(hp - 2);
+    expect(g.bloodShield).toBe(shield);
+    expect(g.events.find((e) => e.t === 'hurt')).toMatchObject({ amount: 2, src: 'your Sanguine Blade', cost: true });
+    g.events.length = 0;
+    inner(g).hurtPlayer(shield + 1, null);
+    const blow = g.events.find((e) => e.t === 'hurt');
+    expect(blow).toMatchObject({ amount: 1 });
+    expect(blow).not.toHaveProperty('cost');
+  });
+
   it('Barrow Sigil: every few kills rise for sure, stronger', () => {
     const g = arena(['sigil']);
     inner(g).kills = sigilEvery(1) - 1;

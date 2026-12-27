@@ -30,6 +30,8 @@ describe('the languages in their own files', () => {
     expect(t('Floor 41')).toBe('Ebene 41');
     expect(t('FLOOR 3')).toBe('EBENE 3');
     expect(t('Ghoul hit you for 3')).toBe('Ghul traf dich für 3');
+    expect(t('🩸 Sanguine Blade cost you 2 HP')).toBe('🩸 Die Sanguinische Klinge hat dich 2 LP gekostet');
+    expect(t('🩸 The walls cost you 3 HP')).toBe('🩸 Die Mauern haben dich 3 LP gekostet');
     expect(t('📳 Screen shake')).toBe('📳 Bildschirmwackeln');
     vi.unstubAllGlobals();
   });
