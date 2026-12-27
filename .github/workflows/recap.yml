@@ -30,21 +30,24 @@ permissions:
   contents: read
   actions: write
 
+# One at a time. A film started by hand takes over from one that's still waiting for players.
 concurrency:
   group: recap
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.if_missing != 'true' }}
 
 jobs:
   film:
     # Playwright's Chromium needs a supported Ubuntu (ubuntu-latest is now 26.04, which it isn't).
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # (most of this is the wait for unfinished runs; the filming has its own limit)
+    timeout-minutes: 355
     steps:
       - name: Is a film needed?
         id: when
         env:
           SB_URL: ${{ vars.SUPABASE_URL }}
           SB_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Yesterday's Daily (Central time; Daily #1 was 2026-10-14, as in src/daily.ts), and the
           # one whose film the site has now. A scheduled run, or a start with if_missing, only
@@ -55,14 +58,23 @@ jobs:
           elif [ -n "${{ github.event.inputs.daily }}" ]; then echo "go=1" >> "$GITHUB_OUTPUT"
           elif [ "$live" = "$n" ]; then echo "Daily #$n's film is already up."
           else
-            # Players still in yesterday's Daily (a run going at midnight): wait for them, so the
-            # film has every run. The last try of the morning (17:xx UTC) films regardless, and if
-            # the check can't be made (no daily_still_playing on the server yet) it films as before.
+            # Runs of yesterday's Daily nobody has finished yet, being played or put down for the
+            # night: wait for them, so the film has every run. It waits here, asking every three
+            # minutes, because GitHub may not start another try for hours. From 11 AM Central it
+            # films whoever is left, as some runs are never picked up again. If the check can't be
+            # made it films right away.
             url=$(echo "$SB_URL" | sed -E 's#/(rest|auth)/v1/?$##; s#/+$##')
-            busy=$(curl -sf --max-time 20 -X POST "$url/rest/v1/rpc/daily_still_playing" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" -H 'Content-Type: application/json' -d "{\"n\": $n}" || echo 0)
-            case "$busy" in ''|*[!0-9]*) busy=0;; esac
-            if [ "$busy" -gt 0 ] && [ "$(date -u +%H)" -lt 17 ]; then echo "Daily #$n: $busy still playing it, trying again on the next half hour."
-            else echo "go=1" >> "$GITHUB_OUTPUT"; echo "Daily #$n has no film yet (the site has #$live): filming."; fi
+            go=1
+            while [ "$(TZ=America/Chicago date +%-H)" -lt 11 ]; do
+              busy=$(curl -sf --max-time 20 --retry 4 --retry-delay 15 -X POST "$url/rest/v1/rpc/daily_still_playing" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" -H 'Content-Type: application/json' -d "{\"n\": $n}" || echo 0)
+              case "$busy" in ''|*[!0-9]*) busy=0;; esac
+              [ "$busy" -gt 0 ] || break
+              echo "$(TZ=America/Chicago date +%H:%M) Daily #$n: $busy unfinished, waiting."
+              # A job may last six hours: before that, hand the wait to a fresh one.
+              if [ "$SECONDS" -gt 18000 ]; then go=; gh workflow run recap.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f if_missing=true; break; fi
+              sleep 180
+            done
+            if [ -n "$go" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; echo "Daily #$n has no film yet (the site has #$live): filming."; fi
           fi
       - uses: actions/checkout@v4
         if: steps.when.outputs.go
@@ -96,6 +108,7 @@ jobs:
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
       - name: Film it
         if: steps.when.outputs.go && steps.data.outputs.runs >= 5
+        timeout-minutes: 30
         env:
           STYLE: ${{ github.event.inputs.style }}
         run: |
@@ -114,4 +127,12 @@ jobs:
         if: steps.when.outputs.go && steps.data.outputs.runs >= 5
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --ref "${{ github.ref_name }}"
+        run: |
+          gh workflow run deploy.yml --ref "${{ github.ref_name }}"
+          # Stay until the site has it (ten minutes at most), so a try queued behind this one sees
+          # the film is up and doesn't make it again.
+          n=$(basename "${{ steps.data.outputs.dir }}")
+          for i in $(seq 1 40); do
+            curl -sf --max-time 20 https://onemorecrypt.com/recap/latest.json | grep -qE "\"daily\": ?$n\b" && break
+            sleep 15
+          done

@@ -1075,9 +1075,17 @@ grant execute on function public.save_push(text, text, text, text, boolean, bool
 -- from the Census's presence rows (a game checks in about once a minute while it's open).
 -- GET <project>/rest/v1/rpc/players_now?apikey=<publishable key> answers {"online", "playing", "at"}.
 create or replace function public.players_now() returns json language sql stable security definer set search_path = public as $$ select json_build_object('online', count(*) filter (where updated_at > now() - interval '2 minutes'), 'playing', count(*) filter (where updated_at > now() - interval '2 minutes' and doing not in ('', 'title')), 'at', now()) from public.presence $$;
--- How many games are still in Daily n's run right now (their presence says "Floor 12 · #68"),
--- so the nightly recap film can wait for yesterday's last runs to end (.github/workflows/recap.yml).
-create or replace function public.daily_still_playing(n int) returns int language sql stable security definer set search_path = public as $$ select count(*)::int from public.presence where doing = 'daily' and detail like '% · #' || n and updated_at > now() - interval '3 minutes' $$;
+-- How many of Daily n's runs aren't finished: games in it right now (their presence says
+-- "Floor 12 · #68"), or runs put down to finish later (saved_runs), whichever is more. The nightly
+-- recap film waits for them (.github/workflows/recap.yml). The maker's own run is left out, as in
+-- the film. Only a count, so it says nothing about who.
+create or replace function public.daily_still_playing(n int) returns int language sql stable security definer set search_path = public as $$
+  select greatest(
+    (select count(*) from presence where doing = 'daily' and detail like '% · #' || n and updated_at > now() - interval '3 minutes'),
+    (select count(*) from saved_runs s where s.run->>'mode' = 'daily' and s.run->>'dailyNo' = n::text
+      and not exists (select 1 from runs r where r.user_id = s.user_id and r.mode = 'daily' and r.daily_no = n)
+      and not exists (select 1 from profiles p where p.id = s.user_id and lower(trim(p.name)) = 'jstn'))
+  )::int $$;
 revoke all on function public.daily_still_playing(int) from public;
 grant execute on function public.daily_still_playing(int) to anon, authenticated;
 revoke all on function public.players_now() from public;

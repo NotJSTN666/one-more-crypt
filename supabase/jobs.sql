@@ -37,8 +37,8 @@ begin
   return v_id;
 end $$;
 
--- Yesterday's Daily film, from midnight to noon Central: started as soon as nobody is still in
--- that Daily's run (from 11 AM, whoever is), then up to three more tries, an hour apart. The
+-- Yesterday's Daily film, from midnight to noon Central: started as soon as nobody has an unfinished
+-- run of that Daily (from 11 AM, whoever has), then up to three more tries, an hour apart. The
 -- workflow skips in seconds when the film is already up.
 create or replace function jobs.recap() returns void language plpgsql set search_path = '' as $$
 declare v_daily int := public.current_daily_no() - 1; v_hour int := extract(hour from now() at time zone 'America/Chicago'); v_last jobs.starts; v_id bigint;
