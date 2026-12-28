@@ -1195,6 +1195,36 @@ export async function sendFeedback(kind: FeedbackKind, message: string, context:
   if (error) throw friendly(error, 'Could not send that. Try again in a moment.');
 }
 
+/** The maker's answer to something this player sent, not read yet. */
+export interface MakerReply {
+  id: number;
+  /** What they had written. */
+  message: string;
+  reply: string;
+  /** When it was answered, so an answer written again is a new one. */
+  at: string;
+}
+
+/** Answers waiting for this player: on their account, or on this device if they wrote as a guest. */
+export async function makerReplies(): Promise<MakerReply[]> {
+  if (!ONLINE) return [];
+  const sb = await client();
+  const { data, error } = await sb.rpc('my_feedback_replies', { p_device: deviceId() });
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+  return (data as Record<string, unknown>[])
+    .map((r) => ({ id: Number(r.id), message: String(r.message ?? ''), reply: String(r.reply ?? ''), at: String(r.at ?? '') }))
+    .filter((r) => r.id > 0 && r.reply);
+}
+
+/** They've read this answer: don't show it again, here or on another device. */
+export async function replySeen(r: MakerReply): Promise<void> {
+  if (!ONLINE) return;
+  const sb = await client();
+  const { error } = await sb.rpc('seen_feedback_reply', { p_id: r.id, p_device: deviceId(), p_at: r.at });
+  if (error) throw error;
+}
+
 /** Email reminders (8 AM when a new crypt opens) for accounts with an email. Null if the server isn't set up. */
 export async function getEmailReminder(): Promise<boolean | null> {
   const sb = await client();

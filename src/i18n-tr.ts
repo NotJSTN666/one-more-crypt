@@ -2364,5 +2364,9 @@ const T: Record<string, string> = {
   "How deep everyone got": "Herkes ne kadar derine indi",
   "The top three": "İlk üç",
   "This week's grave": "Bu haftanın mezarı",
+  "The maker wrote back": "Yapımcı sana cevap yazdı",
+  "You wrote": "Sen yazdın",
+  "Write back": "Cevap yaz",
+  "If the maker writes back, you'll see it on the title screen.": "Yapımcı cevap yazarsa başlık ekranında görürsün.",
 };
 export default T;

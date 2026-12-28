@@ -61,6 +61,10 @@
 }
 
 html,
+/* The pixel face's "fi" ligature draws as a lone A ("first" reads "Arst"): letters stay apart.
+   Said for every element, because each `font:` shorthand turns ligatures back on. */
+*, *::before, *::after { font-variant-ligatures: none !important; }
+
 body {
   margin: 0;
   height: 100%;
@@ -68,8 +72,6 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--pixel);
-  /* The pixel face's "fi" ligature draws as a lone A ("Sans fin" read "Sans An"): letters stay apart. */
-  font-variant-ligatures: none;
   overscroll-behavior: none;
   touch-action: manipulation;
   user-select: none;
@@ -3985,6 +3987,50 @@ html.calm .btn.join-cta, html.calm .account-chip.claim-chip { box-shadow: 0 0 16
 .fb-count {
   margin: 4px 0 8px;
   text-align: right;
+}
+
+/* The maker's answer to feedback: what they wrote, then the answer on paper. */
+.letter-seal { text-align: center; line-height: 0; margin-bottom: 6px; }
+.letter-seal .pxi { width: 64px; height: 64px; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--gold) 45%, transparent)); animation: medal-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
+html.calm .letter-seal .pxi { animation: none; }
+
+.letter-you {
+  max-width: 420px;
+  margin: 12px auto;
+  text-align: left;
+}
+
+.letter-you figcaption {
+  margin-bottom: 4px;
+  font-family: var(--pixel);
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.letter-you blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font: 14px/1.5 var(--read);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.letter {
+  max-width: 420px;
+  box-sizing: border-box;
+  margin: 0 auto 16px;
+  padding: 16px 18px;
+  text-align: left;
+  color: #2b1d12;
+  background: linear-gradient(170deg, #efe0bd, #dcc698);
+  border: 2px solid #8a6a3c;
+  box-shadow: 0 0 0 2px #1a1006, 0 8px 24px rgba(0, 0, 0, 0.5);
+  font: 16px/1.55 var(--read);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 /* Act I complete: the Bell-Ringer and their set. */

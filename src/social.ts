@@ -70,6 +70,7 @@ import { showReplay, type ReplayInfo } from './replay';
 import { heroPortrait } from './hero';
 import { BACKFILL_VERSION, backfillHeroes, grantHeatWeekly, grantPatron, grantPodium, grantTop, grantVault, grantWeekly, meta, mergeMeta, noteDeepest, noteStreak, onMetaChange, replaceMeta, saveMeta, type Meta } from './meta';
 import { currentStreak, streakStats, writeSave, type Save } from './storage';
+import { notePrize } from './unseen';
 import { esc, field, formStatus, on, onSubmit, overlay, screen, showOverlay, toast } from './ui';
 import { ERAS, eraOf } from './eras';
 
@@ -389,7 +390,7 @@ let podiumCheck: Promise<PodiumFinish[]> | null = null;
 /**
  * Once a day is over, the top 3 of its Daily Descent win rewards. Looks back over the last
  * week of finished dailies the player hasn't been checked for, pays out any podium finish
- * once, and returns them for the celebration screen.
+ * once, and keeps each for its reward screen (unseen.ts) until the player has seen it.
  */
 export function claimPodiums(): Promise<PodiumFinish[]> {
   const acc = session.account;
@@ -403,10 +404,16 @@ export function claimPodiums(): Promise<PodiumFinish[]> {
         const b = await dailyBoard(d, acc.id, 1);
         const place = b.me?.rank ?? 0;
         const prize = PODIUM.find((p) => p.place === place);
-        if (prize && grantPodium(d, place, prize.souls, prize.head)) won.push({ dailyNo: d, place, total: b.total });
+        if (prize && grantPodium(d, place, prize.souls, prize.head)) {
+          won.push({ dailyNo: d, place, total: b.total });
+          notePrize(acc.id, { kind: 'podium', won: won.slice(-1) });
+        }
         // The top tenth (of a big enough crowd) counts too; the podium's prize already paid for its own.
         const tenth = place > 0 && b.total >= TOP_TENTH.min && place <= Math.ceil(b.total * TOP_TENTH.share);
-        if (tenth && grantTop(d, place, prize ? 0 : TOP_TENTH.souls) && !prize) won.push({ dailyNo: d, place, total: b.total, tenth: true });
+        if (tenth && grantTop(d, place, prize ? 0 : TOP_TENTH.souls) && !prize) {
+          won.push({ dailyNo: d, place, total: b.total, tenth: true });
+          notePrize(acc.id, { kind: 'tenth', won: won.slice(-1) });
+        }
       }
       meta.podiumChecked = Math.max(meta.podiumChecked, last);
       saveMeta();
@@ -438,7 +445,10 @@ export function claimWeekly(): Promise<WeeklyFinish[]> {
         if (week <= meta.weeklyChecked || meta.weekly[week]) continue;
         const { place, total } = await endlessWeekPlace(week, acc.id);
         const prize = WEEKLY.find((p) => p.place === place);
-        if (prize && grantWeekly(week, place, prize.souls, prize.head)) won.push({ week, place, total });
+        if (prize && grantWeekly(week, place, prize.souls, prize.head)) {
+          won.push({ week, place, total });
+          notePrize(acc.id, { kind: 'weekly', won: won.slice(-1) });
+        }
       }
       meta.weeklyChecked = weekStart(1);
       saveMeta();
@@ -465,7 +475,10 @@ export function claimHeatWeekly(): Promise<WeeklyFinish[]> {
         const b = await heatBoard(week, acc.id, 1);
         const place = b.me?.rank ?? 0;
         const prize = HEAT_WEEKLY.find((p) => p.place === place);
-        if (prize && grantHeatWeekly(week, place, prize.souls, prize.head)) won.push({ week, place, total: b.total });
+        if (prize && grantHeatWeekly(week, place, prize.souls, prize.head)) {
+          won.push({ week, place, total: b.total });
+          notePrize(acc.id, { kind: 'heat', won: won.slice(-1) });
+        }
       }
       meta.heatWeeklyChecked = weekStart(1);
       saveMeta();

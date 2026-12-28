@@ -46,7 +46,7 @@ import { OMEN_BY_ID, omenKnown } from './omens';
 import { notePractice, practiceOpen, readPractice } from './practice';
 import { omenIcon, omenOfferLine, omenTitleHtml, omenVoted, omenVoteHtml, showOmen, wireOmenVote } from './omen-ui';
 import { digHtml, goodsTitleHtml, showGoods, showPiece, wireDig } from './goods-ui';
-import { X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, fetchOmen, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
+import { makerReplies, replySeen, type MakerReply, X_LOGIN, signInWithX, patronNames, noteMerch, type MerchFrom, ONLINE, loadCloudRuns, saveCloudRuns, type CloudRuns, communityKills, loadHall, submitHorde, hordeBoard, claimInvite, myInvites, giveawayState, enterGiveaway, raidHit, raidPlayer, raidState, type RaidState, challengeBoard, type BoardRow, fetchDailySeed, fetchOmen, emailReminderOff, updateEmailsOff, sendFeedback, setEmailReminder, type FeedbackKind, challengeNews, createChallenge, dailyBoard, endlessBoard, getChallenge, mySummons, noteRun, noteSummon, pingActivity, setPresenceSource, setShowOnline, showOnline, startActivityPings, waitingGifts, claimGift, submitChallengeRun, type Challenge, type ChallengeRow } from './online';
 import {
   ACT2_MAIN, ACT2_QUESTS, ACT2_TITLE, act2Open, ACT3_MAIN, ACT3_QUESTS, ACT3_TITLE, act3Open, ACT_TITLE, ACT1_QUESTS, LORE, LORE_COUNT, MAIN_QUESTS, QUESTS, QUEST_BY_N, SPEAKERS, conversation, facePortrait, houndStats, storyLevel, storyLevelLive, npcMarker, npcPresent, petName, questStatus,
   type Line, type NpcId, type Quest, type StoryState,
@@ -67,6 +67,7 @@ import { bannerDone, bannerDue, installMode, onInstallChange, promptInstall, set
 import { bountiesHtml, bountyList, progressBounties } from './bounties';
 import { appReminderAskDue, appReminders, setAppReminders, showAppReminderAsk, tellAppPlayed } from './app-reminders';
 import { enableReminders, loadReminders, reminderPrefs, remindersAvailable, remindersNeedInstall, timeZone } from './push';
+import { nextPrize, prizeSeen } from './unseen';
 import { onAccountSynced, claimHeatWeekly, claimPodiums, claimWeekly, clearBeat, lastBeat, type PodiumFinish, type WeeklyFinish } from './social';
 import { paintBoardNames, claimInlineHtml, wireClaimInline, keepNameHtml, wireKeepName, endlessRecord, ensureGuest, initSocial, needsName, unclaimed, playerName, rankLine, recordRun, session, showLeaderboard, onlineCountHtml, showLogin, showProfile, signedIn, syncNow } from './social';
 import { loadSave, recordDaily, streakStats, WARD_EVERY, writeSave, type RunResult } from './storage';
@@ -3095,19 +3096,36 @@ function showTitle() {
   // A world boss you fought in fell (or got away) while you were gone.
   if (unsettledRaids().length) void checkRaidRewards();
   if (signedIn()) void checkFriends();
+  void checkReplies();
   if (signedIn()) {
-    // Then a top 3 on last week's Endless board, then thanks for answered summons.
-    void claimPodiums().then(async (won) => {
-      const podium = won.filter((w) => !w.tenth);
-      if (podium.length && screen === 'title') return showPodium(podium, showTitle);
-      if (won.length && screen === 'title') return showTopTenth(won, showTitle);
-      const weekly = await claimWeekly();
-      if (weekly.length && screen === 'title') return showWeekly(weekly, showTitle);
-      const heat = await claimHeatWeekly();
-      if (heat.length && screen === 'title') return showWeekly(heat, showTitle, true);
-      await claimSummons();
+    // Prizes: any still unseen from before, then what's been won since (a Daily, a week of Endless
+    // or Heat). What's found once the player has left the title waits for the next time they're
+    // here. Then thanks for answered summons.
+    void Promise.resolve().then(async () => {
+      let shown = showNextPrize();
+      for (const claim of [claimPodiums, claimWeekly, claimHeatWeekly]) {
+        await claim();
+        shown = showNextPrize() || shown;
+      }
+      if (!shown) await claimSummons();
     });
   }
+}
+
+/** On the title: the reward screen of the next prize the player hasn't seen. False if there's none, or they're elsewhere. */
+function showNextPrize(): boolean {
+  const who = session.account?.id;
+  const prize = who && screen === 'title' ? nextPrize(who) : null;
+  if (!who || !prize) return false;
+  const back = () => {
+    prizeSeen(who, prize);
+    showTitle();
+  };
+  if (prize.kind === 'podium') showPodium(prize.won, back);
+  else if (prize.kind === 'tenth') showTopTenth(prize.won, back);
+  else if (prize.kind === 'weekly') showWeekly(prize.won, back);
+  else showWeekly(prize.won, back, true);
+  return true;
 }
 
 const ORDINAL = ['', '1st', '2nd', '3rd'];
@@ -3171,6 +3189,8 @@ function showPodium(won: PodiumFinish[], back: () => void) {
   const head = HEAD_BY_ID[prize.head];
   const souls = won.reduce((n, w) => n + (PODIUM.find((p) => p.place === w.place)?.souls ?? 0), 0);
   const others = won.filter((w) => w !== best);
+  // (their crown and their name on everyone's title screen last the day after the win)
+  const reigns = best.place === 1 && best.dailyNo === dailyNumber() - 1;
   sfx.relic();
   showOverlay('podium', `
     <div class="podium-medal">${prize.medal}</div>
@@ -3179,10 +3199,11 @@ function showPodium(won: PodiumFinish[], back: () => void) {
     <img class="hero-portrait" src="${heroPortrait(meta.hero, {}, [], 8, outfitFor(meta.hero).look, prize.head)}" alt="Your hero wearing the ${esc(head.name)}" width="96" height="96" />
     <ul class="podium-rewards">
       <li>🎩 <b>${esc(head.name)}</b>: exclusive headwear for any hero, in the Wardrobe</li>
-      ${best.place === 1 ? '<li>📜 <b>Crypt Champion</b>: a new title for your name, with a gold glow wherever it shows</li><li>👑 A crown by your name on the boards today</li>' : ''}
+      ${best.place === 1 ? '<li>📜 <b>Crypt Champion</b>: a new title for your name, with a gold glow wherever it shows</li>' : ''}
+      ${reigns ? '<li>👑 A crown by your name on the boards today</li>' : ''}
       ${PODIUM_PRIZES.filter((z) => z.podium === best.place).map((z) => `<li>${z.emoji} <b>${esc(z.name)}</b>: a ${z.kind} only the podium can wear. ${esc(z.desc)}</li>`).join('')}
       ${best.place === 1 && podiumCount(1) === 3 ? '<li>🎺 <b>Royal Procession</b>: three wins! A red carpet rolls out under your feet, wherever you go.</li>' : ''}
-      ${best.place === 1 ? '<li>📯 <b>Everyone hears about it</b>: your name is on the title screen for every player today, and in their crypt.</li>' : ''}
+      ${reigns ? '<li>📯 <b>Everyone hears about it</b>: your name is on the title screen for every player today, and in their crypt.</li>' : ''}
       <li>💀 <b>+${souls} Souls</b></li>
       ${others.map((w) => `<li>${PODIUM.find((p) => p.place === w.place)!.medal} Also ${ORDINAL[w.place]} in Daily #${w.dailyNo}</li>`).join('')}
     </ul>
@@ -3782,6 +3803,7 @@ function showFeedback(back: () => void, preset?: FeedbackKind, prompt?: string) 
       showOverlay('feedback', `
         <h2>Thank you! 🕯️</h2>
         <p class="sub">Your feedback is on its way. It really does shape what gets fixed and built next.</p>
+        <p class="fine">If the maker writes back, you'll see it on the title screen.</p>
         <p class="fine">Want to see what happens with it, or talk it over? ${discordHtml}</p>
         <button class="btn primary" id="back">Back</button>`);
       on('#back', back);
@@ -5832,6 +5854,8 @@ async function checkRaidRewards() {
       const st = raidStateFor(id) ?? (await raidState(id).catch(() => null));
       if (!st) continue;
       if (st.felled) {
+        // In a run or on another screen? It stays unsettled until they're back at the title.
+        if (!['title', 'raid', 'raid-result'].includes(screen)) return;
         const n = settleRaid(id, true);
         if (n) await new Promise<void>((done) => showRaidReward(n, done));
       } else if (live?.id !== id) settleRaid(id, false);
@@ -5893,6 +5917,59 @@ function showRaidReward(n: number, then: () => void) {
 // after turn build a multiplier. Unlimited tries: your best score of the day goes on the board.
 
 // ---------- gifts from the Crypt Keeper ----------
+
+// ---------- the maker's answers to feedback ----------
+
+let replies: MakerReply[] = [];
+let repliesFor = '';
+let lastReplyCheck = 0;
+/** Read this visit, in case the server couldn't be told. */
+const repliesRead = new Set<string>();
+
+/** On the title screen, now and then: has the maker answered something this player sent? */
+async function checkReplies() {
+  if (!ONLINE) return;
+  const who = session.account?.id ?? '';
+  if (who !== repliesFor) {
+    repliesFor = who;
+    replies = [];
+    lastReplyCheck = 0;
+  }
+  if (Date.now() - lastReplyCheck > 60_000) {
+    lastReplyCheck = Date.now();
+    const got = await makerReplies().catch(() => null);
+    if (repliesFor !== who) return;
+    if (got) replies = got;
+  } else await Promise.resolve();
+  // Not on the title any more? It waits for the next time they're here.
+  const next = replies.find((r) => !repliesRead.has(`${r.id} ${r.at}`));
+  if (next && screen === 'title') showReply(next);
+}
+
+/** A letter back: what they wrote, and the answer. */
+function showReply(r: MakerReply) {
+  const kept = r.message.length > 220 ? `${r.message.slice(0, 220).trimEnd()}…` : r.message;
+  const read = () => {
+    repliesRead.add(`${r.id} ${r.at}`);
+    void replySeen(r).catch(() => undefined);
+  };
+  sfx.relic();
+  showOverlay('maker-reply', `
+    <div class="letter-seal">${pxi('letter')}</div>
+    <h2>The maker wrote back</h2>
+    <figure class="letter-you"><figcaption>You wrote</figcaption><blockquote class="no-tr">${esc(kept)}</blockquote></figure>
+    <div class="letter no-tr" dir="auto">${esc(r.reply)}</div>
+    <button class="btn primary" id="reply-ok">Got it</button>
+    <button class="btn" id="reply-back">Write back</button>`);
+  on('#reply-ok', () => {
+    read();
+    showTitle();
+  });
+  on('#reply-back', () => {
+    read();
+    showFeedback(showTitle);
+  });
+}
 
 let giftChecking = false;
 let lastGiftCheck = 0;

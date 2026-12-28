@@ -1094,6 +1094,25 @@ grant execute on function public.players_now() to anon, authenticated;
 -- Feedback the maker has dealt with: the Crypt Census moves it to an Archived tab (and can restore it).
 alter table public.feedback add column if not exists archived_at timestamptz;
 
+-- The maker's answers to feedback, written in the Crypt Census. The player who sent the message
+-- (their account, or the device it came from if they were a guest) gets the answer on the title
+-- screen until they've read it. The table stays closed: these two functions are the only way in,
+-- and each only touches the caller's own messages.
+alter table public.feedback add column if not exists reply text;
+alter table public.feedback add column if not exists replied_at timestamptz;
+alter table public.feedback add column if not exists reply_seen_at timestamptz;
+create or replace function public.my_feedback_replies(p_device text) returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('id', f.id, 'message', f.message, 'reply', f.reply, 'at', f.replied_at) order by f.replied_at), '[]'::json)
+  from feedback f
+  where f.reply is not null and f.reply_seen_at is null
+    and ((auth.uid() is not null and f.user_id = auth.uid()) or (f.user_id is null and f.device <> '' and f.device = p_device)) $$;
+create or replace function public.seen_feedback_reply(p_id bigint, p_device text, p_at timestamptz) returns void language sql security definer set search_path = public as $$
+  update feedback set reply_seen_at = now()
+  where id = p_id and replied_at = p_at and reply_seen_at is null
+    and ((auth.uid() is not null and user_id = auth.uid()) or (user_id is null and device <> '' and device = p_device)) $$;
+revoke all on function public.my_feedback_replies(text), public.seen_feedback_reply(bigint, text, timestamptz) from public;
+grant execute on function public.my_feedback_replies(text), public.seen_feedback_reply(bigint, text, timestamptz) to anon, authenticated;
+
 -- The Daily recap film (scripts/recap): one Daily's runs, deepest first, each with the player's
 -- name, floor, main hero and dressed outfits, plus the five longest streaks still going that day.
 -- Only what the leaderboards already show. The nightly GitHub workflow calls it with the

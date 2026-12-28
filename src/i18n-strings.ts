@@ -2419,4 +2419,8 @@ export const STRINGS: Record<string, Row> = {
   "How deep everyone got": ["Hasta dónde llegó cada uno", "Até onde cada um chegou", "Jusqu'où chacun est descendu"],
   "The top three": ["Los tres primeros", "Os três primeiros", "Les trois premiers"],
   "This week's grave": ["La tumba de esta semana", "O túmulo desta semana", "La tombe de la semaine"],
+  "The maker wrote back": ["El creador te respondió", "O criador respondeu", "Le créateur t'a répondu"],
+  "You wrote": ["Escribiste", "Você escreveu", "Tu as écrit"],
+  "Write back": ["Responder", "Responder", "Répondre"],
+  "If the maker writes back, you'll see it on the title screen.": ["Si el creador te responde, lo verás en la pantalla de título.", "Se o criador responder, você verá na tela inicial.", "Si le créateur te répond, tu le verras sur l'écran titre."],
 };

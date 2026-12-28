@@ -2364,5 +2364,9 @@ const T: Record<string, string> = {
   "How deep everyone got": "Sedalam apa semua orang turun",
   "The top three": "Tiga teratas",
   "This week's grave": "Makam minggu ini",
+  "The maker wrote back": "Pembuat game membalasmu",
+  "You wrote": "Kamu menulis",
+  "Write back": "Balas",
+  "If the maker writes back, you'll see it on the title screen.": "Kalau pembuat game membalas, kamu akan melihatnya di layar judul.",
 };
 export default T;

@@ -2364,5 +2364,9 @@ const T: Record<string, string> = {
   "How deep everyone got": "Jak głęboko dotarł każdy",
   "The top three": "Pierwsza trójka",
   "This week's grave": "Grób tego tygodnia",
+  "The maker wrote back": "Twórca odpisał",
+  "You wrote": "Twoja wiadomość",
+  "Write back": "Odpisz",
+  "If the maker writes back, you'll see it on the title screen.": "Jeśli twórca odpisze, zobaczysz to na ekranie tytułowym.",
 };
 export default T;
