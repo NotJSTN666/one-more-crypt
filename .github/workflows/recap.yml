@@ -133,6 +133,8 @@ jobs:
           # the film is up and doesn't make it again.
           n=$(basename "${{ steps.data.outputs.dir }}")
           for i in $(seq 1 40); do
-            curl -sf --max-time 20 https://onemorecrypt.com/recap/latest.json | grep -qE "\"daily\": ?$n\b" && break
+            curl -sf --max-time 20 "https://onemorecrypt.com/recap/latest.json?t=$(date +%s)" | grep -qE "\"daily\": ?$n\b" && exit 0
             sleep 15
           done
+          echo "::error::Daily #$n was filmed, but the site doesn't have it after ten minutes."
+          exit 1
