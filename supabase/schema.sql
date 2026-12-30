@@ -1251,7 +1251,7 @@ $$;
 grant execute on function public.heat_board(date) to anon, authenticated;
 
 -- The recap film's YouTube Short for each Daily. The Crypt Census saves a pasted link here;
--- the game's "Daily results" plays it in place of the site's copy. Anyone may read it.
+-- the game's "Daily results" links to it under the film. Anyone may read it.
 create table if not exists public.recap_shorts (
   daily_no int primary key,
   video_id text not null check (video_id ~ '^[A-Za-z0-9_-]{11}$'),

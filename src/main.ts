@@ -73,7 +73,7 @@ import { paintBoardNames, claimInlineHtml, wireClaimInline, keepNameHtml, wireKe
 import { loadSave, recordDaily, streakStats, WARD_EVERY, writeSave, type RunResult } from './storage';
 import { flameView, runStreakFlame } from './streak-flame';
 import { playScene } from './cutscenes';
-import { loadRecap, loadShort, recapCut, recapFresh, shortEmbed, shortUrl, type Recap } from './recap';
+import { loadRecap, loadShort, recapCut, recapFresh, shortUrl, type Recap } from './recap';
 import { paintGraveyardStrip, startTitleBackdrop, stripTorches } from './graveyard';
 import { turnNote } from './turn-note';
 import { FallRecord, fellWhy, turnWords } from './death-recap';
@@ -3494,22 +3494,20 @@ async function showRecapButton(today: number) {
   if (!slot || !recapFresh(r, today)) return;
   slot.innerHTML = `<button class="recap-btn" id="title-recap-btn">${pxi('candle')}<span><b>${r.daily === today - 1 ? "Yesterday's" : 'Daily'} results</b><small>Daily #${r.daily} · ${r.runs} went down · deepest floor ${r.deepest.floor}</small></span><i class="recap-play" aria-hidden="true">▶</i></button>`;
   slot.hidden = false;
-  // the film's YouTube Short, when it's been posted, plays in place of the site's copy
-  const short = loadShort(r.daily);
-  slot.querySelector('button')!.addEventListener('click', async () => showRecap(r, showTitle, await short));
+  const short = PORTAL ? null : loadShort(r.daily);
+  slot.querySelector('button')!.addEventListener('click', () => showRecap(r, showTitle, short));
 }
 
-/** The recap film (its YouTube Short when there is one), with the game's music paused while it plays. */
-function showRecap(r: Recap, back: () => void, short: string | null = null) {
+/** The recap film, always the site's own copy, with the game's music paused while it plays. Its
+ *  YouTube Short, once posted, is a link under it. */
+function showRecap(r: Recap, back: () => void, short: Promise<string | null> | null = null) {
   const today = dailyNumber();
   const played = Boolean(save.daily[today]);
   const cut = recapCut(r);
   showOverlay('recap', `
     <h2>Daily #${r.daily}</h2>
     <p class="sub">${esc(r.date)} · ${r.runs} went down · deepest: <b>${esc(r.deepest.name)}</b>, floor ${r.deepest.floor}${r.streak ? ` · longest streak: <b>${esc(r.streak.name)}</b>, ${r.streak.days} days` : ''}</p>
-    ${short
-      ? `<iframe class="recap-video recap-short" src="${esc(shortEmbed(short))}" title="Daily #${r.daily} results" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>${PORTAL ? '' : `<a class="link-btn recap-yt" href="${esc(shortUrl(short))}" target="_blank" rel="noopener">▶ Watch on YouTube</a>`}`
-      : `<video class="recap-video${cut.wide ? ' wide' : ''}" src="${esc(cut.src)}" poster="${esc(cut.poster)}" controls playsinline preload="auto"></video>`}
+    <video class="recap-video${cut.wide ? ' wide' : ''}" src="${esc(cut.src)}" poster="${esc(cut.poster)}" controls playsinline preload="auto"></video>
     <div class="row grid2">
       ${played ? `<button class="btn primary" id="recap-delve">${pxi('sword')} Delve deeper</button>` : `<button class="btn primary" id="recap-daily">${pxi('candle')} Play Daily #${today}</button>`}
       <button class="btn" id="back">Back</button>
@@ -3523,12 +3521,13 @@ function showRecap(r: Recap, back: () => void, short: string | null = null) {
       </div>
     </div>` : ''}`);
   const video = overlay.querySelector<HTMLVideoElement>('video.recap-video');
-  const frame = overlay.querySelector<HTMLIFrameElement>('iframe.recap-video');
-  /** Stops the film: the site's copy pauses, the Short's player is emptied. */
-  const stop = () => {
-    video?.pause();
-    if (frame) frame.src = 'about:blank';
-  };
+  const stop = () => video?.pause();
+  void short?.then((id) => {
+    if (!id || !video?.isConnected) return;
+    video.insertAdjacentHTML('afterend', `<a class="link-btn recap-yt" href="${esc(shortUrl(id))}" target="_blank" rel="noopener">▶ Watch on YouTube</a>`);
+    // (it opens beside the game: don't play the film twice)
+    video.nextElementSibling?.addEventListener('click', stop);
+  });
   const wasMuted = isMuted();
   setMuted(true);
   void video?.play().catch(() => {});

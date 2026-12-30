@@ -38,7 +38,7 @@ export function loadRecap(): Promise<Recap | null> {
 }
 
 /** The recap's YouTube Short, once one is posted (the Crypt Census saves it to the recap_shorts
- *  table). Null when there's none, so the site's own film plays. */
+ *  table), or null. */
 export async function loadShort(daily: number): Promise<string | null> {
   return shortId(await recapShortRows(daily));
 }
@@ -49,11 +49,8 @@ export function shortId(rows: unknown): string | null {
   return typeof id === 'string' && /^[\w-]{11}$/.test(id) ? id : null;
 }
 
-/** The Short on YouTube itself, for the "Watch on YouTube" link under the player. */
+/** The Short on YouTube itself, for the "Watch on YouTube" link under the film. */
 export const shortUrl = (id: string) => `https://www.youtube.com/shorts/${id}`;
-
-/** The Short as an embedded player (YouTube's privacy-enhanced domain), starting at once. */
-export const shortEmbed = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`;
 
 /** Worth showing on the title: the recap of yesterday's Daily (or the day before, until tonight's is made). */
 export function recapFresh(r: Recap | null, today: number): r is Recap {
