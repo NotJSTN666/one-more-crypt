@@ -23,6 +23,13 @@ export interface NewsDay {
 
 export const NEWS: NewsDay[] = [
   {
+    date: '2027-01-03',
+    title: 'More on the Storm and Frost paths',
+    notes: [
+      "⚡ Three new path relics: the Leyden Jar and Stormglass for Storm, and the Rime Cloak for Frost. Heretic's Codex also lets commons back in when it's running out of relics to show. Thanks to Frikaleet for pointing it out.",
+    ],
+  },
+  {
     date: '2026-12-27',
     title: 'HP you spend',
     notes: [
