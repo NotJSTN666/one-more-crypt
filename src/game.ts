@@ -5,7 +5,7 @@
 import { ELITE_MODS, HERO_BY_ID, type EliteMod, type FeatureKind, type HeroId } from './content';
 import {
   ASCEND_FLOOR, ENDLESS_RELICS, FUSIONS, LEGACY_RELICS, RELICS, RELIC_BY_ID, RARITY_WEIGHT, UNCAPPED_RELICS, UNLOCKABLE_RELICS, type FusedId, type FusionDef, type RelicDef, type RelicId, withFusions,
-  magnetRange, SHROUD_TOLL, SCHOOL_OF, MAX_SCHOOLS, MAUL_EVERY, BANNER_THRALLS, sigilEvery, type School,
+  magnetRange, SHROUD_TOLL, SCHOOL_OF, MAX_SCHOOLS, MAUL_EVERY, BANNER_THRALLS, sigilEvery, jarCap, type School,
 } from './relics';
 import { isOmen, type OmenId } from './omens';
 import { hashSeed, mulberry32, randInt, weightedPick, type Rng } from './rng';
@@ -40,6 +40,8 @@ export interface Enemy {
   burnDmg: number;
   frozen: number;
   marked: boolean;
+  /** Stormglass: lightning has struck it, and your next hit on it deals more. */
+  charged?: boolean;
   /** Hex Doll: damage it takes at the end of every turn (0 for none). */
   hex: number;
   aim: Pos | null;
@@ -312,6 +314,8 @@ export interface RunConfig {
   scorch?: boolean;
   /** The Daily's omen: one twist for everyone (log version 34 and later, the Daily from #74): see omens.ts. */
   omen?: OmenId;
+  /** The Codex shows more, and three more path relics (log version 35 and later; Daily and Endless): see FILL_LOG_VERSION. */
+  fill?: boolean;
 }
 
 // ---------- Heat ----------
@@ -635,6 +639,16 @@ export const SCORCH_CAP = 25;
 export const OMEN_LOG_VERSION = 34;
 /** How long First Frost holds a floor's foes. */
 const FROST_TURNS = 2;
+/**
+ * Heretic's Codex never runs an offer dry, and the Storm and Frost paths fill out (Frikaleet's
+ * feedback, Jan 2 2027: with both, the Codex had 5 relics left to show by floor 27). The Codex now
+ * always shows the commons of your own paths, and once it has fewer than CODEX_ROOM different
+ * relics to show, every other common comes back too, no likelier than a rare. Adds the Leyden Jar,
+ * Stormglass and Rime Cloak. Daily and Endless; always comes with version 33, and the log carries
+ * the omen's place (empty when there is none).
+ */
+export const FILL_LOG_VERSION = 35;
+export const CODEX_ROOM = 10;
 /** Each Bone Dice adds this much to the chance of a triple hit. */
 export const DICE_CHANCE = 0.15;
 export const LATE_FROM = 60;
@@ -806,6 +820,8 @@ export class Game {
   bloodShield = 0;
   /** Spite: damage your next attack adds. */
   spiteCharge = 0;
+  /** Leyden Jar: charges stored by walking, let out by your next attack. */
+  jarCharge = 0;
   stats: RunStats = {
     elites: 0, bosses: {}, spikeKills: 0, maxKillsInTurn: 0, maxHit: 0, cleanFloors: 0, maxAllies: 0, bossAtOneHp: false,
     arrowKills: 0, missileKills: 0, revived: false, turnsTo5: 0, turnsTo15: 0, kinds: {}, fusions: 0, shadowSteps: 0, dodges: 0, raised: 0, lowHpKills: 0, vaults: 0,
@@ -855,7 +871,7 @@ export class Game {
     this.seed = seed;
     this.dailyNo = dailyNo;
     // Relics that came with the retune (the Sanguine Blade) only exist under its rules, so older runs keep their offers.
-    const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late) && (!RELIC_BY_ID[id]?.shroud || config.shroud) && (!RELIC_BY_ID[id]?.paths || config.paths));
+    const pool = config.pool.filter((id) => (!RELIC_BY_ID[id]?.retune || config.retune) && (!RELIC_BY_ID[id]?.late || config.late) && (!RELIC_BY_ID[id]?.shroud || config.shroud) && (!RELIC_BY_ID[id]?.paths || config.paths) && (!RELIC_BY_ID[id]?.fill || config.fill));
     this.config = pool.length === config.pool.length ? config : { ...config, pool };
     this.combat = mulberry32(hashSeed(seed, 'combat'));
     const hp = HERO_BY_ID[config.hero].hp + (config.vigor ?? 0) + (config.story?.level?.hp ?? 0) + (config.omen === 'cursedbargains' ? 5 : 0);
@@ -1014,6 +1030,7 @@ export class Game {
   header(): string {
     const unlocked = UNLOCKABLE_RELICS.filter((id) => this.config.pool.includes(id));
     // Pools without any post-launch relic are logged as version 2 so they replay with the launch set.
+    if (this.config.fill && this.config.scorch) return `#${FILL_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|${this.config.omen ?? ''}|`;
     if (this.config.omen && this.config.scorch) return `#${OMEN_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|${this.config.omen}|`;
     if (this.config.scorch && this.config.drop && this.config.dicecap) return `#${SCORCH_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
     if (this.config.drop && this.config.dicecap) return `#${DROP_LOG_VERSION}|${this.config.hero}|${unlocked.join(',')}|${this.config.vigor ?? 0}|${this.config.heat ?? 0}|`;
@@ -1688,6 +1705,7 @@ export class Game {
       f.burnDmg = Math.max(f.burnDmg, 2 * this.r('trail'));
       this.events.push({ t: 'pathfx', id: 'trail', x: f.x, y: f.y, from: left });
     }
+    if (this.r('jar')) this.jarCharge = Math.min(jarCap(this.r('jar')), this.jarCharge + 1);
     this.playerEnters(tx, ty);
     if (this.isOver()) return true;
     this.magnetPull(tx, ty);
@@ -1884,6 +1902,12 @@ export class Game {
       dmg += 2 * this.r('kindling');
       this.events.push({ t: 'pathfx', id: 'kindling', x: e.x, y: e.y });
     }
+    // Stormglass: the charge lightning left in it goes off with your blow.
+    if (e.charged) {
+      e.charged = false;
+      dmg += Math.ceil((this.atk * this.r('stormglass')) / 2);
+      this.events.push({ t: 'pathfx', id: 'stormglass', x: e.x, y: e.y });
+    }
     if (this.r('pact') && this.pactAwake()) dmg *= this.r('pact') + 1;
     let crit = false;
     if (this.r('dice') && this.combat() < DICE_CHANCE * this.r('dice')) {
@@ -1930,6 +1954,16 @@ export class Game {
     }
     // Miasma: a share of the blow seeps into every other foe on the floor.
     this.miasma(e, dmg);
+    // Leyden Jar: everything your steps stored goes into the foe (or another, if the blow felled it).
+    if (this.jarCharge > 0 && this.r('jar')) {
+      const into = e.dead ? this.alive[Math.floor(this.combat() * this.alive.length)] : e;
+      if (into) {
+        const charge = this.jarCharge;
+        this.jarCharge = 0;
+        this.events.push({ t: 'pathfx', id: 'jar', x: into.x, y: into.y, from: { x: this.player.x, y: this.player.y }, n: charge });
+        this.chainLightning(into, charge);
+      }
+    }
     // Thunder Maul: every few attacks, thunder falls on the target and everything around it.
     if (this.r('maul') && this.attacks % MAUL_EVERY === 0) {
       this.events.push({ t: 'pathfx', id: 'maul', x: e.x, y: e.y });
@@ -1937,7 +1971,7 @@ export class Game {
       for (const f of near) {
         if (f.dead) continue;
         this.events.push({ t: 'bolt', from: { x: f.x, y: f.y - 3 }, to: { x: f.x, y: f.y } });
-        this.damageEnemy(f, this.atk + this.r('coil'), 'bolt');
+        this.shock(f, this.atk);
       }
     }
     if (this.r('thirst') && this.player.hp * 2 <= this.player.maxHp) {
@@ -2016,11 +2050,15 @@ export class Game {
       : hashSeed(this.seed, 'relic', this.floor),
     );
     let pool = RELICS.filter((r) => this.inPool(r));
+    // The commons the Codex let back in: no likelier than a rare.
+    let thin: Set<RelicId> | null = null;
     if (this.r('heretic')) {
       // Retuned: the commons your rares feed on stay on offer (Frost Sigil for Glacial Shatter, and so on).
       const fed = this.config.retune ? new Set(Object.entries(CODEX_FEEDS).filter(([rare]) => this.r(rare as RelicId)).map(([, common]) => common)) : null;
-      const dark = pool.filter((r) => r.rarity !== 'common' || fed?.has(r.id));
-      if (dark.length >= 3) pool = dark;
+      const mine = (r: RelicDef) => Boolean(this.config.fill && SCHOOL_OF[r.id] && !this.startsPath(r));
+      const dark = pool.filter((r) => r.rarity !== 'common' || fed?.has(r.id) || mine(r));
+      if (dark.length >= (this.config.fill ? CODEX_ROOM : 3)) pool = dark;
+      else if (this.config.fill) thin = new Set(pool.filter((r) => !dark.includes(r)).map((r) => r.id));
     }
     // Stacking, past every relic's old limit: the last place is an Abyss boon, so Abyssal Edge and Soul Tithe stay on offer.
     const boonPlace = Boolean(this.config.stack && this.config.boons && this.pastLimits() && this.openBoons().length);
@@ -2037,7 +2075,7 @@ export class Game {
       }
     }
     while (picks.length < n && pool.length) {
-      const choice = weightedPick(rng, pool, (r) => RARITY_WEIGHT[r.rarity]);
+      const choice = weightedPick(rng, pool, (r) => (thin?.has(r.id) ? RARITY_WEIGHT.rare : RARITY_WEIGHT[r.rarity]));
       picks.push(choice);
       pool.splice(pool.indexOf(choice), 1);
     }
@@ -2380,6 +2418,12 @@ export class Game {
     return Math.floor(this.player.maxHp / 4);
   }
 
+  /** One bolt of your lightning lands: Static Coils make it hit harder, and Stormglass leaves the foe charged. */
+  private shock(e: Enemy, dmg: number) {
+    this.damageEnemy(e, dmg + this.r('coil'), 'bolt');
+    if (this.r('stormglass') && !e.dead) e.charged = true;
+  }
+
   /**
    * Lightning that starts on one foe and chains on like the Storm Rune's: one more foe for each
    * Iron Conductor. Static Coils make every bolt hit harder.
@@ -2391,7 +2435,7 @@ export class Game {
     for (let i = 0; i <= this.r('conductor') && t; i++) {
       this.events.push({ t: 'bolt', from, to: { x: t.x, y: t.y } });
       from = { x: t.x, y: t.y };
-      this.damageEnemy(t, dmg + this.r('coil'), 'bolt');
+      this.shock(t, dmg);
       t = targets.length ? targets.splice(Math.floor(this.combat() * targets.length), 1)[0] : undefined;
     }
   }
@@ -2565,7 +2609,7 @@ export class Game {
         const t = targets.splice(idx, 1)[0];
         this.events.push({ t: 'bolt', from, to: { x: t.x, y: t.y } });
         from = { x: t.x, y: t.y };
-        this.damageEnemy(t, this.r('storm') + 1 + this.r('coil'), 'bolt');
+        this.shock(t, this.r('storm') + 1);
         if (this.r('plasma') && !t.dead) {
           t.burn = 3;
           t.burnDmg = Math.max(t.burnDmg, this.r('ember'));
@@ -2621,6 +2665,11 @@ export class Game {
     if (src && !src.dead && !src.ally && this.r('rod')) {
       this.events.push({ t: 'pathfx', id: 'rod', x: src.x, y: src.y, from: { x: this.player.x, y: this.player.y } });
       this.chainLightning(src, 3 * this.r('rod'));
+    }
+    // Rime Cloak: the cold runs up the arm that struck you.
+    if (src && !src.dead && !src.ally && this.r('rime')) {
+      this.frostbite(src, this.r('rime'));
+      this.events.push({ t: 'pathfx', id: 'rime', x: src.x, y: src.y, from: { x: this.player.x, y: this.player.y } });
     }
     if (this.player.hp <= 0) {
       if (this.r('phylactery') && !this.phylacteryUsed) {
@@ -3227,7 +3276,7 @@ export class Game {
         const targets = this.alive;
         const t = targets[Math.floor(this.combat() * targets.length)];
         this.events.push({ t: 'bolt', from: { x: t.x, y: t.y - 3 }, to: { x: t.x, y: t.y } });
-        this.damageEnemy(t, 3 + this.r('coil'), 'bolt');
+        this.shock(t, 3);
       }
     }
     // With lingering, the ring only mends while there's still a fight (no pacing a cleared floor to heal).
@@ -3788,9 +3837,10 @@ export class Game {
     const dicecap = Number(m[1]) >= DICECAP_LOG_VERSION && mode !== 'horde';
     const drop = Number(m[1]) >= DROP_LOG_VERSION && mode !== 'horde';
     const scorch = Number(m[1]) >= SCORCH_LOG_VERSION && mode !== 'horde';
+    const fill = Number(m[1]) >= FILL_LOG_VERSION && mode !== 'horde';
     // Stacking came to Endless in 25, and to the Daily with the late rules.
     const stack = (Number(m[1]) >= STACK_LOG_VERSION && mode === 'endless') || (late && mode === 'daily');
-    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}), ...(dicecap ? { dicecap } : {}), ...(drop ? { drop } : {}), ...(scorch ? { scorch } : {}) };
+    const config: RunConfig = { hero: m[2] as HeroId, pool: basePool(unlocked, legacy), forge, mercy, ...(depths ? { depths } : {}), ...(boons ? { boons } : {}), ...(reaper ? { reaper } : {}), ...(deep ? { deep } : {}), ...(lurk ? { lurk } : {}), ...(surge ? { surge } : {}), ...(waves ? { waves } : {}), ...(magnet ? { magnet } : {}), ...(armory ? { armory } : {}), ...(arsenal ? { arsenal } : {}), ...(volley ? { volley } : {}), ...(fair ? { fair } : {}), ...(lean ? { lean } : {}), ...(missile ? { missile } : {}), ...(hunt ? { hunt } : {}), ...(linger ? { linger } : {}), ...(retune ? { retune } : {}), ...(stack ? { stack } : {}), ...(late ? { late } : {}), ...(melt ? { melt } : {}), ...(grant ? { grant } : {}), ...(shroud ? { shroud } : {}), ...(paths ? { paths } : {}), ...(dicecap ? { dicecap } : {}), ...(drop ? { drop } : {}), ...(scorch ? { scorch } : {}), ...(fill ? { fill } : {}) };
     let rest = full.slice(m[0].length);
     // Version 7 adds one field: the isle's extra max HP.
     const isle = Number(m[1]) >= ISLE_LOG_VERSION ? /^(\d+)\|/.exec(rest) : null;

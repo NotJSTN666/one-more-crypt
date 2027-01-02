@@ -720,6 +720,15 @@ export const DROP_DAILY = 70;
 /** The Hellfire Pact burns a share of each foe's max health (SCORCH_LOG_VERSION): Endless now, the Daily from this crypt (#71, December 23 2026). */
 export const SCORCH_DAILY = 71;
 
+/**
+ * The Codex's wider offers and the Leyden Jar, Stormglass and Rime Cloak (FILL_LOG_VERSION) join the
+ * Daily and Endless alike at this Daily's midnight (#82, January 3 2027), without a new deploy.
+ */
+export const FILL_DAILY = 82;
+export function fillLive(now = Date.now()): boolean {
+  return dailyNumber(now) >= FILL_DAILY;
+}
+
 /** Whether relic paths are open yet (from Daily PATHS_DAILY's midnight). */
 export function pathsLive(now = Date.now()): boolean {
   return dailyNumber(now) >= PATHS_DAILY;
@@ -727,7 +736,7 @@ export function pathsLive(now = Date.now()): boolean {
 
 /** The relics the Grimoire counts: the path relics only once paths are open. */
 export function codexRelics(): RelicDef[] {
-  return pathsLive() ? RELICS : RELICS.filter((r) => !r.paths);
+  return RELICS.filter((r) => (!r.paths || pathsLive()) && (!r.fill || fillLive()));
 }
 
 export function runConfig(mode: Mode, dailyNo: number): RunConfig {
@@ -758,6 +767,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
     if (dailyNo >= DICECAP_DAILY && config.paths) config.dicecap = true;
     if (dailyNo >= DROP_DAILY && config.dicecap) config.drop = true;
     if (dailyNo >= SCORCH_DAILY && config.drop) config.scorch = true;
+    if (dailyNo >= FILL_DAILY && config.scorch && config.paths) config.fill = true;
     // The day's omen, once it's known (startRun fetches it first; see omens.ts).
     const omen = omenFor(dailyNo);
     if (omen && config.scorch) config.omen = omen;
@@ -784,6 +794,7 @@ export function runConfig(mode: Mode, dailyNo: number): RunConfig {
   if (config.paths) config.dicecap = true;
   if (config.dicecap) config.drop = true;
   if (config.drop) config.scorch = true;
+  if (config.scorch && config.paths && fillLive()) config.fill = true;
   return config;
 }
 

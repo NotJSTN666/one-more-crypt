@@ -69,6 +69,8 @@ export type RelicId =
   | 'nova' | 'still' | 'winter'
   | 'thirst' | 'spite' | 'rose'
   | 'sigil' | 'hex' | 'banner'
+  // Added with run log version 35: two more for the Storm path and one for Frost
+  | 'jar' | 'stormglass' | 'rime'
   // Fused at the Soul Forge, never offered
   | FusedId;
 
@@ -103,6 +105,8 @@ export interface RelicDef {
   from?: number;
   /** Only ever offered on relic paths (run log version 30), so older runs replay unchanged. */
   paths?: true;
+  /** Only ever offered from run log version 35, so older runs replay unchanged. */
+  fill?: true;
   /** A path's deep relic: only offered to a run already on its path. */
   capstone?: true;
 }
@@ -113,6 +117,10 @@ export const CAPSTONE_FLOOR = 25;
 export const MAUL_EVERY = 5;
 /** How many thralls can follow you with the Legion Banner. */
 export const BANNER_THRALLS = 6;
+/** How many charges the Leyden Jar holds. */
+export function jarCap(n: number): number {
+  return 3 * n;
+}
 /** The Barrow Sigil raises every this-many-th kill. */
 export function sigilEvery(n: number): number {
   return Math.max(4, 10 - 2 * n);
@@ -160,7 +168,7 @@ export const RELICS: RelicDef[] = [
   // Forbidden relics added after launch.
   { id: 'wisp', name: 'Wisp Lantern', emoji: '👻', rarity: 'rare', maxStack: 3, desc: (n) => `A wisp strikes a random foe for ${n} damage every turn.` },
   { id: 'doom', name: 'Doom Bell', emoji: '🛎️', rarity: 'rare', maxStack: 2, desc: (n) => `Every 10th turn the bell tolls: ${n * 4} damage to every foe.` },
-  { id: 'heretic', name: "Heretic's Codex", emoji: '📜', rarity: 'rare', maxStack: 1, desc: () => `Relic offerings show only rare and cursed relics, plus the commons your rares need. Only ever taken by choice.` },
+  { id: 'heretic', name: "Heretic's Codex", emoji: '📜', rarity: 'rare', maxStack: 1, desc: () => `Relic offerings show only rare and cursed relics, plus the commons your rares and your paths need. The other commons come back once few of those are left. Only ever taken by choice.` },
   { id: 'moon', name: 'Blood Moon', emoji: '🌑', rarity: 'cursed', maxStack: 1, desc: () => `Deal double damage, but every hit on you deals 1 more.` },
   // Endless-only forbidden relics. Kept out of the daily pool entirely.
   { id: 'headsman', name: "Headsman's Blade", emoji: '🔪', rarity: 'common', maxStack: 3, endless: true, desc: (n) => `Hits on foes at half health or less deal +${n * 2} damage.` },
@@ -197,6 +205,10 @@ export const RELICS: RelicDef[] = [
   { id: 'sigil', name: 'Barrow Sigil', emoji: '🪦', rarity: 'common', maxStack: 3, paths: true, desc: (n) => `Every ${sigilEvery(n)}th kill rises as your thrall, and thralls rise with +${n} attack.` },
   { id: 'hex', name: 'Hex Doll', emoji: '🪆', rarity: 'rare', maxStack: 3, paths: true, desc: (n) => `Your first hit on each foe hexes it: it takes ${n + 1} damage at the end of every turn until it dies.` },
   { id: 'banner', name: 'Legion Banner', emoji: '🏴', rarity: 'rare', maxStack: 1, paths: true, capstone: true, from: CAPSTONE_FLOOR, desc: () => `Up to ${BANNER_THRALLS} thralls follow you instead of 3, and they rise with double attack.` },
+  // The two smallest paths filled out (Frikaleet's feedback, Jan 2 2027).
+  { id: 'jar', name: 'Leyden Jar', emoji: '🏺', rarity: 'common', maxStack: 3, paths: true, fill: true, desc: (n) => `Each step you take stores a charge, up to ${jarCap(n)}. Your next attack lets them out as lightning: 1 damage a charge, chaining like the Storm Rune's.` },
+  { id: 'stormglass', name: 'Stormglass', emoji: '🔮', rarity: 'rare', maxStack: 2, paths: true, fill: true, desc: (n) => `Your lightning leaves foes charged. Your next hit on a charged foe adds ${n * 50}% of your attack.` },
+  { id: 'rime', name: 'Rime Cloak', emoji: '🧣', rarity: 'common', maxStack: 2, paths: true, fill: true, desc: (n) => `When a foe lands a hit on you, it freezes for ${n} turn${n > 1 ? 's' : ''}.` },
 ];
 
 // ---------- relic paths ----------
@@ -226,9 +238,9 @@ export const MAX_SCHOOLS = 2;
 
 /** Which path each relic belongs to. The rest (and every fused relic) belong to none and are open to all. */
 export const SCHOOL_OF: Partial<Record<RelicId, School>> = {
-  storm: 'storm', conductor: 'storm', thunder: 'storm', coil: 'storm', rod: 'storm', maul: 'storm',
+  storm: 'storm', conductor: 'storm', thunder: 'storm', coil: 'storm', rod: 'storm', maul: 'storm', jar: 'storm', stormglass: 'storm',
   ember: 'flame', wildfire: 'flame', hellfire: 'flame', bloom: 'flame', kindling: 'flame', trail: 'flame', phoenix: 'flame',
-  frost: 'frost', shatter: 'frost', hourglass: 'frost', nova: 'frost', still: 'frost', winter: 'frost',
+  frost: 'frost', shatter: 'frost', hourglass: 'frost', nova: 'frost', still: 'frost', winter: 'frost', rime: 'frost',
   fang: 'blood', pact: 'blood', idol: 'blood', sanguine: 'blood', moon: 'blood', harvest: 'blood', thirst: 'blood', spite: 'blood', rose: 'blood',
   necro: 'grave', mask: 'grave', wisp: 'grave', doom: 'grave', miasma: 'grave', sigil: 'grave', hex: 'grave', banner: 'grave',
 };
@@ -245,7 +257,7 @@ export function magnetRange(n: number): number {
 export const UNCAPPED_RELICS: ReadonlySet<RelicId> = new Set<RelicId>([
   'fang', 'heart', 'whetstone', 'thorns', 'ember', 'storm', 'bloom', 'mark', 'lantern', 'whirl', 'candle', 'hellfire', 'shatter', 'conductor',
   'flask', 'harvest', 'mask', 'rosary', 'idol', 'chalice', 'wisp', 'doom', 'headsman', 'thunder', 'leech', 'sanguine', 'pact',
-  'coil', 'kindling', 'trail', 'thirst', 'spite', 'sigil', 'hex',
+  'coil', 'kindling', 'trail', 'thirst', 'spite', 'sigil', 'hex', 'jar',
 ]);
 
 /** Relics that start locked in Endless and are bought in the Ossuary. */

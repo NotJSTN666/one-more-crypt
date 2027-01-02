@@ -304,6 +304,9 @@ const MOTION: Record<string, Step[]> = {
   sigil: [glow(GREEN, 0xffffff, 0.75, 2)],
   hex: [rattle(6, 9), glow(VIOLET, 0xffffff, 0.7, 2)],
   banner: [flap([8, 0, 23, 20], 7, 1.8, 2, 0.05)],
+  jar: [zap(GOLD, [[20, 2], [18, 6]]), glow(ICE, 0xffffff, 0.5, 2)],
+  stormglass: [glow(VIOLET, 0xe0c8ff, 0.5, 2), zap(GOLD, [[14, 10], [11, 17]], [4, 6, 15])],
+  rime: [flap([3, 9, 21, 23], 9, 1.2, 2, 0.05), glint(ICE, 5, 14), twinkle(3, 12, 3), twinkle(21, 7, 12)],
 };
 // (metal, glass and wood that only needs the light to run over it)
 const PLAIN: Step[] = [glint()];

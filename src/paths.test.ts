@@ -96,7 +96,7 @@ describe('relic paths (log version 30)', () => {
   it('put every path relic on a path, three new ones each', () => {
     for (const r of RELICS.filter((d) => d.paths)) expect(SCHOOL_OF[r.id]).toBeDefined();
     for (const s of ['storm', 'flame', 'frost', 'blood', 'grave']) {
-      expect(RELICS.filter((r) => r.paths && SCHOOL_OF[r.id] === s).length).toBe(3);
+      expect(RELICS.filter((r) => r.paths && !r.fill && SCHOOL_OF[r.id] === s).length).toBe(3);
       expect(RELICS.filter((r) => r.capstone && SCHOOL_OF[r.id] === s).length).toBe(1);
     }
   });

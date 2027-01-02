@@ -1065,6 +1065,32 @@ RECIPES.hex = { name: 'Hex Doll', old: '🪆', s: [
   { t: 'line', x1: 3, y1: 19, x2: 9, y2: 15, w: 1, m: 'steel', seam: false },
   { t: 'circle', x: 3, y: 19, r: 1.4, m: 'blood', seam: false },
 ] };
+// Added with run log version 35: two for Storm, one for Frost.
+RECIPES.jar = { name: 'Leyden Jar', old: '🏺', s: [
+  { t: 'rect', x: 5, y: 9, w: 14, h: 13, m: 'ice' },
+  { t: 'rect', x: 5, y: 15, w: 14, h: 7.5, m: 'gold' },
+  { t: 'rect', x: 7, y: 6, w: 10, h: 3.4, m: 'wood' },
+  { t: 'line', x1: 12, y1: 3, x2: 12, y2: 7, w: 1.4, m: 'steel', seam: false },
+  { t: 'circle', x: 12, y: 3, r: 2.3, m: 'gold', hi: 1 },
+  { t: 'px', pts: [[12, 10, 'h'], [11, 11, 'c'], [12, 11, 'h'], [13, 12, 'c'], [12, 12, 'h'], [11, 13, 'h'], [12, 14, 'c'], [7, 10, 'h'], [7, 11, 'h'], [7, 12, 'c']] },
+  { t: 'sprite', x: 18, y: 1, rows: SMALL_BOLT },
+] };
+RECIPES.stormglass = { name: 'Stormglass', old: '🔮', s: [
+  { t: 'poly', pts: [[5, 22.5], [19, 22.5], [16.5, 18], [7.5, 18]], m: 'wood' },
+  { t: 'circle', x: 12, y: 10.5, r: 9, m: 'violet' },
+  { t: 'ellipse', x: 10, y: 8, rx: 4, ry: 2.2, m: 'stone', seam: false },
+  { t: 'ellipse', x: 14, y: 7, rx: 3.6, ry: 2.4, m: 'stone', seam: false },
+  { t: 'sprite', x: 10, y: 9, rows: BOLT },
+  { t: 'px', pts: [[6, 6, 'h'], [7, 5, 'h'], [6, 7, 'v']] },
+] };
+RECIPES.rime = { name: 'Rime Cloak', old: '🧣', s: [
+  { t: 'poly', pts: [[8, 4], [16, 4], [20.5, 19], [17.5, 22], [15, 19.5], [12, 22.5], [9, 19.5], [6.5, 22], [3.5, 19]], m: 'ice' },
+  { t: 'line', x1: 10.5, y1: 8, x2: 8.5, y2: 19, w: 1, m: 'ice', dark: 2, seam: false },
+  { t: 'line', x1: 13.5, y1: 8, x2: 15.5, y2: 19, w: 1, m: 'ice', dark: 2, seam: false },
+  { t: 'ellipse', x: 12, y: 5.5, rx: 6.5, ry: 3.2, m: 'white', hi: 1 },
+  { t: 'circle', x: 12, y: 8, r: 1.7, m: 'steel', hi: 1 },
+  { t: 'px', pts: [[4, 20, 'h'], [6, 22, 'h'], [12, 22, 'h'], [18, 21, 'h'], [20, 19, 'h'], [2, 6, 'c'], [21, 7, 'c'], [20, 2, 'c'], [3, 12, 'c']] },
+] };
 // The Night Shift's Doom Doll: the Hex Doll gone black and red, full of pins.
 RECIPES.doomdoll = { name: 'Doom Doll', old: '🪆', s: [
   { t: 'line', x1: 3, y1: 12, x2: 21, y2: 12, w: 2.8, m: 'blood', dark: 1 },
@@ -1087,7 +1113,7 @@ for (const id of ['fang', 'heart', 'ember', 'crown', 'tome', 'hourglass', 'chali
 }
 var TITLE = 'All relic icons · 24×24 (old emoji on the left)';
 var GROUPS = [
-  ['Relics', ['fang', 'heart', 'whetstone', 'thorns', 'ember', 'frost', 'storm', 'bloom', 'dust', 'mark', 'lantern', 'crown', 'pact', 'whirl', 'pike', 'candle', 'hellfire', 'coin', 'dice', 'wildfire', 'shatter', 'conductor', 'mirror', 'phylactery', 'flask', 'harvest', 'echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'rosary', 'idol', 'hourglass', 'chalice', 'scale', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass', 'magnet', 'drum', 'spade', 'invitation', 'orbit', 'quiver', 'sanguine', 'miasma', 'shroud', 'coil', 'rod', 'maul', 'kindling', 'trail', 'phoenix', 'nova', 'still', 'winter', 'thirst', 'spite', 'rose', 'sigil', 'hex', 'banner']],
+  ['Relics', ['fang', 'heart', 'whetstone', 'thorns', 'ember', 'frost', 'storm', 'bloom', 'dust', 'mark', 'lantern', 'crown', 'pact', 'whirl', 'pike', 'candle', 'hellfire', 'coin', 'dice', 'wildfire', 'shatter', 'conductor', 'mirror', 'phylactery', 'flask', 'harvest', 'echo', 'necro', 'caltrops', 'key', 'mask', 'tome', 'rosary', 'idol', 'hourglass', 'chalice', 'scale', 'wisp', 'doom', 'heretic', 'moon', 'headsman', 'grail', 'thunder', 'leech', 'glass', 'magnet', 'drum', 'spade', 'invitation', 'orbit', 'quiver', 'sanguine', 'miasma', 'shroud', 'coil', 'rod', 'maul', 'kindling', 'trail', 'phoenix', 'nova', 'still', 'winter', 'thirst', 'spite', 'rose', 'sigil', 'hex', 'banner', 'jar', 'stormglass', 'rime']],
   ['Fusions', ['plasma', 'zero', 'vheart', 'aegis', 'reaper', 'pyre', 'eternal', 'fate', 'oath', 'lichbook', 'dragon', 'twinblade', 'suneater', 'bastion', 'immortal', 'wager', 'thousand', 'dracolich']],
   ['Abyss boons', ['edge', 'ward', 'veil', 'gravecandle', 'tithe', 'vigor', 'mend', 'dusk']],
   ['Night Shift relics (the rest share the icons above)', ['bell', 'scythe', 'wisps', 'spikes', 'lance', 'totem', 'hound', 'spectre', 'bulwark', 'knives', 'legion', 'nova', 'arrowrain', 'orb', 'slam', 'toll', 'boots', 'moss', 'lens', 'cloak']],

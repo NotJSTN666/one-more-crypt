@@ -14,7 +14,7 @@ import { hashSeed, mulberry32 } from './rng';
 import { heroSprite, relicColor, type HeroSprite } from './hero';
 import { LOOK_BY_ID, liveHead, seasonDress, type Outfit } from './progression';
 import { centralDate } from './daily';
-import { RELIC_BY_ID, MAUL_EVERY, type RelicId } from './relics';
+import { RELIC_BY_ID, MAUL_EVERY, jarCap, type RelicId } from './relics';
 import { SPRITE_SIZE, enemyFrames, sprites } from './sprites';
 import { deepLook, zoneAt, zoneLook, zoneTitle, type Weather } from './zones';
 import { boardBack, gradeGround, theme, themedDark, themedLight, type ThemeWeather } from './themes';
@@ -1180,6 +1180,27 @@ export class Renderer {
       }
       if (ready) emit(0.22, tipX + (Math.random() - 0.5) * 4, tipY + Math.random() * 3, -14, Math.random() < 0.5 ? '#bff2ff' : '#ffffff');
     }
+    // Leyden Jar: a spark for every charge circles the hero's feet; full, they crackle.
+    if (g.jarCharge > 0 && r('jar')) {
+      const n = Math.min(12, g.jarCharge);
+      const full = g.jarCharge >= jarCap(r('jar'));
+      const turn = this.motion() ? this.time * (full ? 4.5 : 2.2) : 0;
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i / n) * Math.PI * 2;
+        const px = Math.round(cx + Math.cos(a) * 9), py = Math.round(cy + 5 + Math.sin(a) * 4);
+        ctx.fillStyle = full ? '#ffffff' : '#bff2ff';
+        ctx.fillRect(px, py, 1, 1);
+        ctx.fillStyle = full ? 'rgba(159,232,255,0.8)' : 'rgba(110,190,255,0.45)';
+        ctx.fillRect(px - 1, py, 1, 1);
+        ctx.fillRect(px + 1, py, 1, 1);
+        ctx.fillRect(px, py + 1, 1, 1);
+      }
+      if (full && this.motion() && Math.random() < 0.12) {
+        const a = Math.random() * Math.PI * 2;
+        const at = (q: number) => ({ x: (cx + Math.cos(q) * 9 - TILE / 2) / TILE, y: (cy + 5 + Math.sin(q) * 4 - TILE / 2) / TILE });
+        this.lines.push({ from: at(a), to: at(a + 1.1), t: 0, life: 0.08, color: '#dff6ff' });
+      }
+    }
     // Spite: an anger mark over the hero, bigger and hotter the more is stored.
     if (g.spiteCharge > 0) {
       const k = Math.min(1, g.spiteCharge / Math.max(1, g.player.maxHp / 2));
@@ -1899,6 +1920,34 @@ export class Renderer {
           }
         });
         break;
+      case 'jar': {
+        // Leyden Jar: the sparks at your feet leap into the foe, harder the more were stored
+        const k = Math.min(1, (ev.n ?? 1) / 9);
+        this.flare(hero.x, hero.y, 20 + 16 * k, '170,225,255', 0.25);
+        this.flare(x, y, 26 + 30 * k, '150,215,255', 0.4);
+        ring(TILE * (0.6 + 0.7 * k), '#bff2ff', 0.3);
+        spray(6 + 8 * k, ['#ffffff', '#bff2ff', '#f6c64e'], 70, { grav: 0.3, life: 0.3 });
+        break;
+      }
+      case 'stormglass':
+        // Stormglass: the charge bursts out of the foe under your blow, like glass breaking
+        this.flare(x, y, busy ? 30 : 48, '190,160,255', 0.45);
+        ring(TILE * 0.9, '#d8c8ff', 0.3);
+        spray(busy ? 5 : 12, ['#ffffff', '#d8c8ff', '#9a7be0', '#bff2ff'], 85, { grav: 0.5, life: 0.4 });
+        if (!busy) this.hitStop = Math.max(this.hitStop, 0.04);
+        break;
+      case 'rime': {
+        // Rime Cloak: the cold runs back along the blow and ices over whoever struck
+        const from = ev.from ?? hero;
+        ring(10, '#dff6ff', 0.3, 0, from);
+        fuse(from, { x, y }, ['#ffffff', '#cfefff', '#7fd0f0'], 0.14, 0, 8);
+        frost(x, y, 0.12, 1.1);
+        this.later(0.14, () => {
+          this.flare(x, y, 26, '170,230,255', 0.4);
+          this.burstParticles(x, y, '#e8fbff', busy ? 3 : 7, 0.6);
+        });
+        break;
+      }
       case 'kindling': {
         // Kindling: the blow feeds the fire: it roars up tall and white-hot for a moment
         stoke(g.enemies.find((e) => e.x === x && e.y === y)?.id);
@@ -3547,6 +3596,21 @@ export class Renderer {
     }
     if (e.burn > 0) this.drawAblaze(x, y, e.id, e.burn);
     // Hex Doll: pins stuck in a cursed foe, one for each doll; they jab when the curse bites.
+    // Stormglass: a charged foe crackles until you hit it.
+    if (e.charged && !e.dead) {
+      const t = this.motion() ? Math.floor(this.time * 9 + e.id) : e.id;
+      const bx = Math.round(x) + 1 + ((t * 5) % 11), by = Math.round(y) + 2 + ((t * 7) % 9);
+      ctx.fillStyle = '#d8c8ff';
+      for (const [ox, oy] of [[1, 0], [0, 1], [1, 2], [0, 3]]) ctx.fillRect(bx + ox, by + oy, 1, 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx + 1, by + 1, 1, 1);
+      // and a small bolt over its head
+      const ox0 = Math.round(x) + SPRITE_SIZE - 3, oy0 = Math.round(y) - 3;
+      ctx.fillStyle = '#1a1230';
+      ctx.fillRect(ox0 - 1, oy0 - 1, 6, 8);
+      ctx.fillStyle = '#c9b2ff';
+      for (const [ox, oy, w] of [[2, 0, 2], [1, 1, 2], [0, 2, 4], [2, 3, 2], [1, 4, 2], [1, 5, 1]]) ctx.fillRect(ox0 + ox, oy0 + oy, w, 1);
+    }
     if (e.hex > 0 && !e.dead) {
       const jab = this.jabs.get(e.id) ?? 0;
       const pins = Math.max(1, Math.min(3, e.hex - 1));

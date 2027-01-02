@@ -31,7 +31,7 @@ import { newLook } from './new-look';
 import { setRunStone } from './run-stone';
 import { ChoiceScene, RARITY_LIGHT, type SceneFocus, type SceneItem, type SceneOptions } from './choice-scene';
 import { celebrate, celebrateNotes, holdCelebrations, setHallOpener, setOssuaryHost, showGrimoire, showHeroSelect, showOssuary } from './progress-ui';
-import { ASCEND_FLOOR, FUSION_BY_ID, MAX_SCHOOLS, RELIC_BY_ID, SCHOOLS, SCHOOL_BY_ID, SCHOOL_OF, type FusedId, type RelicDef, type RelicId } from './relics';
+import { ASCEND_FLOOR, FUSION_BY_ID, MAX_SCHOOLS, RELIC_BY_ID, SCHOOLS, SCHOOL_BY_ID, SCHOOL_OF, jarCap, type FusedId, type RelicDef, type RelicId } from './relics';
 import { hallFromLink, onVisitIsle, showHall, showPublicHall, soulRankHtml, titleName } from './hall';
 import { onShowSupport, PATRON_AURA, PATRON_TITLE } from './patron';
 import { AURA_BY_ID, BESTIARY_KINDS, COMMUNITY_GOAL, MASTERY_SOULS, soulSurge, beastPlural, bestiaryTiers, featCosmetics, marketPiece, masteryRank, GIFT_BY_ID, TITLE_BY_ID, HEAD_BY_ID, LOOK_BY_ID, liveHead, PODIUM, RAID_DECOR_BY_ID, RAID_KIND_LABEL, RAID_REWARDS, STORY_ALL, STREAK_HELMS, WEEKLY, HEAT_WEEKLY, TOP_TENTH, WELCOME, MIDWINTER_GIFTS, midwinterLabel, rankFor, levelFor, levelText, seasonOpen, titleFxClass, welcomeLabel, type WelcomeReward } from './progression';
@@ -6153,6 +6153,7 @@ function showBuild(tab: 'build' | 'log', back?: () => void) {
     stat('Shields', `${g.shield}`, `${g.r('mirror') + g.boons.ward} a floor`),
     ...(g.r('rose') ? [stat('Blood shield', `${g.bloodShield}/${g.bloodShieldCap()}`, 'takes hits first')] : []),
     ...(g.spiteCharge ? [stat('Spite', `+${g.spiteCharge}`, 'on your next attack')] : []),
+    ...(g.r('jar') ? [stat('Leyden Jar', `${g.jarCharge}/${jarCap(g.r('jar'))}`, 'lightning on your next attack')] : []),
     stat('Heal per kill', healKill ? `+${healKill}` : '–'),
   ].join('');
   const hero = HERO_BY_ID[g.hero];
